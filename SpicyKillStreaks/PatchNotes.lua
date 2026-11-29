@@ -7,6 +7,8 @@ ns.patchNotes = {
 	{
 		version = "1.16.0", date = "2026-11-29",
 		new = {
+			{ "Settings", "Search: find any setting from the box at the top of the menu" },
+			{ "Settings", "Voices as cards, and rarely used settings folded under More options" },
 			{ "Setup", "Classic or Modern: just the announcer, or everything. Pick in the setup, switch any time" },
 			{ "Setup", "A new setup, with a step for the extras (Kudos, KOS list, At War and more)" },
 			{ "Settings", "A new menu: an icon for every page, grouped under Announcer, Social, PvP and More" },

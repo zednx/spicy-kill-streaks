@@ -635,6 +635,48 @@ step("Female, Sexy and Baby play their own sounds for lines they don't have", fu
   assert(played[4]:find("sexy\\firstblood%.ogg$"), "sexy keeps its own First Blood: " .. all)
   assert(played[5]:find("sounds\\headshot%.ogg$", 1), "male unchanged: " .. all)
 end)
+step("search: every page's settings, folded ones too; a result opens its page and unfolds it", function()
+  local ui = ns.ui
+  ui.open(); ui.forgetSearch()
+  local function find(results, label)
+    for _, e in ipairs(results) do if e.text == label then return e end end
+  end
+  local sparkles = find(ui.search("sparkle"), "Sparkles")
+  assert(sparkles and sparkles.page == "screen" and sparkles.more, "Sparkles not found (folded on Screen)")
+  assert(find(ui.search("loud"), "Play sounds"), "everyday words: 'loud' should find Play sounds")
+  assert(#ui.search("zzzzqq") == 0)
+  assert(find(ui.search("voice"), "Voice pack"), "the voice cards are searchable")
+  -- open it: Screen, its More options open, the control there
+  clearShown()
+  ui.jumpTo(sparkles)
+  runTimers()
+  assert(ui.current == "screen", "jumped to " .. tostring(ui.current))
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["-  Fewer options"], "the card's More options didn't open")
+  -- close it again with its row
+  local fold
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "-  Fewer options" and fs.__parent and fs.__parent.__scripts.OnClick then fold = fs.__parent end
+  end
+  fold.__scripts.OnClick(fold)
+  shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["+  More options (2)"], "the fold didn't close")
+end)
+step("voice cards: click one to pick it", function()
+  local P = ns.core.db().profile
+  local saved = P.soundpack
+  ns.ui.show("sound", true)
+  local zealot
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "Zealot" and fs.__parent and fs.__parent.__scripts.OnClick then zealot = fs.__parent end
+  end
+  assert(zealot, "no Zealot card on the Sound page")
+  zealot.__scripts.OnClick(zealot)
+  assert(P.soundpack == "zealot")
+  P.soundpack = saved
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
@@ -831,6 +873,7 @@ step("trailer pack: its clips for Humiliation, Gank and Ganked take turns", func
     for i, f in ipairs(played) do played[i] = f:match("([^\\]+)$") end
     return table.concat(played, " ")
   end
+  for k in pairs(ns.core.special.turn) do ns.core.special.turn[k] = nil end -- (start each rotation from its first clip)
   local gank = names(4, function() ns.core.playSound("gank.ogg") end)
   local ganked = names(3, function() ns.core.playSound("ganked.ogg") end)
   local humiliation = names(3, ns.core.playHumiliation)

@@ -174,7 +174,7 @@ local function toggle(label, desc, get, set)
 	end)
 	refresh()
 	return {
-		frame = f, refresh = refresh,
+		frame = f, refresh = refresh, label = label, desc = desc,
 		fit = function(width)
 			title:SetWidth(width - 50)
 			if sub then sub:SetWidth(width - 50) end
@@ -293,7 +293,7 @@ local function dropdown(label, list, order, get, set)
 		end)
 	end)
 	refresh()
-	return { frame = f, height = 48, refresh = refresh, labelled = true }
+	return { frame = f, height = 48, refresh = refresh, labelled = true, label = label }
 end
 
 -- A slider with its value on the right
@@ -338,7 +338,7 @@ local function slider(label, min, max, step, get, set, isPercent)
 		quiet = false
 	end
 	refresh()
-	return { frame = f, height = 40, refresh = refresh }
+	return { frame = f, height = 40, refresh = refresh, label = label }
 end
 
 -- A one-line text box; saves on Enter or when it loses focus
@@ -363,12 +363,12 @@ local function edit(label, get, set)
 	e:SetScript("OnEscapePressed", function(self) self:SetText(get() or "") self:ClearFocus() end)
 	local function refresh() e:SetText(get() or "") end
 	refresh()
-	return { frame = f, height = 48, refresh = refresh, labelled = true }
+	return { frame = f, height = 48, refresh = refresh, labelled = true, label = label }
 end
 
 local function button(label, onClick, kind)
 	local b = makeButton(UIParent, label, onClick, kind)
-	return { frame = b, height = 30, stretch = true, button = true }
+	return { frame = b, height = 30, stretch = true, button = true, label = label }
 end
 
 -- Text that wraps to the card's width
@@ -401,8 +401,17 @@ local function newCard(title)
 		self.items[#self.items + 1] = item
 		return item
 	end
+	-- The settings few people change: folded under "More options" until opened
+	function card:more(item, width)
+		item.more = true
+		return self:add(item, width)
+	end
 	return card
 end
+
+-- Which cards have "More options" open, by page and card title (for this session)
+local foldOpen = {}
+local function foldKey(page, title) return tostring(page) .. "|" .. tostring(title) end
 
 -- Place a card's items inside `frame` at `width`; returns the card's height
 -- look: the page's { tint, icon } for the title's icon and the divider under it (or nil)
@@ -432,17 +441,42 @@ local function layoutCard(frame, card, width, look)
 		end
 		y = y + 28
 	end
+	-- "More options": the folded items after a row that opens and closes them
+	local items, extra = {}, 0
+	for _, item in ipairs(card.items) do
+		if item.more then extra = extra + 1 else items[#items + 1] = item end
+	end
+	if extra > 0 then
+		local key = foldKey(look and look.page, card.title)
+		local open = foldOpen[key]
+		local fold = CreateFrame("Button", nil, UIParent)
+		local label = text(fold, 12, COLORS.gold)
+		label:SetPoint("LEFT", 0, 0)
+		label:SetText(open and ("-  Fewer options") or ("+  More options (" .. extra .. ")"))
+		fold:SetScript("OnEnter", function() label:SetTextColor(1, 1, 1) end)
+		fold:SetScript("OnLeave", function() label:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3]) end)
+		fold:SetScript("OnClick", function()
+			foldOpen[key] = not open
+			if look and look.page then ui.show(look.page, true, true) end
+		end)
+		items[#items + 1] = { frame = fold, height = 20, width = 1, label = open and "Fewer options" or "More options" }
+		for _, item in ipairs(card.items) do
+			if item.more then
+				if open then items[#items + 1] = item else item.frame:Hide() end
+			end
+		end
+	end
 	local x, rowHeight, used = 0, 0, 0
 	-- A button in a row with a labelled field (dropdown, text box) lines up with the field's box,
 	-- below its label: which rows have one
 	local labelledRow, row, rowUsed = {}, 1, 0
-	for _, item in ipairs(card.items) do
+	for _, item in ipairs(items) do
 		if rowUsed + item.width > 1.001 then row, rowUsed = row + 1, 0 end
 		rowUsed = rowUsed + item.width
 		if item.labelled then labelledRow[row] = true end
 	end
 	row = 1
-	for _, item in ipairs(card.items) do
+	for _, item in ipairs(items) do
 		local w = math.floor(inner * item.width - (item.width < 1 and ITEM_GAP_X * (1 - item.width) or 0))
 		if used + item.width > 1.001 then
 			y = y + rowHeight + ITEM_GAP_Y
@@ -457,6 +491,7 @@ local function layoutCard(frame, card, width, look)
 		local h = item.fit and item.fit(w) or item.height or 24
 		f:SetSize(w, h)
 		f:Show()
+		if look and look.labels and item.label then look.labels[item.label] = f end
 		x = x + w + ITEM_GAP_X
 		used = used + item.width
 		rowHeight = math.max(rowHeight, h + drop)
@@ -480,6 +515,68 @@ local CHANNEL_ORDER = { "Master", "SFX", "Dialog", "Music", "Ambience" }
 local SPARKLES = { mix = "Mix", star = "Stars", chilli = "Chillies", confetti = "Confetti" }
 local SPARKLE_ORDER = { "mix", "star", "chilli", "confetti" }
 local STYLES = { dota = "On every kill (DotA style)", ut = "First kill, then every few kills (Unreal style)" }
+
+-- Voice packs as cards to click (and hear), each saying how complete it is
+local VOICE_NOTE = {
+	female = "A few special lines use its normal sounds", sexy = "A few special lines use its normal sounds",
+	baby = "A few special lines use its normal sounds", zealot = "Multikills use the Male voice",
+}
+local function voicePicker(onPick)
+	local f = CreateFrame("Frame", nil, UIParent)
+	local cards = {}
+	local function refresh()
+		for _, b in ipairs(cards) do
+			local on = P().soundpack == b.key
+			if on then
+				b:SetBackdropColor(0.17, 0.11, 0.09, 1)
+				b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+			else
+				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
+				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+			end
+		end
+	end
+	for i, key in ipairs(PACK_ORDER) do
+		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
+		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		b.key = key
+		b.name = text(b, 14, { 1, 1, 1 })
+		b.name:SetPoint("TOPLEFT", 10, -9)
+		b.name:SetText(PACKS[key])
+		local note = VOICE_NOTE[key]
+		b.note = text(b, 11, note and { 1, 0.70, 0.36 } or { 0.35, 1, 0.48 })
+		b.note:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -5)
+		b.note:SetPoint("RIGHT", -8, 0)
+		b.note:SetText(note or "Every line")
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.05)
+		b:SetScript("OnClick", function()
+			P().soundpack = key
+			S().playForced("killingspree.ogg")
+			refresh()
+			changed()
+			if onPick then onPick(key) end
+		end)
+		cards[i] = b
+	end
+	refresh()
+	return {
+		frame = f, refresh = refresh, label = "Voice pack", desc = "Pick the announcer: click one to hear it",
+		fit = function(width)
+			local per, gapX, h = 4, 8, 56
+			local w = math.floor((width - gapX * (per - 1)) / per)
+			for i, b in ipairs(cards) do
+				local col, row = (i - 1) % per, math.floor((i - 1) / per)
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", f, "TOPLEFT", col * (w + gapX), -row * (h + gapX))
+				b:SetSize(w, h)
+			end
+			local rows = math.ceil(#cards / per)
+			return rows * h + (rows - 1) * gapX
+		end,
+	}
+end
 
 local function sortedKeys(list, first)
 	local keys = {}
@@ -758,11 +855,7 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	cards[#cards + 1] = c
 
 	c = newCard("Announcer")
-	c:add(dropdown("Voice pack", PACKS, PACK_ORDER, function() return P().soundpack end, function(v)
-		P().soundpack = v
-		S().playForced("killingspree.ogg")
-	end), 0.5)
-	c:add(button("Play a sample", sample("killingspree.ogg")), 0.25)
+	c:add(voicePicker(), 1)
 	c:add(button("Test a kill", function() core().runTest("kill") end, "primary"), 0.25)
 	cards[#cards + 1] = c
 
@@ -828,8 +921,8 @@ sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callo
 	c:add(ptoggle("dofirstblood", "First Blood", "Your first kill of the day"), 0.5)
 	c:add(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
 	c:add(ptoggle("dobiggame", "Big Game Hunter", "Killing a player 10+ levels above you"), 0.5)
-	c:add(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
-	c:add(ptoggle("docomeback", "Comeback", "A surprise"), 0.5)
+	c:more(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
+	c:more(ptoggle("docomeback", "Comeback", "A surprise"), 0.5)
 	cards[#cards + 1] = c
 
 	c = newCard("Ganks")
@@ -840,9 +933,9 @@ sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callo
 	c = newCard("Battlegrounds")
 	c:add(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
 	c:add(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
-	c:add(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
-	c:add(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
-	c:add(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
+	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
+	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
+	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
 	cards[#cards + 1] = c
 
 	c = newCard("Streaks")
@@ -879,22 +972,18 @@ sections[#sections + 1] = { id = "sound", label = "Sound", hint = "Voice, muting
 	local cards = {}
 	local c = newCard("Voice")
 	c:add(ptoggle("dosound", "Play sounds", nil), 1)
-	c:add(dropdown("Voice pack", PACKS, PACK_ORDER, function() return P().soundpack end, function(v)
-		P().soundpack = v
-		S().playForced("killingspree.ogg")
-	end), 0.7)
-	c:add(button("Play a sample", sample("killingspree.ogg")), 0.3)
-	c:add(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
+	c:add(voicePicker(), 1)
+	c:more(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
 		function(v)
 			P().humiliationvoice = v
 			S().playForced("humiliation")
 		end), 0.7)
-	c:add(button("Play it", sample("humiliation")), 0.3)
-	c:add(dropdown("Sound channel", CHANNELS, CHANNEL_ORDER, function() return P().soundchannel end,
+	c:more(button("Play it", sample("humiliation")), 0.3)
+	c:more(dropdown("Sound channel", CHANNELS, CHANNEL_ORDER, function() return P().soundchannel end,
 		function(v) P().soundchannel = v end), 0.7)
-	c:add(gap(1), 0.3)
-	c:add(ptoggle("dodeathsound", "Humiliation when you die", nil), 0.5)
-	c:add(ptoggle("doprepare", "\"Prepare\" before a battleground or duel", nil), 0.5)
+	c:more(gap(1), 0.3)
+	c:more(ptoggle("dodeathsound", "Humiliation when you die", nil), 0.5)
+	c:more(ptoggle("doprepare", "\"Prepare\" before a battleground or duel", nil), 0.5)
 	cards[#cards + 1] = c
 
 	c = newCard("Quiet time")
@@ -929,9 +1018,9 @@ sections[#sections + 1] = { id = "screen", label = "Screen", hint = "Text, effec
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
 	c:add(fxtoggle("sparkles", "Sparkle burst", "Bigger for new ranks and multikills"), 1)
-	c:add(dropdown("Sparkles", SPARKLES, SPARKLE_ORDER, function() return P().fx.sparklestyle end,
+	c:more(dropdown("Sparkles", SPARKLES, SPARKLE_ORDER, function() return P().fx.sparklestyle end,
 		function(v) P().fx.sparklestyle = v end), 0.5)
-	c:add(slider("How many", 5, 80, 1, function() return P().fx.sparklecount end,
+	c:more(slider("How many", 5, 80, 1, function() return P().fx.sparklecount end,
 		function(v) P().fx.sparklecount = v end), 0.5)
 	c:add(fxtoggle("flash", "Screen-edge flash", "On multikills and big streaks"), 1)
 	cards[#cards + 1] = c
@@ -963,11 +1052,7 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c = newCard("Voice")
 	c:add(ptoggle("dosound", "Play sounds", nil), 0.5)
 	c:add(ptoggle("dodeathsound", "Humiliation when you die", nil), 0.5)
-	c:add(dropdown("Voice pack", PACKS, PACK_ORDER, function() return P().soundpack end, function(v)
-		P().soundpack = v
-		S().playForced("killingspree.ogg")
-	end), 0.7)
-	c:add(button("Play a sample", sample("killingspree.ogg")), 0.3)
+	c:add(voicePicker(), 1)
 	c:add(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
 		function(v) P().humiliationvoice = v S().playForced("humiliation") end), 0.7)
 	c:add(button("Play it", sample("humiliation")), 0.3)
@@ -1130,9 +1215,9 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 	c = newCard("Kudos")
 	c:add(ktoggle("give", "Kudos popup for friends' kills and deaths",
 		"Ten emoji to pick from, for kills and deaths alike"), 1)
-	c:add(ktoggle("receive", "Show kudos friends send me", nil), 0.5)
 	c:add(ktoggle("sound", "Kudos sounds", "Their /cheer (/laugh for 😂); loot toasts at 3 and 5"), 0.5)
-	c:add(ktoggle("chat", "Also post my reactions in chat", "Everyone sees it; one every 15 seconds at most"), 1)
+	c:more(ktoggle("receive", "Show kudos friends send me", nil), 0.5)
+	c:more(ktoggle("chat", "Also post my reactions in chat", "Everyone sees it; one every 15 seconds at most"), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Popup")
@@ -1179,10 +1264,10 @@ sections[#sections + 1] = { id = "kos", label = "KOS list", hint = "Grudges and 
 
 	c = newCard("Settings")
 	c:add(kt("enabled", "KOS list and payback", nil), 0.5)
-	c:add(kt("offer", "Offer \"Add to KOS\"", "After a player kills you twice"), 0.5)
-	c:add(kt("nemesis", "Nemeses", "3 deaths in a row to one player adds them by itself"), 0.5)
 	c:add(kt("sightings", "Sighting alerts", "When a listed player is your target, mouseover or nameplate"), 0.5)
-	c:add(toggle("Share with the guild", "Your lists show on guildmates' tooltips, theirs on yours (needs guild sharing on)",
+	c:more(kt("offer", "Offer \"Add to KOS\"", "After a player kills you twice"), 0.5)
+	c:more(kt("nemesis", "Nemeses", "3 deaths in a row to one player adds them by itself"), 0.5)
+	c:more(toggle("Share with the guild", "Your lists show on guildmates' tooltips, theirs on yours (needs guild sharing on)",
 		function() return P().kos.guildshare end, function(v)
 			P().kos.guildshare = v
 			if v and K then K.guildSend("L", K.myShared()) end
@@ -1190,13 +1275,13 @@ sections[#sections + 1] = { id = "kos", label = "KOS list", hint = "Grudges and 
 	if K then
 		local list, order = { none = "None" }, { "none" }
 		for _, snd in ipairs(K.SIGHT_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
-		c:add(dropdown("Sighting sound", list, order, function()
+		c:more(dropdown("Sighting sound", list, order, function()
 			return P().kos.sightsound and (P().kos.sightkit or "raidwarning") or "none"
 		end, function(v)
 			P().kos.sightsound = v ~= "none"
 			if v ~= "none" then P().kos.sightkit = v; K.playSight(v, true) end
 		end), 0.7)
-		c:add(button("Play", function() if P().kos.sightsound then K.playSight(P().kos.sightkit, true) end end), 0.3)
+		c:more(button("Play", function() if P().kos.sightsound then K.playSight(P().kos.sightkit, true) end end), 0.3)
 	end
 	cards[#cards + 1] = c
 	if not K then return cards end
@@ -1343,18 +1428,18 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	c = newCard("Settings")
 	c:add(wtoggle("enabled", "At War", "Wars, Scoville and alerts"), 0.5)
 	c:add(wtoggle("sightings", "Sighting alerts", "When one of them is nearby"), 0.5)
-	c:add(wtoggle("resting", "Alerts in cities and inns", nil), 0.5)
-	c:add(wtoggle("sounds", "War sounds", "Declared, kills, new tiers and the end"), 0.5)
+	c:more(wtoggle("resting", "Alerts in cities and inns", nil), 0.5)
+	c:more(wtoggle("sounds", "War sounds", "Declared, kills, new tiers and the end"), 0.5)
 	if ns.kos then
 		local list, order = { none = "None" }, { "none" }
 		for _, snd in ipairs(ns.kos.SIGHT_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
-		c:add(dropdown("Alert sound", list, order, function()
+		c:more(dropdown("Alert sound", list, order, function()
 			return P().war.sightsound and (P().war.sightkit or "drum") or "none"
 		end, function(v)
 			P().war.sightsound = v ~= "none"
 			if v ~= "none" then P().war.sightkit = v; ns.kos.playSight(v, true) end
 		end), 0.7)
-		c:add(button("Play", function() if P().war.sightsound then ns.kos.playSight(P().war.sightkit, true) end end), 0.3)
+		c:more(button("Play", function() if P().war.sightsound then ns.kos.playSight(P().war.sightkit, true) end end), 0.3)
 	end
 	cards[#cards + 1] = c
 
@@ -1685,7 +1770,7 @@ local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
 	{ "MORE", { "soundboard", "about" } },
 }
-local NAV_ROW, NAV_STEP, NAV_HEADER = 32, 34, 24
+local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 
 -- Modern (everything) or Classic (just the announcer and kill streaks: voices and combat text).
 -- Classic switches the newer extras off; Modern puts them back to their defaults.
@@ -1733,7 +1818,9 @@ local function buildPage(section)
 	end
 	-- The page's colour: a strip down each card, its icon by each title, a wash on the intro card
 	local tint = NAV_TINT[section.id] or COLORS.muted
-	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id) }
+	content.labels = {}
+	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id), page = section.id,
+		labels = content.labels }
 	for _, card in ipairs(cards) do
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		paint(f, COLORS.panel, 1)
@@ -1901,7 +1988,7 @@ local function buildWindow()
 		local menu = CreateFrame("Frame", nil, nav)
 		menu:SetAllPoints()
 		menu.pages = {}
-		local y, placed = 10, {}
+		local y, placed = 44, {}
 		local function place(s)
 			navButton(menu, s):SetPoint("TOPLEFT", 8, -y)
 			placed[s.id], menu.pages[s.id] = true, true
@@ -1928,6 +2015,7 @@ local function buildWindow()
 		return menu
 	end
 	win.menus = { modern = buildMenu(NAV_GROUPS, true), classic = buildMenu(NAV_GROUPS_CLASSIC, false) }
+	ui.buildSearch(nav)
 	local bottom = win.menus.modern.bottom
 	win.snoozeText = text(nav, 12, COLORS.gold)
 	if bottom then
@@ -1979,9 +2067,202 @@ local function buildWindow()
 	end)
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- Search: the box at the top of the menu. The index is every page's controls (their labels and
+-- descriptions), built the first time it's needed; a result opens its page, unfolds its card's
+-- "More options" if it's in there, scrolls to it and flashes it.
+-- ---------------------------------------------------------------------------------------------
+-- Everyday words for what the labels call something else
+local SEARCH_WORDS = {
+	loud = { "sound", "voice", "channel", "humiliation" }, volume = { "sound", "channel" },
+	quiet = { "mute", "snooze", "in combat" }, silence = { "mute", "snooze" },
+	friends = { "friend", "party", "guild", "share", "kudos" }, pvp = { "kos", "war", "gank", "battleground" },
+	look = { "font", "text", "sparkle", "flash", "size" }, effects = { "sparkle", "flash", "animated" },
+	move = { "unlock", "position" }, annoying = { "mute", "snooze", "chat", "hide" },
+}
+local searchIndex
+local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
+
+function ui.searchIndex()
+	if searchIndex then return searchIndex end
+	searchIndex = {}
+	local menu = win and win.menus and win.menus[ui.mode()]
+	for _, s in ipairs(sections) do
+		if s.id ~= "news" and (not menu or menu.pages[s.id]) then
+			local ok, cards = pcall(s.build)
+			if ok and type(cards) == "table" then
+				for _, card in ipairs(cards) do
+					for _, item in ipairs(card.items or {}) do
+						if item.frame then item.frame:Hide() end
+						local label = plain(item.label)
+						-- (short buttons like "Play" or "Lock" only add noise)
+						if label ~= "" and not (item.button and #label < 8) then
+							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = s.label, label = item.label,
+								text = label, desc = plain(item.desc), card = card.title, more = item.more }
+						end
+					end
+				end
+			end
+		end
+	end
+	return searchIndex
+end
+function ui.forgetSearch() searchIndex = nil end
+
+function ui.search(query)
+	local q = strlower(strtrim(query or ""))
+	if q == "" then return {} end
+	local terms, extra = {}, {}
+	for word in q:gmatch("%S+") do
+		terms[#terms + 1] = word
+		for _, x in ipairs(SEARCH_WORDS[word] or {}) do extra[#extra + 1] = x end
+	end
+	local hits = {}
+	for _, e in ipairs(ui.searchIndex()) do
+		local label = strlower(e.text)
+		local hay = label .. " " .. strlower(e.desc) .. " " .. strlower(plain(e.card)) .. " " .. strlower(e.pageLabel)
+		local score, all = 0, true
+		for _, t in ipairs(terms) do
+			if label:find(t, 1, true) then score = score + 3
+			elseif hay:find(t, 1, true) then score = score + 2
+			else all = false end
+		end
+		if not all then score = 0 end
+		for _, x in ipairs(extra) do if hay:find(x, 1, true) then score = score + 1 end end
+		if score > 0 then hits[#hits + 1] = { score = score, entry = e } end
+	end
+	table.sort(hits, function(a, b)
+		if a.score ~= b.score then return a.score > b.score end
+		return a.entry.text < b.entry.text
+	end)
+	local out = {}
+	for i = 1, math.min(#hits, 30) do out[i] = hits[i].entry end
+	return out
+end
+
+-- A gold glow over a control that fades out
+local flasher
+function ui.flash(f)
+	if not f then return end
+	f.searchGlow = f.searchGlow or f:CreateTexture(nil, "BACKGROUND")
+	local glow = f.searchGlow
+	glow:ClearAllPoints()
+	glow:SetPoint("TOPLEFT", -6, 4)
+	glow:SetPoint("BOTTOMRIGHT", 6, -4)
+	glow:SetColorTexture(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.35)
+	glow:Show()
+	flasher = flasher or CreateFrame("Frame")
+	local started = GetTime()
+	flasher:SetScript("OnUpdate", function(self)
+		local t = GetTime() - started
+		if t >= 1.8 then glow:Hide() self:SetScript("OnUpdate", nil) return end
+		glow:SetAlpha(t < 0.9 and 1 or (1.8 - t) / 0.9)
+	end)
+end
+
+-- Open a result: its page, its card's "More options" if it's folded in there, and the control itself
+function ui.jumpTo(e)
+	if e.more then foldOpen[foldKey(e.page, e.card)] = true end
+	ui.show(e.page, true)
+	C_Timer.After(0, function()
+		local page = pages[e.page]
+		local f = page and page.labels and page.labels[e.label]
+		if not f then return end
+		local okTop, top = pcall(f.GetTop, f)
+		local okPage, pageTop = pcall(page.GetTop, page)
+		if okTop and okPage and type(top) == "number" and type(pageTop) == "number" then
+			local range = scroll:GetVerticalScrollRange() or 0
+			scroll:SetVerticalScroll(math.max(0, math.min(range, pageTop - top - 24)))
+			updateScrollbar()
+		end
+		ui.flash(f)
+	end)
+end
+
+-- The box and its results list
+local RESULT_ROWS = 8
+function ui.buildSearch(nav)
+	local box = CreateFrame("EditBox", nil, nav, "BackdropTemplate")
+	paint(box, COLORS.field, 1)
+	box:SetPoint("TOPLEFT", 8, -10)
+	box:SetPoint("TOPRIGHT", -8, -10)
+	box:SetHeight(26)
+	box:SetAutoFocus(false)
+	font(box, 13)
+	box:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+	box:SetTextInsets(10, 8, 0, 0)
+	local hint = text(box, 13, COLORS.muted)
+	hint:SetPoint("LEFT", 10, 0)
+	hint:SetText("Search settings")
+	win.search = box
+
+	local list = CreateFrame("Frame", nil, win, "BackdropTemplate")
+	paint(list, COLORS.panel, 1, COLORS.accent)
+	list:SetFrameStrata("DIALOG")
+	list:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
+	list:SetWidth(380)
+	list:Hide()
+	list.rows = {}
+	for i = 1, RESULT_ROWS do
+		local r = CreateFrame("Button", nil, list)
+		r:SetHeight(38)
+		r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 38)
+		r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * 38)
+		local hl = r:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.06)
+		r.name = text(r, 13)
+		r.name:SetPoint("TOPLEFT", 12, -5)
+		r.name:SetPoint("RIGHT", -12, 0)
+		r.name:SetWordWrap(false)
+		r.sub = text(r, 11, COLORS.muted)
+		r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+		r.sub:SetPoint("RIGHT", -12, 0)
+		r.sub:SetWordWrap(false)
+		r:SetScript("OnClick", function()
+			list:Hide()
+			box:ClearFocus()
+			if r.entry then ui.jumpTo(r.entry) end
+		end)
+		list.rows[i] = r
+	end
+	list.none = text(list, 12, COLORS.muted)
+	list.none:SetPoint("TOPLEFT", 12, -10)
+	win.searchList = list
+
+	local function update()
+		local query = box:GetText() or ""
+		hint:SetShown(query == "")
+		if strtrim(query) == "" then list:Hide() return end
+		local results = ui.search(query)
+		for i, r in ipairs(list.rows) do
+			local e = results[i]
+			r.entry = e
+			r:SetShown(e ~= nil)
+			if e then
+				r.name:SetText(e.text)
+				r.sub:SetText("|cffffd100" .. e.pageLabel .. "|r" .. ((e.desc ~= "" and ("  " .. e.desc)) or (e.card and ("  " .. plain(e.card)) or "")))
+			end
+		end
+		list.none:SetText(#results == 0 and ("Nothing for \"" .. strtrim(query) .. "\". Try sound, guild or text.") or "")
+		list:SetHeight(#results == 0 and 34 or (math.min(#results, RESULT_ROWS) * 38 + 2))
+		list:Show()
+	end
+	box:SetScript("OnTextChanged", update)
+	box:SetScript("OnEnterPressed", function(self)
+		local first = list.rows[1].entry
+		self:ClearFocus()
+		list:Hide()
+		if first then ui.jumpTo(first) end
+	end)
+	box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() list:Hide() end)
+	win:HookScript("OnHide", function() list:Hide() end)
+end
+
 -- Show the menu for the mode, and a page that belongs to it
 function ui.applyMode()
 	if not win or not win.menus then return end
+	ui.forgetSearch()
 	local mode = ui.mode()
 	win.menus.modern:SetShown(mode == "modern")
 	win.menus.classic:SetShown(mode == "classic")

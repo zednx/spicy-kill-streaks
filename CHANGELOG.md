@@ -2,6 +2,9 @@
 
 ## v1.16.0
 
+- **Search the settings:** a search box at the top of the menu finds any setting by its name or what it does (everyday words work too: "loud", "quiet", "move"). Click a result and it opens that page, scrolls to the setting and highlights it.
+- **Less to read:** the settings few people change fold under **More options** on their card (Humiliation voice and sound channel, sparkle style, flag sounds, KOS and At War extras...). One click opens them.
+- **Voices as cards:** pick the announcer by clicking a card (it plays a sample) on Home, Sound and Classic. Each card says whether the pack has every line.
 - **Classic or Modern:** the setup now starts by asking how you want to play. **Modern** (recommended) is everything the addon does. **Classic** is just the announcer and your kill streaks, voices and combat text, with all its settings on one page and a short menu. Switch any time: **Switch to Modern** on the Classic page, or **Classic mode** on About.
 - **A new setup:** after that choice, Modern goes through the voice, flair, callouts, sharing and a new **extras** step (Kudos, KOS list, At War, Request help, Big Game Hunter, match summary), all on to start with. Classic just does the voice, flair and the classic callouts.
 - **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Announcer, Social, PvP and More, so it's quicker to find what you're after. Each page's cards pick up its colour too: a strip down the side, its icon by each heading, and a tinted intro card.
