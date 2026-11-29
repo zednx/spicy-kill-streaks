@@ -5,6 +5,12 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "1.16.0", date = "2026-11-29",
+		new = {
+			{ "Settings", "A new menu: an icon for every page, grouped under Announcer, Social, PvP and More" },
+		},
+	},
+	{
 		version = "1.15.1", date = "2026-11-29",
 		fixed = {
 			{ "Deaths", "A death counts once (with a pet out it could count twice)" },

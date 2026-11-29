@@ -1573,15 +1573,33 @@ end }
 -- ---------------------------------------------------------------------------------------------
 local pages = {} -- section id -> content frame (built once; "dynamic" sections are rebuilt)
 
+-- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
+local NAV_GROUPS = {
+	{ nil, { "home" } },
+	{ "ANNOUNCER", { "announcer", "sound", "screen" } },
+	{ "SOCIAL", { "friends", "kudos", "board" } },
+	{ "PVP", { "kos", "war" } },
+	{ "MORE", { "extras", "soundboard", "about" } },
+}
+local NAV_TINT = {
+	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
+	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
+	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
+	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 },
+}
+local NAV_ROW, NAV_STEP, NAV_HEADER = 32, 34, 24
+
 local function styleNav(b, selected)
+	local t = b.tint
 	if selected then
-		b.bg:SetColorTexture(0.20, 0.12, 0.09, 1)
+		b.bg:SetColorTexture(0.17, 0.11, 0.09, 1)
 		b.name:SetTextColor(1, 1, 1)
+		b.tile:SetColorTexture(t[1], t[2], t[3], 0.22)
 	else
 		b.bg:SetColorTexture(0, 0, 0, 0)
 		b.name:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+		b.tile:SetColorTexture(0.14, 0.11, 0.09, 1)
 	end
-	b.bar:SetShown(selected)
 end
 
 local function buildPage(section)
@@ -1721,38 +1739,57 @@ local function buildWindow()
 	navButtons = {}
 	local function navButton(s)
 		local b = CreateFrame("Button", nil, nav)
-		b:SetSize(NAV_W - 16, 42)
+		b:SetSize(NAV_W - 16, NAV_ROW)
 		b.bg = b:CreateTexture(nil, "BACKGROUND")
 		b.bg:SetAllPoints()
-		b.bar = b:CreateTexture(nil, "ARTWORK")
-		b.bar:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
-		b.bar:SetPoint("TOPLEFT")
-		b.bar:SetPoint("BOTTOMLEFT")
-		b.bar:SetWidth(3)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetColorTexture(1, 1, 1, 0.04)
+		b.tint = NAV_TINT[s.id] or COLORS.muted
+		b.tile = b:CreateTexture(nil, "ARTWORK")
+		b.tile:SetSize(26, 26)
+		b.tile:SetPoint("LEFT", 4, 0)
+		b.icon = b:CreateTexture(nil, "OVERLAY")
+		b.icon:SetSize(16, 16)
+		b.icon:SetPoint("CENTER", b.tile, "CENTER")
+		b.icon:SetTexture(core().MEDIA .. "Icons\\" .. s.id)
+		b.icon:SetVertexColor(b.tint[1], b.tint[2], b.tint[3])
 		b.name = text(b, 14)
-		b.name:SetPoint("TOPLEFT", 14, -6)
+		b.name:SetPoint("LEFT", b.tile, "RIGHT", 10, 0)
 		b.name:SetText(s.label)
-		local hint = text(b, 11, COLORS.muted)
-		hint:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -4)
-		hint:SetText(s.hint)
 		b.id = s.id
 		b:SetScript("OnClick", function() ui.show(s.id) end)
 		navButtons[#navButtons + 1] = b
 		return b
 	end
-	-- The pages from the top; the "bottom" ones (Patch notes) pinned to the bottom
-	local i, bottom = 0, nil
+	-- The pages in their groups from the top, Patch notes pinned to the bottom
+	local byId = {}
+	for _, s in ipairs(sections) do byId[s.id] = s end
+	local y, bottom, placed = 10, nil, {}
+	for _, group in ipairs(NAV_GROUPS) do
+		if group[1] then
+			local header = text(nav, 10, { 0.49, 0.44, 0.40 })
+			header:SetPoint("TOPLEFT", 14, -(y + 8))
+			header:SetText(group[1])
+			y = y + NAV_HEADER
+		end
+		for _, id in ipairs(group[2]) do
+			local s = byId[id]
+			if s then
+				navButton(s):SetPoint("TOPLEFT", 8, -y)
+				placed[id] = true
+				y = y + NAV_STEP
+			end
+		end
+	end
 	for _, s in ipairs(sections) do
-		local b = navButton(s)
 		if s.bottom then
-			b:SetPoint("BOTTOMLEFT", 8, 12)
-			bottom = b
-		else
-			i = i + 1
-			b:SetPoint("TOPLEFT", 8, -10 - (i - 1) * 45)
+			bottom = navButton(s)
+			bottom:SetPoint("BOTTOMLEFT", 8, 12)
+		elseif not placed[s.id] then
+			-- (a page not in a group yet: at the end of the list)
+			navButton(s):SetPoint("TOPLEFT", 8, -y)
+			y = y + NAV_STEP
 		end
 	end
 	win.snoozeText = text(nav, 12, COLORS.gold)

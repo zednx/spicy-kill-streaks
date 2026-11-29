@@ -10,6 +10,7 @@ A WoW Forever addon (interface 16001): announcer sounds, combat text and effects
 | `tests/ui_smoke.lua` | Headless smoke test: fake WoW API, the real addon and Ace3, drives every settings page, the setup and the minimap button. `lua5.1 tests/ui_smoke.lua SpicyKillStreaks` (CI runs it). |
 | `SpicyKillStreaks/sounds/` | Voice packs (`male` = the folder itself, `female/`, `sexy/`, `baby/`, `flamboyant/`, `zealot/`, `trailer/`; extra clips a pack rotates through are listed in `SPECIAL.ROTATION`), the default Humiliation (`humiliation/`), `custom/` for players' own files (ships with only a README), and `quiet/`: 75% copies of all of them for friends' kills and deaths. **After adding or changing a sound, run `tools/make_quiet.sh`** (CI checks every sound has its quiet copy). |
 | `scripts/` | `check-release.sh`, `curseforge-upload.sh`. |
+| `tools/make_icons.js` | Draws the menu icons, `SpicyKillStreaks/Media/Icons/*.tga` (64x64 white line icons, tinted in game; one per page id). `node tools/make_icons.js` (Playwright + Pillow). |
 | `tools/make_art.py` | Draws `docs/logo.png` and `docs/logo-400.png` (Pillow). Same tile and chilli as Spicy Side Quests. |
 | `docs/curseforge.md` | CurseForge project settings, upload setup and the listing description. |
 

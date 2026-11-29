@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.16.0
+
+- **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Announcer, Social, PvP and More, so it's quicker to find what you're after.
+
 ## v1.15.1
 
 - **Fixed: one death counted twice.** The game can send "you died" twice for one death (seen on a warlock with a pet out), and both were counted: two deaths on the guild board and in your stats, and two death messages to guildmates. A death now counts once until you're alive again.

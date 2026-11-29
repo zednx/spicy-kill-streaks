@@ -178,6 +178,13 @@ end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
+step("the menu: groups with headings, every page in it", function()
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  for _, label in ipairs({ "ANNOUNCER", "SOCIAL", "PVP", "MORE", "Home", "At War", "KOS list", "Guild board", "Patch notes" }) do
+    assert(shown[label], "missing from the menu: " .. label)
+  end
+end)
 for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
