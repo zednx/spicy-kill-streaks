@@ -612,6 +612,29 @@ step("Classic and Modern: the setup's first choice, the extras off, one page for
   for n = 1, 7 do ns.ui.setupStep(n) end
   ns.ui.openSetup(); ns.core.finishSetup(true)
 end)
+step("Female, Sexy and Baby play their own sounds for lines they don't have", function()
+  local P = ns.core.db().profile
+  local saved = P.soundpack
+  P.dosound = true
+  ns.core.db().global.snoozeUntil = 0
+  local played = {}
+  local old = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  P.soundpack = "female"
+  ns.core.playSound("headshot.ogg"); ns.core.playSound("pancake.ogg"); ns.core.playSound("retribution.ogg")
+  P.soundpack = "sexy"
+  ns.core.playSound("firstblood.ogg")
+  P.soundpack = "male"
+  ns.core.playSound("headshot.ogg")
+  PlaySoundFile = old
+  P.soundpack = saved
+  local all = table.concat(played, " ")
+  assert(played[1]:find("female\\ownage%.ogg$"), "female headshot: " .. all)
+  assert(played[2]:find("female\\humiliation%.ogg$"), "female pancake: " .. all)
+  assert(played[3]:find("female\\%a+%.ogg$") and not played[3]:find("retribution"), "female retribution: " .. all)
+  assert(played[4]:find("sexy\\firstblood%.ogg$"), "sexy keeps its own First Blood: " .. all)
+  assert(played[5]:find("sounds\\headshot%.ogg$", 1), "male unchanged: " .. all)
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)

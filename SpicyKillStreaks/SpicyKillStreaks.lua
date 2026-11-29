@@ -603,6 +603,9 @@ function playSound(file, pack)
 		file = turns[SPECIAL.turn[key]]
 	end
 	local folder = PACK_FOLDER[pack] or ""
+	-- A line this pack doesn't have: one of its own sounds instead of the Male voice (less jarring)
+	local own = SPECIAL.PACK_OWN and SPECIAL.PACK_OWN[pack] and SPECIAL.PACK_OWN[pack][file]
+	if own then file = type(own) == "function" and own() or own end
 	local missing = PACK_MISSING[pack]
 	if missing and missing[file] then folder = "" end
 	local channel = db.profile.soundchannel or "Master"
@@ -752,6 +755,19 @@ local function rankForStreak(count)
 		if count >= tier.kills then reached = tier.rank end
 	end
 	return reached
+end
+
+-- Female, Sexy and Baby don't have every line. What they play instead, from their own pack:
+-- the normal kill sound for Headshot and First Blood, the streak's sound for Retribution,
+-- Humiliation for Pancake and being ganked, Ownage for a gank
+do
+	local function streakSound() return RANK_SOUNDS[rankForStreak(math.max(streak, 1))] end
+	local function own()
+		return { ["headshot.ogg"] = "ownage.ogg", ["firstblood.ogg"] = "ownage.ogg", ["retribution.ogg"] = streakSound,
+			["pancake.ogg"] = "humiliation.ogg", ["ganked.ogg"] = "humiliation.ogg", ["gank.ogg"] = "ownage.ogg" }
+	end
+	SPECIAL.PACK_OWN = { female = own(), sexy = own(), baby = own() }
+	SPECIAL.PACK_OWN.sexy["firstblood.ogg"] = nil -- (Sexy has its own First Blood)
 end
 
 -- The rank whose sound plays for this kill, or nil for no sound (Unreal Tournament style

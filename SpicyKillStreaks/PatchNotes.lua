@@ -14,6 +14,7 @@ ns.patchNotes = {
 		},
 		fixed = {
 			{ "Deaths", "A death counts once (with a pet out it could count twice)" },
+			{ "Voices", "Female, Sexy and Baby no longer switch to the Male voice for lines they don't have" },
 		},
 	},
 	{
