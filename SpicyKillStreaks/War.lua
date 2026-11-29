@@ -1,0 +1,466 @@
+-- Spicy Kill Streaks: At War. Guild officers declare war on another guild; killing its members
+-- earns personal reputation (Scoville, in chilli tiers) and counts towards the guild's kill count
+-- for that war; meeting one alerts you. A war ends when an officer ends it, or at its kill target
+-- or end time if it was given one.
+--
+-- Guild messages ("Z", version, kind, our guild, ...), guild channel only, with guild sharing on:
+--   "+"  war declared: enemy guild, kill target (0 = none), end time (0 = none), declared at  (officers)
+--   "-"  war ended by an officer: enemy guild                                                (officers)
+--   "L"  at login: the wars we know, "name:target:until:at:ours:theirs;..." (officers' are taken;
+--        anyone's raise the scores), answered once by officers with theirs ("R", same format)
+--   "K"  a guildmate killed a member of an enemy guild: enemy guild, victim GUID
+--   "D"  a member of an enemy guild killed a guildmate: enemy guild
+-- "Officer": the Guild Master or the rank directly below (guild rank index 0 or 1), checked in
+-- the guild roster for everyone who sends "+", "-", "L" or "R".
+local _, ns = ...
+local war = {}
+ns.war = war
+
+local function core() return ns.core end
+local function cfg() return ns.core.db().profile.war end
+
+local OFFICER_RANK = 1     -- rank indexes 0 (Guild Master) and 1 count as officers
+local SIGHT_EVERY = 120    -- seconds between two alerts for the same player
+local SIGHT_GAP = 10       -- seconds between any two alerts (a city full of nameplates)
+local SAME_VICTIM = 600    -- seconds: killing the same player again within this earns little
+local HISTORY_MAX = 20
+local NAME_MAX = 40
+war.TIERS = {
+	{ name = "Bell Pepper", at = 0 }, { name = "Jalapeño", at = 100 }, { name = "Habanero", at = 400 },
+	{ name = "Ghost Pepper", at = 1000 }, { name = "Carolina Reaper", at = 2500 },
+}
+war.POINTS = { kill = 10, kos = 5, bigGame = 10, again = 2 }
+war.DURATIONS = { 0, 1, 3, 7, 14 } -- days (0 = until it's ended)
+-- Something changed: the At War page (if open) shows it
+function war.onChange() if ns.ui and ns.ui.refreshWar then ns.ui.refreshWar() end end
+
+local function usable(value)
+	if issecretvalue and issecretvalue(value) then return false end
+	return type(value) == "string" and value ~= ""
+end
+
+-- A guild name as stored and sent: no escape codes, separators or line breaks, capped
+local function cleanGuild(name)
+	if not usable(name) then return nil end
+	name = strtrim((name:gsub("[|:;\t\r\n]", "")))
+	if name == "" then return nil end
+	return strsub(name, 1, NAME_MAX)
+end
+local function guildKey(name)
+	local clean = cleanGuild(name)
+	return clean and strlower(clean) or nil
+end
+war.cleanGuild, war.guildKey = cleanGuild, guildKey
+
+-- A player's key: the first name, lower case (family names come and go, see Levels.key)
+local function playerKey(name)
+	if not usable(name) then return nil end
+	local first = strmatch(name, "^([^%s%-]+)")
+	return first and strlower(first) or nil
+end
+
+local function isPlayerGUID(guid)
+	return usable(guid) and #guid <= 40 and guid:match("^Player%-[%w%-]+$") ~= nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Saved data: our guild's wars (account-wide), and our own reputation (this character)
+-- ---------------------------------------------------------------------------------------------
+local function ourGuild() return core().special.guildName() end
+
+local function store()
+	local guild = ourGuild()
+	if not guild then return nil end
+	local g = core().db().global
+	g.wars = g.wars or {}
+	g.wars[guild] = g.wars[guild] or { active = {}, history = {} }
+	return g.wars[guild]
+end
+war.store = store
+
+local function rep()
+	local c = core().db().char
+	c.warRep = c.warRep or {}
+	return c.warRep
+end
+war.rep = rep
+
+function war.tierOf(points)
+	local tier, nextTier = war.TIERS[1], nil
+	for i, t in ipairs(war.TIERS) do
+		if points >= t.at then tier, nextTier = t, war.TIERS[i + 1] end
+	end
+	return tier, nextTier
+end
+
+-- The active war against this guild (by name), or nil
+function war.against(guildName)
+	local s = store()
+	local key = guildKey(guildName)
+	return s and key and s.active[key] or nil, key
+end
+
+function war.sortedActive()
+	local s, out = store(), {}
+	for key, w in pairs(s and s.active or {}) do out[#out + 1] = { key = key, war = w } end
+	table.sort(out, function(a, b) return (a.war.at or 0) > (b.war.at or 0) end)
+	return out
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Officers
+-- ---------------------------------------------------------------------------------------------
+local roster, rosterAt
+-- Guild members' rank indexes by player key, read at most every 30 seconds
+local function rosterRanks()
+	local now = GetTime()
+	if roster and rosterAt and now - rosterAt < 30 then return roster end
+	roster, rosterAt = {}, now
+	if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return roster end
+	pcall(function()
+		for i = 1, GetNumGuildMembers() or 0 do
+			local name, _, rankIndex = GetGuildRosterInfo(i)
+			local key = playerKey(name)
+			if key and type(rankIndex) == "number" then roster[key] = rankIndex end
+		end
+	end)
+	return roster
+end
+war.forgetRoster = function() roster = nil end
+
+function war.isOfficer(name)
+	local rank = rosterRanks()[playerKey(name) or ""]
+	return rank ~= nil and rank <= OFFICER_RANK
+end
+
+function war.iAmOfficer()
+	if not ourGuild() then return false end
+	local ok, _, _, rankIndex = pcall(GetGuildInfo, "player")
+	return ok and type(rankIndex) == "number" and rankIndex <= OFFICER_RANK
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Messages
+-- ---------------------------------------------------------------------------------------------
+local function sharing()
+	return cfg().enabled and core().db().profile.sync.shareguild and ourGuild() ~= nil and not core().inPvP()
+end
+
+local function send(kind, ...)
+	if not sharing() then return end
+	local fields = { "Z", core().VERSION, kind, cleanGuild(ourGuild()) or "" }
+	for i = 1, select("#", ...) do fields[#fields + 1] = tostring((select(i, ...))) end
+	core().sendAddonMessage(table.concat(fields, "\t"), "GUILD")
+end
+
+local function warList()
+	local items = {}
+	for _, item in ipairs(war.sortedActive()) do
+		local w = item.war
+		items[#items + 1] = table.concat({ w.name, w.target or 0, w.untilTime or 0, w.at or 0, w.ours or 0, w.theirs or 0 }, ":")
+		if #items >= 6 then break end -- (fits in one message)
+	end
+	return table.concat(items, ";")
+end
+
+function war.sendList(kind)
+	send(kind, warList())
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Starting and ending wars
+-- ---------------------------------------------------------------------------------------------
+local function startWar(name, target, untilTime, at, by)
+	local s, key = store(), guildKey(name)
+	if not s or not key then return nil end
+	if not s.active[key] then
+		s.active[key] = { name = cleanGuild(name), by = by, at = at or time(), target = target, untilTime = untilTime,
+			ours = 0, theirs = 0, members = {} }
+	end
+	return s.active[key]
+end
+
+-- The war is over: into the history, with the result, and say so
+local function endWar(key, why)
+	local s = store()
+	local w = s and s.active[key]
+	if not w then return end
+	s.active[key] = nil
+	local ours, theirs = w.ours or 0, w.theirs or 0
+	local result = ours > theirs and "victory" or (ours < theirs and "defeat" or "draw")
+	table.insert(s.history, 1, { name = w.name, at = w.at, ended = time(), ours = ours, theirs = theirs, result = result, why = why })
+	while #s.history > HISTORY_MAX do table.remove(s.history) end
+	core().chat("The war against " .. w.name .. " is over (" .. why .. "): " .. ours .. "-" .. theirs .. ", "
+		.. (result == "victory" and "|cff66d973VICTORY!|r" or (result == "defeat" and "|cffff5544defeat.|r" or "a draw.")))
+	if result == "victory" then core().showText("VICTORY OVER " .. strupper(w.name) .. "!", "rank", 6) end
+	if war.onChange then pcall(war.onChange) end
+end
+war.endWar = endWar
+
+-- A war's kill target or end time reached?
+function war.checkEnds()
+	local s = store()
+	if not s then return end
+	local now = time()
+	for key, w in pairs(s.active) do
+		local target = tonumber(w.target) or 0
+		if target > 0 and ((w.ours or 0) >= target or (w.theirs or 0) >= target) then
+			endWar(key, "first to " .. target)
+		elseif (tonumber(w.untilTime) or 0) > 0 and now >= w.untilTime then
+			endWar(key, "time's up")
+		end
+	end
+end
+
+-- An officer declares war (from the page or /sks war): days = 0 for no end time
+function war.declare(name, target, days)
+	if not ourGuild() then return false, "you're not in a guild" end
+	if not war.iAmOfficer() then return false, "only officers can declare war" end
+	local clean = cleanGuild(name)
+	if not clean then return false, "no guild name" end
+	if guildKey(clean) == guildKey(ourGuild()) then return false, "that's your own guild" end
+	if war.against(clean) then return false, "already at war with " .. clean end
+	target = math.max(0, math.min(9999, math.floor(tonumber(target) or 0)))
+	days = math.max(0, math.min(60, math.floor(tonumber(days) or 0)))
+	local untilTime = days > 0 and (time() + days * 86400) or 0
+	local w = startWar(clean, target, untilTime, time(), UnitName("player"))
+	send("+", w.name, target, untilTime, w.at)
+	core().showText("AT WAR WITH " .. strupper(w.name) .. "!", "rank", 5)
+	if war.onChange then pcall(war.onChange) end
+	return true
+end
+
+function war.makePeace(name)
+	if not war.iAmOfficer() then return false, "only officers can end a war" end
+	local w, key = war.against(name)
+	if not w then return false, "not at war with " .. tostring(name) end
+	send("-", w.name)
+	endWar(key, "ended by an officer")
+	return true
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Seeing players: their guild (remembered by GUID and name), sighting alerts
+-- ---------------------------------------------------------------------------------------------
+local guildOfGUID, guildOfName, seenCount = {}, {}, 0
+local lastAlert, lastAnyAlert = {}, nil
+
+local function unitGuild(unit)
+	local ok, guid, name, guild = pcall(function()
+		if not UnitExists(unit) or not UnitIsPlayer(unit) then return nil end
+		return UnitGUID(unit), UnitName(unit), (GetGuildInfo(unit))
+	end)
+	if not ok then return nil end
+	return (isPlayerGUID(guid) and guid or nil), (usable(name) and name or nil), cleanGuild(guild)
+end
+
+function war.note(unit)
+	local guid, name, guild = unitGuild(unit)
+	if not guild then return nil end
+	seenCount = seenCount + 1
+	if seenCount > 500 then wipe(guildOfGUID) wipe(guildOfName) seenCount = 0 end
+	if guid then guildOfGUID[guid] = guild end
+	local key = playerKey(name)
+	if key then guildOfName[key] = guild end
+	return guid, name, guild
+end
+
+function war.guildOf(guid, name)
+	return (guid and guildOfGUID[guid]) or guildOfName[playerKey(name) or ""]
+end
+
+function war.sight(unit)
+	if not cfg().enabled or not cfg().sightings then return end
+	local guid, name, guild = war.note(unit)
+	if not guild or not war.against(guild) then return end
+	local okEnemy, enemy = pcall(UnitCanAttack, "player", unit)
+	if not okEnemy or not enemy then return end
+	-- (on our own lists: those alerts and reminders win)
+	if ns.kos and ((guid and ns.kos.entry(guid)) or ns.kos.dnkFind(guid, name)) then return end
+	if not cfg().resting and type(IsResting) == "function" and IsResting() then return end
+	local now, key = GetTime(), guid or playerKey(name) or "?"
+	if lastAlert[key] and now - lastAlert[key] < SIGHT_EVERY then return end
+	if lastAnyAlert and now - lastAnyAlert < SIGHT_GAP then return end
+	lastAlert[key], lastAnyAlert = now, now
+	local line = "AT WAR: " .. tostring(name or "?") .. " of " .. guild .. " nearby!"
+	core().showText(line, "death")
+	core().chat(line)
+	if cfg().sightsound and ns.kos then ns.kos.playSight(cfg().sightkit) end
+end
+
+-- The guild of the enemy player we have targeted (to fill in Declare war), or nil
+function war.targetGuild()
+	local ok, enemy = pcall(UnitCanAttack, "player", "target")
+	if not ok or not enemy then return nil end
+	local _, _, guild = unitGuild("target")
+	return guild
+end
+
+function war.tooltipLine(unit)
+	if not cfg().enabled then return nil end
+	local _, _, guild = unitGuild(unit)
+	if guild and war.against(guild) then return "At war: " .. guild, 1, 0.25, 0.25 end
+	return nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Kills and deaths
+-- ---------------------------------------------------------------------------------------------
+local lastKilled = {} -- victim GUID -> time() we last got reputation for them
+
+local function addKill(w, who)
+	w.ours = (w.ours or 0) + 1
+	w.members = w.members or {}
+	-- (the first name: our own UnitName and a sender's name may differ by the family name)
+	local key = usable(who) and strmatch(who, "^([^%s%-]+)") or "?"
+	w.members[key] = (w.members[key] or 0) + 1
+end
+
+-- We killed a player (from registerKill; not a duel, test or NPC). Reputation and the guild count.
+function war.onKill(victim, guid)
+	if not cfg().enabled or core().inPvP() then return end
+	local guild = war.guildOf(guid, victim)
+	local w, key = war.against(guild)
+	if not w then return end
+	local now = time()
+	local points = war.POINTS.kill
+	if guid and lastKilled[guid] and now - lastKilled[guid] < SAME_VICTIM then
+		points = war.POINTS.again
+	else
+		if guid and ns.kos and ns.kos.entry(guid) then points = points + war.POINTS.kos end
+		if core().special.bigGameLevel(victim) then points = points + war.POINTS.bigGame end
+	end
+	if guid then lastKilled[guid] = now end
+	local r = rep()
+	local before = r[key] or 0
+	r[key] = before + points
+	addKill(w, UnitName("player"))
+	core().showText("+" .. points .. " Scoville (" .. w.name .. ")", "kudos", 2)
+	local oldTier = war.tierOf(before)
+	local newTier = war.tierOf(r[key])
+	if newTier ~= oldTier then
+		core().showText(strupper(newTier.name) .. "!", "rank", 6)
+		core().celebrate("rank", 6)
+		core().chat("You've reached |cffff8a4a" .. newTier.name .. "|r in the war against " .. w.name .. "!")
+	end
+	send("K", w.name, guid or "")
+	war.checkEnds()
+	if war.onChange then pcall(war.onChange) end
+end
+
+-- A player killed us
+function war.onDeath(killer, guid)
+	if not cfg().enabled or core().inPvP() then return end
+	local w = war.against(war.guildOf(guid, killer))
+	if not w then return end
+	w.theirs = (w.theirs or 0) + 1
+	send("D", w.name)
+	war.checkEnds()
+	if war.onChange then pcall(war.onChange) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Guild messages
+-- ---------------------------------------------------------------------------------------------
+local seenKills = {} -- victim GUID .. sender -> time(): the same kill reported twice counts once
+local replyPending = false
+
+local function number(value, maxValue)
+	local n = tonumber(value)
+	if not n or n < 0 or n > maxValue then return nil end
+	return math.floor(n)
+end
+
+-- "name:target:until:at:ours:theirs;...": take the wars (if allowed) and raise the scores
+local function readList(payload, fromOfficer)
+	local count = 0
+	for item in (payload or ""):gmatch("[^;]+") do
+		count = count + 1
+		if count > 6 then break end
+		local name, target, untilTime, at, ours, theirs = strmatch(item, "^([^:]+):(%d+):(%d+):(%d+):(%d+):(%d+)$")
+		name = cleanGuild(core().safeText(name))
+		if name then
+			local w = war.against(name)
+			if not w and fromOfficer then
+				w = startWar(name, number(target, 9999) or 0, number(untilTime, 4102444800) or 0, number(at, 4102444800), "an officer")
+			end
+			if w then
+				w.ours = math.max(w.ours or 0, number(ours, 99999) or 0)
+				w.theirs = math.max(w.theirs or 0, number(theirs, 99999) or 0)
+			end
+		end
+	end
+end
+
+function war.receive(sender, channel, fields)
+	if channel ~= "GUILD" or not sharing() then return end
+	if fields[4] ~= cleanGuild(ourGuild()) then return end
+	local kind = fields[3]
+	local officer = war.isOfficer(sender)
+	if kind == "+" then
+		if not officer then return end
+		local name = cleanGuild(core().safeText(fields[5]))
+		if not name or war.against(name) then return end
+		startWar(name, number(fields[6], 9999) or 0, number(fields[7], 4102444800) or 0, number(fields[8], 4102444800),
+			core().safeText(core().shortName(sender)))
+		core().showText("AT WAR WITH " .. strupper(name) .. "!", "rank", 5)
+		core().chat((core().safeText(core().shortName(sender)) or "An officer") .. " declared war on " .. name .. "!")
+	elseif kind == "-" then
+		if not officer then return end
+		local _, key = war.against(fields[5])
+		if key then endWar(key, "ended by an officer") end
+	elseif kind == "L" or kind == "R" then
+		readList(fields[5], officer)
+		if kind == "L" and war.iAmOfficer() and not replyPending then
+			replyPending = true
+			C_Timer.After(1 + math.random() * 4, function()
+				replyPending = false
+				war.sendList("R")
+			end)
+		end
+	elseif kind == "K" then
+		local w = war.against(fields[5])
+		if not w then return end
+		local victim = isPlayerGUID(fields[6]) and fields[6] or "?"
+		local seenKey = victim .. "|" .. sender
+		if seenKills[seenKey] and time() - seenKills[seenKey] < 10 then return end
+		seenKills[seenKey] = time()
+		addKill(w, core().safeText(core().shortName(sender)))
+	elseif kind == "D" then
+		local w = war.against(fields[5])
+		if not w then return end
+		w.theirs = (w.theirs or 0) + 1
+	else
+		return
+	end
+	war.checkEnds()
+	if war.onChange then pcall(war.onChange) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Events
+-- ---------------------------------------------------------------------------------------------
+local watch = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "PLAYER_ENTERING_WORLD",
+	"GUILD_ROSTER_UPDATE" }) do
+	pcall(watch.RegisterEvent, watch, event)
+end
+watch:SetScript("OnEvent", function(_, event, a, b)
+	if not (ns.core and ns.core.db()) then return end
+	if event == "PLAYER_TARGET_CHANGED" then
+		pcall(war.sight, "target")
+	elseif event == "UPDATE_MOUSEOVER_UNIT" then
+		pcall(war.sight, "mouseover")
+	elseif event == "NAME_PLATE_UNIT_ADDED" then
+		if usable(a) then pcall(war.sight, a) end
+	elseif event == "GUILD_ROSTER_UPDATE" then
+		roster = nil
+	elseif event == "PLAYER_ENTERING_WORLD" and (a or b) then
+		-- login or /reload: wars that ran out while we were away end; tell the guild what we know
+		C_Timer.After(20, function()
+			if not (ns.core and ns.core.db()) or not cfg().enabled then return end
+			pcall(war.checkEnds)
+			war.sendList("L")
+		end)
+	end
+end)

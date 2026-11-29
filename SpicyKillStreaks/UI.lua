@@ -553,9 +553,25 @@ local PREVIEW_SETS = {
 			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
 	},
 }
+PREVIEW_SETS.war = {
+	{ label = "Sighting", big = "AT WAR: Grim of Bad Company nearby!", small = "Target, mouseover or a nameplate",
+		color = { 1, 0.3, 0.3 },
+		play = function() if ns.kos then ns.kos.playSight(P().war.sightkit, true) end end,
+		show = function()
+			core().showText("AT WAR: Grim of Bad Company nearby!", "death")
+			if ns.kos then ns.kos.playSight(P().war.sightkit, true) end
+		end },
+	{ label = "War kill", big = "+10 Scoville (Bad Company)", small = "And one more kill for your guild",
+		color = function() local _, c = S().kudosStyle(2) return c end,
+		show = function() core().showText("+10 Scoville (Bad Company)", "kudos", 2) end },
+	{ label = "Tier up", big = "HABANERO!", small = "You've reached Habanero in the war", level = 6,
+		show = function() core().showText("HABANERO!", "rank", 6) core().celebrate("rank", 6) end },
+	{ label = "Victory", big = "VICTORY OVER BAD COMPANY!", small = "First to 100: 100-63", level = 6,
+		show = function() core().showText("VICTORY OVER BAD COMPANY!", "rank", 6) core().celebrate("rank", 6) end },
+}
 -- Which preview each page shows (none: the page uses the space)
 local PREVIEW_FOR = { home = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
-	friends = "friends", kudos = "kudos", kos = "kos" }
+	friends = "friends", kudos = "kudos", kos = "kos", war = "war" }
 
 local function refreshPreview()
 	if not preview.big or not win or not win:IsShown() then return end
@@ -755,11 +771,12 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	c:add(sub("kos", "enabled", "KOS list", "Grudges, nemeses and sightings"), 0.5)
 	c:add(sub("aid", "enabled", "Request help", "\"Need help!\" when a player kills you"), 0.5)
 	c:add(ptoggle("dogank", "Shame ganks", "Killing a grey-level player"), 0.5)
+	c:add(sub("war", "enabled", "At War", "Guild wars, Scoville and alerts"), 0.5)
 	cards[#cards + 1] = c
 
 	c = newCard("Go to")
 	for _, go in ipairs({ { "announcer", "Callouts" }, { "sound", "Sound" }, { "screen", "Screen" }, { "friends", "Friends" },
-		{ "kudos", "Kudos" }, { "kos", "KOS list" }, { "board", "Guild board" }, { "soundboard", "Sound board" } }) do
+		{ "kudos", "Kudos" }, { "kos", "KOS list" }, { "war", "At War" }, { "board", "Guild board" } }) do
 		c:add(button(go[2], function() ui.show(go[1]) end), 0.25)
 	end
 	cards[#cards + 1] = c
@@ -1154,6 +1171,113 @@ sections[#sections + 1] = { id = "kos", label = "KOS list", hint = "Grudges and 
 	return cards
 end, dynamic = true }
 
+-- At War (War.lua): guild wars declared by officers, Scoville reputation, sighting alerts
+local warDays = 0
+sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and Scoville", dynamic = true, build = function()
+	local cards = {}
+	local W = ns.war
+	local c = newCard(nil)
+	c:add(para("Your guild's officers declare war on another guild. Killing its members earns you |cffff8a4aScoville|r "
+		.. "(from Bell Pepper to Carolina Reaper) and counts towards your guild's kills in that war. Meeting one alerts you.", 13), 1)
+	cards[#cards + 1] = c
+	if not W then return cards end
+	if not S().guildName() then
+		c:add(para("Join a guild to go to war.", 12, COLORS.muted), 1)
+		return cards
+	end
+	if not P().sync.shareguild then
+		c:add(para("|cffff8a4aWars need \"Share with my guild\" on (Friends page)|r, to hear about them and share your kills.", 12), 1)
+	end
+
+	local function wtoggle(key, label, desc)
+		return toggle(label, desc, function() return P().war[key] end, function(v) P().war[key] = v end)
+	end
+	c = newCard("Settings")
+	c:add(wtoggle("enabled", "At War", "Wars, Scoville and alerts"), 0.5)
+	c:add(wtoggle("sightings", "Sighting alerts", "When you meet a member of a guild you're at war with"), 0.5)
+	c:add(wtoggle("resting", "Alerts in cities and inns", nil), 0.5)
+	if ns.kos then
+		local list, order = { none = "None" }, { "none" }
+		for _, snd in ipairs(ns.kos.SIGHT_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
+		c:add(dropdown("Alert sound", list, order, function()
+			return P().war.sightsound and (P().war.sightkit or "drum") or "none"
+		end, function(v)
+			P().war.sightsound = v ~= "none"
+			if v ~= "none" then P().war.sightkit = v; ns.kos.playSight(v, true) end
+		end), 0.7)
+		c:add(button("Play", function() if P().war.sightsound then ns.kos.playSight(P().war.sightkit, true) end end), 0.3)
+	end
+	cards[#cards + 1] = c
+
+	c = newCard("Declare war")
+	if W.iAmOfficer() then
+		local name, target = W.targetGuild() or "", ""
+		c:add(edit("Guild (or target one of its members)", function() return name end, function(v) name = v or "" end), 0.5)
+		c:add(edit("Kill target (blank: none)", function() return target end, function(v) target = v or "" end), 0.25)
+		local days = { ["0"] = "Until ended", ["1"] = "1 day", ["3"] = "3 days", ["7"] = "7 days", ["14"] = "14 days" }
+		c:add(dropdown("Lasts", days, { "0", "1", "3", "7", "14" }, function() return tostring(warDays) end,
+			function(v) warDays = tonumber(v) or 0 end), 0.25)
+		c:add(button("Declare war", function()
+			local ok, why = W.declare(name, target, warDays)
+			if not ok then core().chat("Not declared: " .. tostring(why) .. ".") end
+			C_Timer.After(0, function() ui.show("war", true, true) end)
+		end, "primary"), 0.33)
+		c:add(para("The war ends when an officer ends it, or at its kill target or end time (whichever comes first).",
+			12, COLORS.muted), 1)
+	else
+		c:add(para("Only officers (the Guild Master and the rank below) can declare or end a war.", 12, COLORS.muted), 1)
+	end
+	cards[#cards + 1] = c
+
+	local wars = W.sortedActive()
+	if #wars == 0 then
+		c = newCard("Wars")
+		c:add(para("No wars right now. Peace... for now.", 12, COLORS.muted), 1)
+		cards[#cards + 1] = c
+	end
+	for _, item in ipairs(wars) do
+		local w = item.war
+		c = newCard("At war with " .. w.name)
+		c:add(para("|cff66d973Us " .. (w.ours or 0) .. "|r  -  |cffff5544Them " .. (w.theirs or 0) .. "|r", 18), 0.5)
+		local terms = {}
+		if (tonumber(w.target) or 0) > 0 then terms[#terms + 1] = "first to " .. w.target end
+		if (tonumber(w.untilTime) or 0) > 0 then
+			terms[#terms + 1] = "ends " .. date("%d/%m %H:%M", w.untilTime)
+		end
+		c:add(para(#terms > 0 and ("Ends at " .. table.concat(terms, " or ")) or "Until an officer ends it", 12, COLORS.muted), 0.5)
+		local mine = W.rep()[item.key] or 0
+		local tier, nextTier = W.tierOf(mine)
+		c:add(para("Your Scoville: |cffff8a4a" .. mine .. "|r  ·  |cffffd100" .. tier.name .. "|r"
+			.. (nextTier and ("  (next: " .. nextTier.name .. " at " .. nextTier.at .. ")") or "  (the top!)"), 13), 1)
+		local top = {}
+		for who, n in pairs(w.members or {}) do top[#top + 1] = { who = who, n = n } end
+		table.sort(top, function(a, b) return a.n > b.n end)
+		local names = {}
+		for i = 1, math.min(3, #top) do names[i] = top[i].who .. " (" .. top[i].n .. ")" end
+		if #names > 0 then c:add(para("Top killers: " .. table.concat(names, ", "), 12, COLORS.muted), 1) end
+		if W.iAmOfficer() then
+			c:add(button("End war", function()
+				W.makePeace(w.name)
+				C_Timer.After(0, function() ui.show("war", true, true) end)
+			end), 0.33)
+		end
+		cards[#cards + 1] = c
+	end
+
+	local history = (W.store() or {}).history or {}
+	if #history > 0 then
+		c = newCard("Past wars")
+		for i = 1, math.min(10, #history) do
+			local h = history[i]
+			local color = h.result == "victory" and "66d973" or (h.result == "defeat" and "ff5544" or "cccccc")
+			c:add(para(h.name .. "  |cff" .. color .. (h.ours or 0) .. "-" .. (h.theirs or 0) .. " " .. (h.result or "") .. "|r"
+				.. "  |cff9a8f86" .. date("%d/%m", h.ended or 0) .. "|r", 12), 1)
+		end
+		cards[#cards + 1] = c
+	end
+	return cards
+end }
+
 sections[#sections + 1] = { id = "board", label = "Guild board", hint = "This month's top killers", build = function()
 	local cards = {}
 	local c = newCard("Guild board, " .. date("%B"))
@@ -1434,6 +1558,11 @@ local function updateScrollbar()
 end
 
 -- rebuild: build the page again (its numbers changed); keepScroll: stay where the page was scrolled to
+-- The At War page, again, when a war changes while it's open (War.lua)
+function ui.refreshWar()
+	if ui.current == "war" and win and win:IsShown() then ui.show("war", true, true) end
+end
+
 function ui.show(id, rebuild, keepScroll)
 	local scrolled = keepScroll and scroll and scroll:GetVerticalScroll() or 0
 	current = id

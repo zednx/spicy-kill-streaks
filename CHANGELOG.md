@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.15.0
+
+- **At War:** a new tab for guild wars.
+  - **Officers** (the Guild Master and the rank below) declare war on another guild, from a targeted member or by name (`/sks war <guild>`), with an optional **kill target** ("first to 100") and **length** (1 to 14 days). The war ends at whichever comes first, or when an officer ends it (`/sks peace <guild>`). The result ("100-63, VICTORY!") goes to chat, and the war to **Past wars**.
+  - **Scoville:** every kill of a member of a guild you're at war with earns you reputation, from **Bell Pepper** through Jalapeño, Habanero and Ghost Pepper to **Carolina Reaper**: +10 a kill, +5 more for someone on your KOS list, +10 more for a player 10+ levels above you, and only +2 for the same player again within 10 minutes. Ganks (grey-level players) earn nothing.
+  - **Your guild's kill count:** each war kill also counts for the guild ("Us 42 - Them 17"), with the top killers on the page.
+  - **Sighting alerts:** "AT WAR: <name> of <Guild> nearby!" when you meet one (target, mouseover or nameplate), with its own sound; not in cities and inns unless you want it. Their tooltip says "At war: <Guild>".
+  - Wars travel by guild messages (with guild sharing on); only officers' declarations are taken. Guildmates need 1.15.0.
+- **Home** has an At War switch and shortcut; the At War tab has its own preview (an alert, a war kill, a tier-up, a victory).
+
 ## v1.14.0
 
 - **Home tab:** the settings window now opens on Home: your month at a glance (best streak, kills, kudos), the voice pack with a sample and Test a kill, **Snooze** (30 minutes, 1 hour, 2 hours, or sounds back on), the main features as switches (sounds, callouts on screen, party and guild sharing, Kudos, KOS list, Request help, gank shaming) and shortcuts to every page.

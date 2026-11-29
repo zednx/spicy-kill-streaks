@@ -5,6 +5,15 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "1.15.0", date = "2026-11-29",
+		summary = "At War: guild wars with Scoville reputation.",
+		new = {
+			{ "At War", "Officers declare war on a guild: kills earn you Scoville, from Bell Pepper to Carolina Reaper" },
+			{ "At War", "Alerts when you meet a member of a guild you're at war with, and a tooltip line" },
+			{ "At War", "Kill targets and time limits, your guild's kill count, top killers and past wars" },
+		},
+	},
+	{
 		version = "1.14.0", date = "2026-11-29",
 		summary = "A Home tab, and a preview for each feature.",
 		new = {

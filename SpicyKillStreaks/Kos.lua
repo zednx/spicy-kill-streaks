@@ -605,15 +605,20 @@ function kos.tooltipLine(unit)
 	return nil
 end
 local function onTooltip(tooltip)
-	if not (ns.core and ns.core.db()) or not cfg().enabled then return end
+	if not (ns.core and ns.core.db()) then return end
 	local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
 	if not ok or not usable(unit) then return end
-	local line, r, g, b = kos.tooltipLine(unit)
-	if not line then line, r, g, b = kos.guildLine(unit) end
-	if line then
-		tooltip:AddLine(line, r, g, b)
-		pcall(tooltip.Show, tooltip)
+	local line, r, g, b
+	if cfg().enabled then
+		line, r, g, b = kos.tooltipLine(unit)
+		if not line then line, r, g, b = kos.guildLine(unit) end
 	end
+	if line then tooltip:AddLine(line, r, g, b) end
+	-- At War (War.lua): their guild is one we're at war with
+	local warLine, wr, wg, wb
+	if ns.war then warLine, wr, wg, wb = ns.war.tooltipLine(unit) end
+	if warLine then tooltip:AddLine(warLine, wr, wg, wb) end
+	if line or warLine then pcall(tooltip.Show, tooltip) end
 end
 kos.onTooltip = onTooltip
 -- (newer clients: TooltipDataProcessor; older: OnTooltipSetUnit. Either may be missing.)

@@ -178,7 +178,7 @@ end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
-for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("patch notes: newest open, a click opens another, /sks news", function()
@@ -460,6 +460,71 @@ step("the window opens on Home, and the preview follows the page", function()
   assert(real.__shown and button("Godlike") and button("Godlike").__shown, "callouts preview back on Screen")
   if ns.kudos then ns.kudos.clear() end
 end)
+step("At War: officers declare, kills earn Scoville, sightings alert, the kill target ends it", function()
+  local W = ns.war
+  local P = ns.core.db().profile
+  P.sync.shareguild, P.war.enabled, P.war.resting = true, true, true
+  local saved = { GetGuildInfo, GetNumGuildMembers, GetGuildRosterInfo, UnitExists, UnitIsPlayer, UnitGUID, UnitName,
+    UnitCanAttack, GetPlayerInfoByGUID, IsInInstance, UnitLevel }
+  local myRank = 3
+  GetGuildInfo = function(u) if u == "player" then return "Spice Guild", "Rank", myRank end return "Bad Company" end
+  GetNumGuildMembers = function() return 2 end
+  GetGuildRosterInfo = function(i) if i == 1 then return "Boss Lady-Realm", "Officer", 1 end return "Peon-Realm", "Member", 4 end
+  W.forgetRoster()
+  local sent, said = {}, {}
+  local oldSend, oldPrint = C_ChatInfo.SendAddonMessage, print
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = m return 0 end
+  print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  -- not an officer: can't declare
+  assert(not W.declare("Bad Company", 2, 0), "a member declared war")
+  -- a member's "+" is ignored, an officer's is taken
+  local function msg(sender, ...) fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "Z", "1.15.0", ... }, "\t"), "GUILD", sender) end
+  msg("Peon-Realm", "+", "Spice Guild", "Bad Company", "2", "0", tostring(time()))
+  assert(not W.against("Bad Company"), "a member's declaration was taken")
+  msg("Boss Lady-Realm", "+", "Spice Guild", "Bad Company", "2", "0", tostring(time()))
+  assert(W.against("Bad Company"), "the officer's declaration wasn't taken")
+  -- we meet one: an alert; the tooltip says so
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  UnitExists = function(u) return u == "target" or u == "player" end
+  UnitIsPlayer = function(u) return u == "target" end
+  UnitCanAttack = function() return true end
+  UnitGUID = function(u) if u == "target" then return "Player-1-0900" end return "Player-1-0001" end
+  UnitName = function(u) if u == "target" then return "Grim" end return "Tester" end
+  UnitLevel = function() return 40 end
+  fire("PLAYER_TARGET_CHANGED")
+  local out = table.concat(said, "\n")
+  assert(out:find("AT WAR: Grim of Bad Company nearby!", 1, true), "no sighting alert: " .. out)
+  assert(W.tooltipLine("target") == "At war: Bad Company")
+  -- killing them: Scoville, our kill count, and the guild told
+  UnitExists = function(u) return u == "player" end
+  GetPlayerInfoByGUID = function() return nil, nil, nil, nil, nil, "Grim" end
+  sent = {}
+  fire("PARTY_KILL", "Player-1-0001", "Player-1-0900")
+  runTimers(); runTimers()
+  local w, key = W.against("Bad Company")
+  assert(w.ours == 1 and W.rep()[key] == 10, "ours " .. tostring(w.ours) .. " rep " .. tostring(W.rep()[key]))
+  local told = false
+  for _, m in ipairs(sent) do if m:find("^Z\t[^\t]+\tK\tSpice Guild\tBad Company\tPlayer%-1%-0900") then told = true end end
+  assert(told, "the guild wasn't told: " .. table.concat(sent, " / "))
+  -- a guildmate's kill takes it to the kill target (2): over, a victory, in the history
+  msg("Peon-Realm", "K", "Spice Guild", "Bad Company", "Player-1-0901")
+  assert(not W.against("Bad Company"), "the war didn't end at its kill target")
+  local h = W.store().history[1]
+  assert(h and h.name == "Bad Company" and h.result == "victory" and h.ours == 2, "history")
+  -- an officer of ours can declare (and end) a war
+  myRank = 1
+  sent = {}
+  assert(W.declare("Rival Crew", 0, 7))
+  assert(sent[1] and sent[1]:find("\t%+\tSpice Guild\tRival Crew\t0\t%d+"), tostring(sent[1]))
+  ns.ui.open(); ns.ui.show("war", true)
+  assert(W.makePeace("Rival Crew") and not W.against("Rival Crew"))
+  C_ChatInfo.SendAddonMessage, print = oldSend, oldPrint
+  GetGuildInfo, GetNumGuildMembers, GetGuildRosterInfo, UnitExists, UnitIsPlayer, UnitGUID, UnitName,
+    UnitCanAttack, GetPlayerInfoByGUID, IsInInstance, UnitLevel = unpack(saved)
+  W.forgetRoster()
+  W.store().history = {}
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
@@ -479,7 +544,7 @@ ns.core.openClassic = function() end
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES

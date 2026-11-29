@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "1.14.0"
+local VERSION = "1.15.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -170,6 +170,14 @@ local defaults = {
 			sightsound = true, -- a sound with a sighting
 			sightkit = "raidwarning", -- which one (Kos.lua SIGHT_SOUNDS)
 			guildshare = false, -- share our lists with guildmates who share too; theirs show on tooltips
+		},
+		-- At War (War.lua): guild wars, Scoville reputation and sighting alerts
+		war = {
+			enabled = true,
+			sightings = true,    -- "AT WAR: <name> of <Guild> nearby!"
+			sightsound = true,
+			sightkit = "drum",   -- (Kos.lua SIGHT_SOUNDS)
+			resting = false,     -- alerts in cities and inns too
 		},
 		-- Kudos (Kudos.lua): reactions to friends' kills and deaths
 		kudos = {
@@ -1671,6 +1679,9 @@ local function registerKill(victim, isDuel, notGank)
 
 	if testing then return end
 
+	-- A member of a guild we're at war with: reputation and the war's kill count (War.lua)
+	if not isDuel and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onKill, victim, SPECIAL.lastVictimGUID) end
+
 	-- Tell other Spicy Kill Streaks users in the group and guild
 	syncSendKill(isDuel and "U" or "K", victim, streak, multi, rank, bigGame and "B" or false)
 
@@ -1738,6 +1749,8 @@ local function registerDeath(killer, isDuel, killerGUID)
 	if testing then return end
 
 	syncSendDeath(killer, isDuel, gankedBy and true or false)
+	-- Killed by a member of a guild we're at war with (War.lua)
+	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onDeath, killer, killerGUID) end
 	-- Killed by a player: the KOS tally, nemeses and "Add to KOS?" (Kos.lua)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.kos then
 		pcall(SPECIAL.ns.kos.onDeath, killer, killerGUID, Levels.of(killer))
@@ -2664,8 +2677,13 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 
 	local kind = fields[1]
 	-- Every message carries the sender's version second
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" then
 		noticeVersion(sender, fields[2])
+	end
+	-- At War: declarations, the war's kills and deaths (War.lua)
+	if kind == "Z" then
+		if SPECIAL.ns.war then SPECIAL.ns.war.receive(sender, channel, fields) end
+		return
 	end
 	-- A guildmate's KOS / Do not kill list (Kos.lua)
 	if kind == "G" then
@@ -4679,6 +4697,18 @@ local function initialize()
 					local ok, why = K.addByName(name)
 					chat(ok and (name .. " is on your KOS list (unconfirmed until you see them).") or ("Not added: " .. tostring(why) .. "."))
 				end
+			end
+		elseif command == "war" or strmatch(command, "^war%s") or strmatch(command, "^peace%s") then
+			-- /sks war <guild> (officers): declare war, with no kill target or end time; /sks peace <guild>
+			local W = SPECIAL.ns.war
+			local name = strtrim((strmatch(text, "^%s*%a+%s+(.+)$") or ""))
+			if name == "" or not W then
+				openOptions("war")
+			else
+				local peace = strmatch(command, "^peace") ~= nil
+				local ok, why
+				if peace then ok, why = W.makePeace(name) else ok, why = W.declare(name, 0, 0) end
+				if not ok then chat("Not done: " .. tostring(why) .. ".") end
 			end
 		elseif command == "dnk" or strmatch(command, "^dnk%s") then
 			-- /sks dnk <name>: the Do not kill list (by ID when it's the player we have targeted)
