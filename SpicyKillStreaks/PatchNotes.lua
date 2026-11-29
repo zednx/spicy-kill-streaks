@@ -5,8 +5,11 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "1.13.6", date = "2026-11-27",
+		version = "1.14.0", date = "2026-11-29",
+		summary = "A Home tab, and a preview for each feature.",
 		new = {
+			{ "Home", "A new Home tab: voice pack, snooze, the main features and shortcuts in one place" },
+			{ "Preview", "The live preview shows the page's feature: Kudos, KOS list, friends' kills" },
 			{ "Updates", "After an update, a short note in chat lists what's new" },
 		},
 	},

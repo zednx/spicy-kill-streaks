@@ -509,9 +509,80 @@ local SAMPLES = {
 	{ key = "gank", label = "Gank", text = "Bully!", small = "You ganked a level 12 Gnome.", grey = true, sound = "gank.ogg" },
 }
 
+-- The preview follows the page: each page shows samples of its own feature (or none).
+--   big / small: the two lines; color: the big line's colour; play(): its sound; show(): in game
+local function kudosRow(...)
+	local out = {}
+	for _, id in ipairs({ ... }) do out[#out + 1] = ns.kudos and ns.kudos.emoji(id, 26) or id end
+	return table.concat(out, "  ")
+end
+local PREVIEW_SETS = {
+	callouts = SAMPLES,
+	kudos = {
+		{ label = "Friend's kill", big = function() return kudosRow("laugh", "thumbsup", "clap", "heart", "party") end,
+			small = "Bob killed Alice! One click sends a reaction", color = { 1, 0.82, 0.3 },
+			show = function() if ns.kudos then ns.kudos.preview() end end },
+		{ label = "Kudos I get", big = function() return "Bob " .. kudosRow("party") .. " your Rampage  +3" end,
+			small = "Their /cheer plays, and it stacks up", color = { 1, 0.82, 0.3 },
+			show = function() if ns.kudos then ns.kudos.previewGot() end end },
+		{ label = "A death", big = function() return "Panda " .. kudosRow("pray") .. " your death" end,
+			small = "Friends pay their respects", color = { 0.75, 0.75, 0.85 },
+			show = function() if ns.kudos then ns.kudos.previewDeath() end end },
+		{ label = "Need help!", big = "Bob needs help!", small = "Killed by Orcbro in Ashenvale: On my way / Waypoint",
+			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
+	},
+	kos = {
+		{ label = "Sighting", big = "KOS: Grim (60) nearby!", small = "Your target, mouseover or a nameplate",
+			color = { 1, 0.3, 0.3 },
+			play = function() if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end,
+			show = function() core().showText("KOS: Grim (60) nearby!", "death") if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end },
+		{ label = "Payback", big = "GRUDGE SETTLED!", small = "You killed Grim, on your KOS list", level = 5, sound = "grudge.ogg",
+			show = function() core().showText("GRUDGE SETTLED!", "rank", 5) S().playForced("grudge.ogg") end },
+		{ label = "Nemesis", big = "NEMESIS SLAIN!", small = "Your nemesis is down", level = 6, sound = "nemesis.ogg",
+			show = function() core().showText("NEMESIS SLAIN!", "rank", 6) S().playForced("nemesis.ogg") end },
+		{ label = "Do not kill", big = "Pal is on your Do not kill list.", small = "Once per session, when you target them",
+			color = { 0.4, 0.85, 0.45 }, show = function() core().showText("Pal is on your Do not kill list.", "other") end },
+	},
+	friends = {
+		{ label = "Party kill", big = "Bob (60) killed Alice (58)! (3 streak)", small = "Chat feed, combat text and their sound",
+			color = { 0.55, 0.8, 1 }, show = function() core().preview("other") end },
+		{ label = "Guild death", big = "Grug (60) was killed by Orcbro.", small = "With \"Their deaths\" on",
+			color = { 1, 0.4, 0.4 }, show = function() core().showText("Grug (60) was killed by Orcbro.", "death") end },
+		{ label = "Need help!", big = "Bob needs help!", small = "A friend's request: On my way / Waypoint",
+			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
+	},
+}
+-- Which preview each page shows (none: the page uses the space)
+local PREVIEW_FOR = { home = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
+	friends = "friends", kudos = "kudos", kos = "kos" }
+
 local function refreshPreview()
 	if not preview.big or not win or not win:IsShown() then return end
+	if not preview.kind then return end -- (a page without a preview)
 	local p = P()
+	local set = PREVIEW_SETS[preview.kind] or SAMPLES
+	for i, b in ipairs(preview.buttons) do
+		local sample = set[i]
+		b:SetShown(sample ~= nil)
+		if sample then b:SetLabel(sample.label) end
+	end
+	if set ~= SAMPLES then
+		-- another feature's sample: its lines as they look in game (the chosen font)
+		local s = set[preview.index or 1] or set[1]
+		local path = S().fontPath(p.fx.font) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+		if not pcall(preview.big.SetFont, preview.big, path, 24, "OUTLINE") then font(preview.big, 24, "OUTLINE") end
+		pcall(preview.small.SetFont, preview.small, path, 14, "OUTLINE")
+		preview.big:SetText("")
+		preview.big:SetText(type(s.big) == "function" and s.big() or s.big)
+		local c = s.color or core().rankColors[S().LEVEL[s.level] or s.level] or { 1, 1, 1 }
+		preview.big:SetTextColor(c[1], c[2], c[3])
+		preview.small:SetText(s.small or "")
+		preview.small:SetTextColor(1, 0.91, 0.84)
+		for i, b in ipairs(preview.buttons) do
+			b:SetBackdropBorderColor(unpack(i == (preview.index or 1) and COLORS.accent or { 0.38, 0.31, 0.26 }))
+		end
+		return
+	end
 	local s = SAMPLES[preview.index or 2]
 	local path = S().fontPath(p.fx.font) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 	local scale = p.fx.scale or 1
@@ -578,27 +649,122 @@ local function buildPreview(parent)
 	font(preview.small, 15, "OUTLINE")
 	preview.small:SetTextColor(1, 0.91, 0.84)
 
-	-- Sample buttons: show that moment, and play its sound
+	-- Sample buttons (the page's set): show that moment, and play its sound
+	preview.box, preview.tag = box, tag
 	preview.buttons = {}
-	for i, s in ipairs(SAMPLES) do
-		local b = makeButton(parent, s.label, function()
+	for i = 1, 6 do
+		local b = makeButton(parent, "", function()
+			local set = PREVIEW_SETS[preview.kind or "callouts"] or SAMPLES
+			local s = set[i]
+			if not s then return end
 			preview.index = i
 			refreshPreview()
-			S().playForced(s.sound)
+			if s.play then s.play() elseif s.sound then S().playForced(s.sound) end
 		end, "secondary", 84, 28)
 		b:SetPoint("TOPLEFT", box, "TOPRIGHT", 14 + ((i - 1) % 2) * 90, -((math.floor((i - 1) / 2)) * 34))
 		preview.buttons[i] = b
 	end
 	local real = makeButton(parent, "Show in game", function()
-		S().previewSample(SAMPLES[preview.index or 2])
+		local set = PREVIEW_SETS[preview.kind or "callouts"] or SAMPLES
+		local s = set[preview.index or 1] or set[1]
+		if set == SAMPLES then S().previewSample(s) elseif s and s.show then s.show() end
 	end, "primary", 174, 28)
 	real:SetPoint("TOPLEFT", box, "TOPRIGHT", 14, -104)
-	preview.index = 2
+	preview.real = real
+	preview.kind, preview.index = "callouts", 2
+end
+
+-- Show the preview this page wants (or none, and the page moves up into its space)
+local function setPreviewFor(id)
+	local kind = PREVIEW_FOR[id]
+	if kind ~= preview.kind then
+		preview.kind = kind
+		preview.index = kind == "callouts" and 2 or 1
+	end
+	local shown = kind ~= nil
+	if preview.box then
+		preview.box:SetShown(shown)
+		preview.real:SetShown(shown)
+		for _, b in ipairs(preview.buttons) do if not shown then b:Hide() end end
+	end
+	if scroll then
+		local top = HEADER_H + 14 + (shown and (PREVIEW_H + 16) or 0)
+		scroll:ClearAllPoints()
+		scroll:SetPoint("TOPLEFT", win, "TOPLEFT", CONTENT_X, -top)
+		scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -(CONTENT_RIGHT + 6), 16)
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- Sections: each returns a list of cards
 -- ---------------------------------------------------------------------------------------------
+-- Home: the page the window opens on. The voice, snooze and the main features in one place,
+-- with shortcuts to the pages that have the rest.
+sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings", dynamic = true, build = function()
+	local cards = {}
+	local char = db().char or {}
+	local who = (type(UnitName) == "function" and UnitName("player")) or "you"
+	local c = newCard(nil)
+	c:add(para("|cffffd100Hey, " .. tostring(who) .. "!|r", 20), 0.7)
+	c:add(button("What's new", function() ui.show("news") end), 0.3)
+	c:add(para("Best streak this month |cffff8a4a" .. (char.monthBest or 0) .. "|r   ·   Kills this month |cffff8a4a"
+		.. (char.monthKills or 0) .. "|r   ·   Kudos received |cffff8a4a" .. (tonumber(P().kudos.got) or 0)
+		.. "|r   ·   Version " .. core().VERSION, 12, COLORS.muted), 1)
+	cards[#cards + 1] = c
+
+	c = newCard("Announcer")
+	c:add(dropdown("Voice pack", PACKS, PACK_ORDER, function() return P().soundpack end, function(v)
+		P().soundpack = v
+		S().playForced("killingspree.ogg")
+	end), 0.5)
+	c:add(button("Play a sample", sample("killingspree.ogg")), 0.25)
+	c:add(button("Test a kill", function() core().runTest("kill") end, "primary"), 0.25)
+	cards[#cards + 1] = c
+
+	c = newCard("Snooze sounds")
+	local untilTime = S().snoozedUntil()
+	c:add(para(untilTime and ("|cffffd100Snoozed until " .. date("%H:%M", untilTime) .. ".|r")
+		or "Need some quiet? Snooze every sound for a while.", 13), 1)
+	local function snooze(arg)
+		return function()
+			S().snooze(arg)
+			if win and win.snoozeText then
+				local t = S().snoozedUntil()
+				win.snoozeText:SetText(t and ("Sounds snoozed\nuntil " .. date("%H:%M", t)) or "")
+			end
+			if ui.updateMinimap then pcall(ui.updateMinimap) end
+			C_Timer.After(0, function() ui.show("home", true, true) end)
+		end
+	end
+	c:add(button("30 minutes", snooze("30")), 0.25)
+	c:add(button("1 hour", snooze("60")), 0.25)
+	c:add(button("2 hours", snooze("120")), 0.25)
+	c:add(button("Sounds back on", snooze("off")), 0.25)
+	cards[#cards + 1] = c
+
+	c = newCard("Features")
+	local function sub(tableName, key, label, desc)
+		return toggle(label, desc, function() return P()[tableName][key] end, function(v) P()[tableName][key] = v end)
+	end
+	c:add(ptoggle("dosound", "Announcer sounds", nil), 0.5)
+	c:add(ptoggle("doscreen", "Callouts on screen", nil), 0.5)
+	c:add(sub("sync", "shareparty", "Share with my party", nil), 0.5)
+	c:add(sub("sync", "shareguild", "Share with my guild", nil), 0.5)
+	c:add(sub("kudos", "give", "Kudos popup", "React to friends' kills and deaths"), 0.5)
+	c:add(sub("kos", "enabled", "KOS list", "Grudges, nemeses and sightings"), 0.5)
+	c:add(sub("aid", "enabled", "Request help", "\"Need help!\" when a player kills you"), 0.5)
+	c:add(ptoggle("dogank", "Shame ganks", "Killing a grey-level player"), 0.5)
+	cards[#cards + 1] = c
+
+	c = newCard("Go to")
+	for _, go in ipairs({ { "announcer", "Callouts" }, { "sound", "Sound" }, { "screen", "Screen" }, { "friends", "Friends" },
+		{ "kudos", "Kudos" }, { "kos", "KOS list" }, { "board", "Guild board" }, { "soundboard", "Sound board" } }) do
+		c:add(button(go[2], function() ui.show(go[1]) end), 0.25)
+	end
+	cards[#cards + 1] = c
+	return cards
+end }
+
 sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callouts and streaks", build = function()
 	local cards = {}
 	local c = newCard("When to call it")
@@ -1273,6 +1439,7 @@ function ui.show(id, rebuild, keepScroll)
 	ui.current = id
 	closePopup()
 	for _, b in ipairs(navButtons) do styleNav(b, b.id == id) end
+	setPreviewFor(id)
 	for _, page in pairs(pages) do page:Hide() end
 	for _, s in ipairs(sections) do
 		if s.id == id then
@@ -1363,7 +1530,7 @@ local function buildWindow()
 	navButtons = {}
 	local function navButton(s)
 		local b = CreateFrame("Button", nil, nav)
-		b:SetSize(NAV_W - 16, 46)
+		b:SetSize(NAV_W - 16, 42)
 		b.bg = b:CreateTexture(nil, "BACKGROUND")
 		b.bg:SetAllPoints()
 		b.bar = b:CreateTexture(nil, "ARTWORK")
@@ -1375,7 +1542,7 @@ local function buildWindow()
 		hl:SetAllPoints()
 		hl:SetColorTexture(1, 1, 1, 0.04)
 		b.name = text(b, 14)
-		b.name:SetPoint("TOPLEFT", 14, -8)
+		b.name:SetPoint("TOPLEFT", 14, -6)
 		b.name:SetText(s.label)
 		local hint = text(b, 11, COLORS.muted)
 		hint:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -4)
@@ -1394,7 +1561,7 @@ local function buildWindow()
 			bottom = b
 		else
 			i = i + 1
-			b:SetPoint("TOPLEFT", 8, -12 - (i - 1) * 50)
+			b:SetPoint("TOPLEFT", 8, -10 - (i - 1) * 45)
 		end
 	end
 	win.snoozeText = text(nav, 12, COLORS.gold)
@@ -1437,7 +1604,7 @@ local function buildWindow()
 		local point, _, _, x, y = win:GetPoint()
 		saved.point, saved.x, saved.y = point, x, y
 		for id, page in pairs(pages) do page:Hide() pages[id] = nil end
-		ui.show(current or "announcer", true)
+		ui.show(current or "home", true)
 	end)
 
 	win:SetScript("OnShow", function()
@@ -1450,7 +1617,7 @@ end
 function ui.open(page)
 	if not win then buildWindow() end
 	win:Show()
-	ui.show(type(page) == "string" and page or current or "announcer")
+	ui.show(type(page) == "string" and page or current or "home")
 end
 
 -- ---------------------------------------------------------------------------------------------

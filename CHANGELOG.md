@@ -1,7 +1,10 @@
 # Changelog
 
-## v1.13.6
+## v1.14.0
 
+- **Home tab:** the settings window now opens on Home: your month at a glance (best streak, kills, kudos), the voice pack with a sample and Test a kill, **Snooze** (30 minutes, 1 hour, 2 hours, or sounds back on), the main features as switches (sounds, callouts on screen, party and guild sharing, Kudos, KOS list, Request help, gank shaming) and shortcuts to every page.
+- **The preview follows the page:** the Kudos page previews Kudos (a friend's kill, kudos you get, a death, a help request), the KOS list page previews sightings, payback, nemeses and Do not kill, and the Friends page previews party and guild lines. **Show in game** shows the one you picked. Pages where a preview means nothing (Guild board, Extras, Sound board, About, Patch notes) don't show one and use the space.
+- The menu on the left is a little more compact, so it fits with Home added.
 - **After an update, chat says what's new:** a short note with the new features since the version you had (three at most, then "...and N more"), and where to read the rest (`/sks news`). An update with only fixes gets a single line.
 
 ## v1.13.5

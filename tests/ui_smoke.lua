@@ -178,7 +178,7 @@ end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
-for _, id in ipairs({ "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("patch notes: newest open, a click opens another, /sks news", function()
@@ -438,6 +438,28 @@ step("KOS guild sharing: theirs on our tooltips, ours in answer, off by default"
   P.kos.guildshare = false
   UnitIsPlayer, UnitGUID = unpack(saved)
 end)
+step("the window opens on Home, and the preview follows the page", function()
+  local function button(label)
+    for _, fs in ipairs(FONTSTRINGS) do
+      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+    end
+  end
+  ns.ui.open()
+  ns.ui.show("kudos")
+  local friendsKill = button("Friend's kill")
+  assert(friendsKill and friendsKill.__shown, "Kudos page: no Kudos samples in the preview")
+  local real = button("Show in game")
+  real.__scripts.OnClick(real) -- the Kudos sample in game
+  ns.ui.show("kos")
+  local sighting = button("Sighting")
+  assert(sighting and sighting.__shown, "KOS page: no KOS samples")
+  ns.ui.show("board")
+  assert(not real.__shown, "the Guild board shouldn't show a preview")
+  assert(not sighting.__shown, "the sample buttons should hide with it")
+  ns.ui.show("screen")
+  assert(real.__shown and button("Godlike") and button("Godlike").__shown, "callouts preview back on Screen")
+  if ns.kudos then ns.kudos.clear() end
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
@@ -457,7 +479,7 @@ ns.core.openClassic = function() end
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -539,6 +561,7 @@ step("kudos: offer, send, chat post, receive", function()
   assert(#said == 1, "chat cooldown ignored")
   -- getting kudos: only for something we just did, once per player, only when meant for us
   kudos.clear()
+  for k in pairs(kudos.own) do kudos.own[k] = nil end -- (earlier steps' test kills don't count)
   local before = tonumber(P.kudos.got) or 0
   local function kudo(target, id, kind, from)
     fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "1.0.1", target, id, kind, "A", "Dwarf", "3", from or bob }, "\t"), "GUILD", "Bob-Realm")
