@@ -25,6 +25,13 @@ local COLORS = {
 	muted = { 0.66, 0.61, 0.56 },
 	on = { 0.35, 1, 0.48 },
 }
+-- Each page's colour (its menu tile, and the strip and title icon on its cards)
+local NAV_TINT = {
+	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
+	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
+	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
+	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 },
+}
 
 -- ---------------------------------------------------------------------------------------------
 -- Drawing helpers
@@ -398,13 +405,31 @@ local function newCard(title)
 end
 
 -- Place a card's items inside `frame` at `width`; returns the card's height
-local function layoutCard(frame, card, width)
+-- look: the page's { tint, icon } for the title's icon and the divider under it (or nil)
+local function layoutCard(frame, card, width, look)
 	local inner = width - CARD_PAD * 2
 	local y = CARD_PAD
 	if card.title then
+		local x = CARD_PAD
+		if look and look.icon then
+			local icon = frame:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(15, 15)
+			icon:SetPoint("TOPLEFT", CARD_PAD, -CARD_PAD + 1)
+			icon:SetTexture(look.icon)
+			icon:SetVertexColor(look.tint[1], look.tint[2], look.tint[3])
+			x = x + 22
+		end
 		local t = text(frame, 15, COLORS.gold)
-		t:SetPoint("TOPLEFT", CARD_PAD, -CARD_PAD + 2)
+		t:SetPoint("TOPLEFT", x, -CARD_PAD + 2)
 		t:SetText(card.title)
+		if look then
+			local line = frame:CreateTexture(nil, "ARTWORK")
+			line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6)
+			line:SetHeight(1)
+			line:SetPoint("TOPLEFT", CARD_PAD, -(CARD_PAD + 23))
+			line:SetPoint("TOPRIGHT", -CARD_PAD, -(CARD_PAD + 23))
+			y = y + 4
+		end
 		y = y + 28
 	end
 	local x, rowHeight, used = 0, 0, 0
@@ -1581,12 +1606,6 @@ local NAV_GROUPS = {
 	{ "PVP", { "kos", "war" } },
 	{ "MORE", { "extras", "soundboard", "about" } },
 }
-local NAV_TINT = {
-	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
-	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
-	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
-	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 },
-}
 local NAV_ROW, NAV_STEP, NAV_HEADER = 32, 34, 24
 
 local function styleNav(b, selected)
@@ -1613,11 +1632,25 @@ local function buildPage(section)
 		c:add(para(tostring(cards), 12, { 1, 0.4, 0.4 }), 1)
 		cards = { c }
 	end
+	-- The page's colour: a strip down each card, its icon by each title, a wash on the intro card
+	local tint = NAV_TINT[section.id] or COLORS.muted
+	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. section.id }
 	for _, card in ipairs(cards) do
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		paint(f, COLORS.panel, 1)
 		f:SetPoint("TOPLEFT", 0, -y)
-		local h = layoutCard(f, card, width)
+		local strip = f:CreateTexture(nil, "ARTWORK")
+		strip:SetColorTexture(tint[1], tint[2], tint[3], 0.85)
+		strip:SetPoint("TOPLEFT", 1, -1)
+		strip:SetPoint("BOTTOMLEFT", 1, 1)
+		strip:SetWidth(3)
+		if not card.title then
+			local wash = f:CreateTexture(nil, "BORDER")
+			wash:SetPoint("TOPLEFT", 1, -1)
+			wash:SetPoint("BOTTOMRIGHT", -1, 1)
+			wash:SetColorTexture(tint[1], tint[2], tint[3], 0.07)
+		end
+		local h = layoutCard(f, card, width, look)
 		f:SetSize(width, h)
 		y = y + h + 14
 	end

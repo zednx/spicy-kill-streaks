@@ -8,6 +8,7 @@ ns.patchNotes = {
 		version = "1.16.0", date = "2026-11-29",
 		new = {
 			{ "Settings", "A new menu: an icon for every page, grouped under Announcer, Social, PvP and More" },
+			{ "Settings", "Each page's cards in its own colour, with its icon by each heading" },
 		},
 		fixed = {
 			{ "Deaths", "A death counts once (with a pet out it could count twice)" },
