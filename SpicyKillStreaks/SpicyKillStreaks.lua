@@ -723,13 +723,18 @@ SPECIAL.PACK_TAUNTS = {
 		["RETRIBUTION!"] = "SMOTE DOWN IN THE NAME OF VENGEANCE!", ["GRUDGE SETTLED!"] = "YOUR DAY OF JUDGEMENT IS AT HAND!",
 		["NEMESIS SLAIN!"] = "VENGEANCE SHALL BE MINE!", ["BIG GAME HUNTER!"] = "DEPART AND EMBRACE THE AFTERLIFE!",
 		["MEAT'S BACK ON THE MENU!"] = "IT WAS HIS WILL!",
+		["DOUBLE KILL!"] = "AND HE TAKETH AWAY!", ["TRIPLE KILL!"] = "NOW IS THE TIME TO STRIKE!",
+		["MULTI KILL!"] = "MY DELIVERANCE SHALL BE SWIFT!", ["MEGA KILL!"] = "SO MANY LOST SOULS!",
+		["ULTRA KILL!!!"] = "A BRIEF MOMENT OF SILENCE.", ["MONSTER KILL!!!"] = "LO, THAT I WALK IN THE VALLEY OF SHADOWS!",
+		["LUDICROUS KILL!!!"] = "ALL WILL SING PRAISES OF THE MOST HIGH!",
+		["H O L Y  S H I T!!!"] = "MANUFACTURING GOD'S LIKENESS IS A SIN!",
 	},
 }
 -- Moments only some packs have a line for (playSound returns false elsewhere, so the usual sound plays)
 SPECIAL.comebackSound, SPECIAL.duelWinSound, SPECIAL.avengedSound = "comeback.ogg", "duelwin.ogg", "avenged.ogg"
 -- Packs with a few clips for one sound, taken in turn (playSound): pack -> sound -> its clips
 SPECIAL.ROTATION = {
-	zealot = { ["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg" } },
+	zealot = { ["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg", "humiliation5.ogg" } },
 	trailer = {
 		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg" },
 		["gank.ogg"] = { "gank.ogg", "gank2.ogg", "gank3.ogg" },

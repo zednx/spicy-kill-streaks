@@ -502,7 +502,6 @@ local VOICE_NOTE = {
 	baby = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
 	flamboyant = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
 	trailer = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
-	zealot = "Killing blows are voiced by this pack. Multikills play in the default voice.",
 }
 local VOICE_COMPLETE = "All features are fully voiced by this pack."
 local VOICE_SAMPLE = {

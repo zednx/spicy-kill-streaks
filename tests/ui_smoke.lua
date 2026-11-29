@@ -722,13 +722,17 @@ step("voice cards: click one to pick it", function()
   zealot.__scripts.OnClick(zealot)
   assert(P.soundpack == "zealot")
   P.soundpack = saved
-  -- a status on each card (Male is Complete, Zealot isn't), the details on hover
+  -- a status on each card (Zealot has every line now, Baby doesn't), the details on hover
+  local baby
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "BABY" and fs.__parent and fs.__parent.__scripts.OnClick then baby = fs.__parent end
+  end
   local status = {}
   for _, fs in ipairs(FONTSTRINGS) do
     if fs.__parent == zealot and (fs.__text == "Complete" or fs.__text == "Incomplete") then status.zealot = fs.__text end
-    if fs.__text == "Complete" then status.any = true end
+    if baby and fs.__parent == baby and (fs.__text == "Complete" or fs.__text == "Incomplete") then status.baby = fs.__text end
   end
-  assert(status.zealot == "Incomplete" and status.any, "voice card statuses wrong")
+  assert(status.zealot == "Complete" and status.baby == "Incomplete", "voice card statuses wrong")
   assert(zealot.__scripts.OnEnter, "no tooltip on the voice cards")
   zealot.__scripts.OnEnter(zealot)
   zealot.__scripts.OnLeave(zealot)
