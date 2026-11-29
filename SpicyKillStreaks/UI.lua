@@ -2399,17 +2399,28 @@ STEPS[1] = {
 		return function()
 			for i, b in ipairs(cards) do
 				local v = info[i]
-				local lines = {}
-				-- (a small orange square: every font can show it, unlike a bullet character)
-				for j, line in ipairs(v.bullets) do
-					lines[j] = "|TInterface\\Buttons\\WHITE8X8:6:6:0:1:8:8:0:8:0:8:232:85:42|t   " .. line
-				end
 				-- (the heading in the logo's font; no small title under it)
-				setCard(b, { title = "", desc = table.concat(lines, "\n"), sample = v.sample, sampleColor = v.sampleColor,
+				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor,
 					sampleSize = 40, sampleFont = fontInfo("bangers"), badge = v.badge }, ui.mode() == v.key)
-				b.desc:SetJustifyH("LEFT")
-				b.desc:SetSpacing(5)
-				b.desc:SetTextColor(0.85, 0.80, 0.75)
+				-- One line per bullet, each with its own square centred on it (an inline texture sits
+				-- off the line's middle)
+				if not b.bullets then
+					b.bullets = {}
+					for j, line in ipairs(v.bullets) do
+						local fs = b:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+						fs:SetPoint("TOPLEFT", b, "TOPLEFT", 40, -84 - (j - 1) * 26)
+						fs:SetPoint("RIGHT", b, "RIGHT", -16, 0)
+						fs:SetJustifyH("LEFT")
+						fs:SetWordWrap(false)
+						fs:SetTextColor(0.85, 0.80, 0.75)
+						fs:SetText(line)
+						local dot = b:CreateTexture(nil, "OVERLAY")
+						dot:SetSize(6, 6)
+						dot:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+						dot:SetPoint("RIGHT", fs, "LEFT", -12, 0)
+						b.bullets[j] = fs
+					end
+				end
 				b:SetScript("OnClick", function()
 					ui.setMode(v.key)
 					ui.setupStep(1) -- (the number of steps depends on the mode)
