@@ -520,54 +520,54 @@ local PREVIEW_SETS = {
 	callouts = SAMPLES,
 	kudos = {
 		{ label = "Friend's kill", big = function() return kudosRow("laugh", "thumbsup", "clap", "heart", "party") end,
-			small = "Bob killed Alice! One click sends a reaction", color = { 1, 0.82, 0.3 },
+			color = { 1, 0.82, 0.3 },
 			show = function() if ns.kudos then ns.kudos.preview() end end },
 		-- (as the combat text says it: "Name: <emoji>  +count", warmer as kudos stack up)
 		{ label = "Kudos I get", big = function() return "Mira: " .. kudosRow("smile") .. "  +5" end,
-			small = "The 5th kudos for your Rampage: their /cheer plays", color = function() local _, c = S().kudosStyle(5) return c end,
+			color = function() local _, c = S().kudosStyle(5) return c end,
 			show = function() if ns.kudos then ns.kudos.previewGot() end end },
 		{ label = "A death", big = function() return "Panda: " .. kudosRow("pray") end,
-			small = "A friend pays respects when you die", color = function() local _, c = S().kudosStyle(1) return c end,
+			color = function() local _, c = S().kudosStyle(1) return c end,
 			show = function() if ns.kudos then ns.kudos.previewDeath() end end },
-		{ label = "Need help!", big = "Bob needs help!", small = "Killed by Orcbro in Ashenvale: On my way / Waypoint",
+		{ label = "Need help!", big = "Bob needs help!", 
 			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
 	},
 	kos = {
-		{ label = "Sighting", big = "KOS: Grim (60) nearby!", small = "Your target, mouseover or a nameplate",
+		{ label = "Sighting", big = "KOS: Grim (60) nearby!", 
 			color = { 1, 0.3, 0.3 },
 			play = function() if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end,
 			show = function() core().showText("KOS: Grim (60) nearby!", "death") if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end },
-		{ label = "Payback", big = "GRUDGE SETTLED!", small = "You killed Grim, on your KOS list", level = 5, sound = "grudge.ogg",
+		{ label = "Payback", big = "GRUDGE SETTLED!", level = 5, sound = "grudge.ogg",
 			show = function() core().showText("GRUDGE SETTLED!", "rank", 5) S().playForced("grudge.ogg") end },
-		{ label = "Nemesis", big = "NEMESIS SLAIN!", small = "Your nemesis is down", level = 6, sound = "nemesis.ogg",
+		{ label = "Nemesis", big = "NEMESIS SLAIN!", level = 6, sound = "nemesis.ogg",
 			show = function() core().showText("NEMESIS SLAIN!", "rank", 6) S().playForced("nemesis.ogg") end },
-		{ label = "Do not kill", big = "Pal is on your Do not kill list.", small = "Once per session, when you target them",
+		{ label = "Do not kill", big = "Pal is on your Do not kill list.", 
 			color = { 0.4, 0.85, 0.45 }, show = function() core().showText("Pal is on your Do not kill list.", "other") end },
 	},
 	friends = {
-		{ label = "Party kill", big = "Bob (60) killed Alice (58)! (3 streak)", small = "Chat feed, combat text and their sound",
+		{ label = "Party kill", big = "Bob (60) killed Alice (58)! (3 streak)", 
 			color = { 0.55, 0.8, 1 }, show = function() core().preview("other") end },
-		{ label = "Guild death", big = "Grug (60) was killed by Orcbro.", small = "With \"Their deaths\" on",
+		{ label = "Guild death", big = "Grug (60) was killed by Orcbro.", 
 			color = { 1, 0.4, 0.4 }, show = function() core().showText("Grug (60) was killed by Orcbro.", "death") end },
-		{ label = "Need help!", big = "Bob needs help!", small = "A friend's request: On my way / Waypoint",
+		{ label = "Need help!", big = "Bob needs help!", 
 			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
 	},
 }
 PREVIEW_SETS.war = {
-	{ label = "Sighting", big = "AT WAR: Grim of Bad Company nearby!", small = "Target, mouseover or a nameplate",
+	{ label = "Sighting", big = "AT WAR: Grim of Bad Company nearby!", 
 		color = { 1, 0.3, 0.3 },
 		play = function() if ns.kos then ns.kos.playSight(P().war.sightkit, true) end end,
 		show = function()
 			core().showText("AT WAR: Grim of Bad Company nearby!", "death")
 			if ns.kos then ns.kos.playSight(P().war.sightkit, true) end
 		end },
-	{ label = "War kill", big = "+10 Scoville (Bad Company)", small = "And one more kill for your guild",
+	{ label = "War kill", big = "+10 Scoville (Bad Company)", 
 		color = function() local _, c = S().kudosStyle(2) return c end,
 		show = function() core().showText("+10 Scoville (Bad Company)", "kudos", 2) end },
-	{ label = "Tier up", big = "HABANERO!", small = "You've reached Habanero in the war", level = 6,
+	{ label = "Tier up", big = "HABANERO!", level = 6,
 		show = function() core().showText("HABANERO!", "rank", 6) core().celebrate("rank", 6) end },
-	{ label = "Victory", big = "VICTORY OVER BAD COMPANY!", small = "First to 100: 100-63", level = 6,
-		show = function() core().showText("VICTORY OVER BAD COMPANY!", "rank", 6) core().celebrate("rank", 6) end },
+	{ label = "Goal", big = "KILL GOAL REACHED!", level = 6,
+		show = function() core().showText("KILL GOAL REACHED!", "rank", 6) core().celebrate("rank", 6) end },
 }
 -- Which preview each page shows (none: the page uses the space)
 local PREVIEW_FOR = { home = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
@@ -1177,12 +1177,16 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	local cards = {}
 	local W = ns.war
 	local c = newCard(nil)
-	c:add(para("Pick a fight with another guild. Every one of theirs you kill earns you |cffff8a4aScoville|r "
-		.. "and a point for your guild.", 14), 1)
+	c:add(para("Go to war with another guild. Kills on their members earn you |cffff8a4aScoville|r "
+		.. "and count towards your guild's total.", 14), 1)
+	if W and S().guildName() and not P().sync.shareguild then
+		c:add(toggle("Share with my guild", "At War needs this on", function() return P().sync.shareguild end,
+			function(v) P().sync.shareguild = v C_Timer.After(0, function() ui.show("war", true, true) end) end), 1)
+	end
 	cards[#cards + 1] = c
 	if not W then return cards end
 
-	-- How it works: a label on the left, a line or two on the right
+	-- How it works: a label on the left, a line on the right
 	local function rows(card, list)
 		for _, row in ipairs(list) do
 			card:add(para("|cffffd100" .. row[1] .. "|r", 13), 0.2)
@@ -1191,32 +1195,28 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	end
 	c = newCard("How it works")
 	rows(c, {
-		{ "Starting one", "Your GM or an officer declares war on a guild. Target one of their members, "
-			.. "or just type the guild name. They can set a kill goal, a time limit, or both." },
-		{ "Winning", "First to the kill goal wins. If time runs out, the most kills wins. "
-			.. "Officers can also call it off. Old wars are kept under Past wars." },
-		{ "Kills", "Every kill on them gives you Scoville and adds to your guild's score. "
-			.. "Every time they kill one of you, that's a point for them." },
-		{ "Alerts", "Spot one of them nearby and you'll get a warning and a sound: "
-			.. "|cffff5544AT WAR: Grim of Bad Company nearby!|r You'll see it on their tooltip too." },
-		{ "Setup", "Turn on \"Share with my guild\" on the Friends page. Your guildmates need "
-			.. "Spicy Kill Streaks 1.15.0 or newer. Battlegrounds don't count." },
+		{ "Declaring", "Your GM or an officer declares war on a guild, by targeting a member or typing its name. "
+			.. "They can set a kill goal, a time limit, or both." },
+		{ "Ending", "A war ends at its kill goal or time limit, or when an officer ends it." },
+		{ "Kills", "Each kill on their members earns you Scoville and adds to your guild's total." },
+		{ "Alerts", "You're notified when a member of that guild is seen nearby, and it shows on their tooltip." },
 	})
 	cards[#cards + 1] = c
 
 	c = newCard("Scoville per kill")
 	rows(c, {
-		{ "|cffff8a4a+10|r", "for every kill" },
-		{ "|cffff8a4a+5|r", "bonus if they're on your KOS list" },
-		{ "|cffff8a4a+10|r", "bonus if they're 10+ levels above you" },
-		{ "|cffff8a4a+2|r", "if you kill the same player again within 10 minutes" },
-		{ "|cff9a8f86 0|r", "for greys. Ganking gets you nothing" },
+		{ "|cffff8a4a+10|r", "Each kill" },
+		{ "|cffff8a4a+5|r", "Bonus if they're on your KOS list" },
+		{ "|cffff8a4a+10|r", "Bonus if they're 10+ levels above you" },
+		{ "|cffff8a4a+2|r", "The same player again within 10 minutes" },
+		{ "|cff9a8f860|r", "Grey-level players" },
 	})
 	cards[#cards + 1] = c
 
 	c = newCard("Scoville tiers")
-	for _, tier in ipairs({ { "Bell Pepper", "0", "7fd35b" }, { "Jalape\195\177o", "100", "3fae49" },
-		{ "Habanero", "400", "ff9a26" }, { "Ghost Pepper", "1,000", "ff5a3a" }, { "Carolina Reaper", "2,500", "e0203f" } }) do
+	for _, tier in ipairs({ { "Bell Pepper", "0", "7fd35b", "" }, { "Jalape\195\177o", "100", "3fae49", "~10 kills" },
+		{ "Habanero", "400", "ff9a26", "~40 kills" }, { "Ghost Pepper", "1,000", "ff5a3a", "~100 kills" },
+		{ "Carolina Reaper", "2,500", "e0203f", "~250 kills" } }) do
 		local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 		paint(f, COLORS.field, 1)
 		local count = text(f, 20, { 1, 1, 1 })
@@ -1226,17 +1226,14 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		local name = text(f, 12)
 		name:SetPoint("BOTTOM", 0, 8)
 		name:SetJustifyH("CENTER")
-		name:SetText("|cff" .. tier[3] .. tier[1] .. "|r")
-		c:add({ frame = f, height = 62, fit = function(w) name:SetWidth(w - 4) return 62 end }, 0.2)
+		name:SetText("|cff" .. tier[3] .. tier[1] .. "|r" .. (tier[4] ~= "" and ("\n|cff9a8f86" .. tier[4] .. "|r") or ""))
+		c:add({ frame = f, height = 74, fit = function(w) name:SetWidth(w - 4) return 74 end }, 0.2)
 	end
-	c:add(para("Scoville is per character and per war. You get a callout every time you hit a new tier.", 12, COLORS.muted), 1)
+	c:add(para("Scoville is per character and per war.", 12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 	if not S().guildName() then
 		c:add(para("Join a guild to go to war.", 12, COLORS.muted), 1)
 		return cards
-	end
-	if not P().sync.shareguild then
-		c:add(para("|cffff8a4aTurn on \"Share with my guild\" (Friends page) to take part in wars.|r", 12), 1)
 	end
 
 	local function wtoggle(key, label, desc)
@@ -1272,7 +1269,7 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 			if not ok then core().chat("Not declared: " .. tostring(why) .. ".") end
 			C_Timer.After(0, function() ui.show("war", true, true) end)
 		end, "primary"), 0.33)
-		c:add(para("Leave the kill goal empty and pick \"Until ended\" for a war that runs until you call it off.",
+		c:add(para("No kill goal and \"Until ended\": the war runs until an officer ends it.",
 			12, COLORS.muted), 1)
 	else
 		c:add(para("Only your GM and officers can start or end a war.", 12, COLORS.muted), 1)
@@ -1282,15 +1279,14 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	local wars = W.sortedActive()
 	if #wars == 0 then
 		c = newCard("Wars")
-		c:add(para("No wars right now. Enjoy the peace while it lasts.", 12, COLORS.muted), 1)
+		c:add(para("No wars right now.", 12, COLORS.muted), 1)
 		cards[#cards + 1] = c
 	end
 	for _, item in ipairs(wars) do
 		local w = item.war
 		c = newCard("At war with " .. w.name)
-		c:add(para("|cff66d973Us " .. (w.ours or 0) .. "|r  -  |cffff5544Them " .. (w.theirs or 0) .. "|r", 18), 0.5)
+		c:add(para("|cffff8a4a" .. (w.ours or 0) .. "|r kills" .. ((tonumber(w.target) or 0) > 0 and (" of " .. w.target) or ""), 18), 0.5)
 		local terms = {}
-		if (tonumber(w.target) or 0) > 0 then terms[#terms + 1] = "First to " .. w.target end
 		if (tonumber(w.untilTime) or 0) > 0 then
 			terms[#terms + 1] = "Ends " .. date("%d/%m %H:%M", w.untilTime)
 		end
@@ -1299,12 +1295,8 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		local tier, nextTier = W.tierOf(mine)
 		c:add(para("Your Scoville: |cffff8a4a" .. mine .. "|r  ·  |cffffd100" .. tier.name .. "|r"
 			.. (nextTier and ("  (next: " .. nextTier.name .. " at " .. nextTier.at .. ")") or "  (the top!)"), 13), 1)
-		local top = {}
-		for who, n in pairs(w.members or {}) do top[#top + 1] = { who = who, n = n } end
-		table.sort(top, function(a, b) return a.n > b.n end)
-		local names = {}
-		for i = 1, math.min(3, #top) do names[i] = top[i].who .. " (" .. top[i].n .. ")" end
-		if #names > 0 then c:add(para("Top killers: " .. table.concat(names, ", "), 12, COLORS.muted), 1) end
+		local top = W.topLine(w, 3)
+		if top ~= "" then c:add(para("Top killers: " .. top, 12, COLORS.muted), 1) end
 		if W.iAmOfficer() then
 			c:add(button("End war", function()
 				W.makePeace(w.name)
@@ -1319,8 +1311,8 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		c = newCard("Past wars")
 		for i = 1, math.min(10, #history) do
 			local h = history[i]
-			local color = h.result == "victory" and "66d973" or (h.result == "defeat" and "ff5544" or "cccccc")
-			c:add(para(h.name .. "  |cff" .. color .. (h.ours or 0) .. "-" .. (h.theirs or 0) .. " " .. (h.result or "") .. "|r"
+			c:add(para(h.name .. "  |cffff8a4a" .. (h.ours or 0) .. " kills|r"
+				.. ((h.top and h.top ~= "") and ("  ·  top: " .. h.top) or "")
 				.. "  |cff9a8f86" .. date("%d/%m", h.ended or 0) .. "|r", 12), 1)
 		end
 		cards[#cards + 1] = c

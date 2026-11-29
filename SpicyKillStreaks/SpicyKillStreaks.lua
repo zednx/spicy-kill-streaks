@@ -1749,8 +1749,6 @@ local function registerDeath(killer, isDuel, killerGUID)
 	if testing then return end
 
 	syncSendDeath(killer, isDuel, gankedBy and true or false)
-	-- Killed by a member of a guild we're at war with (War.lua)
-	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onDeath, killer, killerGUID) end
 	-- Killed by a player: the KOS tally, nemeses and "Add to KOS?" (Kos.lua)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.kos then
 		pcall(SPECIAL.ns.kos.onDeath, killer, killerGUID, Levels.of(killer))

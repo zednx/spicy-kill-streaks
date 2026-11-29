@@ -1,15 +1,14 @@
 -- Spicy Kill Streaks: At War. Guild officers declare war on another guild; killing its members
 -- earns personal reputation (Scoville, in chilli tiers) and counts towards the guild's kill count
--- for that war; meeting one alerts you. A war ends when an officer ends it, or at its kill target
--- or end time if it was given one.
+-- for that war (one way: their kills aren't counted); meeting one alerts you. A war ends when an
+-- officer ends it, or at its kill goal or end time if it was given one.
 --
 -- Guild messages ("Z", version, kind, our guild, ...), guild channel only, with guild sharing on:
 --   "+"  war declared: enemy guild, kill target (0 = none), end time (0 = none), declared at  (officers)
 --   "-"  war ended by an officer: enemy guild                                                (officers)
---   "L"  at login: the wars we know, "name:target:until:at:ours:theirs;..." (officers' are taken;
---        anyone's raise the scores), answered once by officers with theirs ("R", same format)
+--   "L"  at login: the wars we know, "name:target:until:at:kills;..." (officers' are taken;
+--        anyone's raise the kill counts), answered once by officers with theirs ("R", same format)
 --   "K"  a guildmate killed a member of an enemy guild: enemy guild, victim GUID
---   "D"  a member of an enemy guild killed a guildmate: enemy guild
 -- "Officer": the Guild Master or the rank directly below (guild rank index 0 or 1), checked in
 -- the guild roster for everyone who sends "+", "-", "L" or "R".
 local _, ns = ...
@@ -157,7 +156,7 @@ local function warList()
 	local items = {}
 	for _, item in ipairs(war.sortedActive()) do
 		local w = item.war
-		items[#items + 1] = table.concat({ w.name, w.target or 0, w.untilTime or 0, w.at or 0, w.ours or 0, w.theirs or 0 }, ":")
+		items[#items + 1] = table.concat({ w.name, w.target or 0, w.untilTime or 0, w.at or 0, w.ours or 0 }, ":")
 		if #items >= 6 then break end -- (fits in one message)
 	end
 	return table.concat(items, ";")
@@ -175,24 +174,43 @@ local function startWar(name, target, untilTime, at, by)
 	if not s or not key then return nil end
 	if not s.active[key] then
 		s.active[key] = { name = cleanGuild(name), by = by, at = at or time(), target = target, untilTime = untilTime,
-			ours = 0, theirs = 0, members = {} }
+			ours = 0, members = {} }
 	end
 	return s.active[key]
 end
 
--- The war is over: into the history, with the result, and say so
+-- A war's top killers: "Bob 30, Ann 22, Cora 15"
+function war.topLine(w, count)
+	local top = {}
+	for who, n in pairs(w.members or {}) do top[#top + 1] = { who = who, n = n } end
+	table.sort(top, function(a, b) return a.n > b.n end)
+	local parts = {}
+	for i = 1, math.min(count or 3, #top) do parts[i] = top[i].who .. " " .. top[i].n end
+	return table.concat(parts, ", ")
+end
+
+-- The war is over: into the history, and say so. Officers get a card to post it in guild chat
+-- (the game only lets a chat message go out from a click).
 local function endWar(key, why)
 	local s = store()
 	local w = s and s.active[key]
 	if not w then return end
 	s.active[key] = nil
-	local ours, theirs = w.ours or 0, w.theirs or 0
-	local result = ours > theirs and "victory" or (ours < theirs and "defeat" or "draw")
-	table.insert(s.history, 1, { name = w.name, at = w.at, ended = time(), ours = ours, theirs = theirs, result = result, why = why })
+	local kills, top = w.ours or 0, war.topLine(w, 3)
+	table.insert(s.history, 1, { name = w.name, at = w.at, ended = time(), ours = kills, why = why, top = top })
 	while #s.history > HISTORY_MAX do table.remove(s.history) end
-	core().chat("The war against " .. w.name .. " is over (" .. why .. "): " .. ours .. "-" .. theirs .. ", "
-		.. (result == "victory" and "|cff66d973VICTORY!|r" or (result == "defeat" and "|cffff5544defeat.|r" or "a draw.")))
-	if result == "victory" then core().showText("VICTORY OVER " .. strupper(w.name) .. "!", "rank", 6) end
+	core().chat("The war with " .. w.name .. " is over (" .. why .. "): " .. kills .. " kills."
+		.. (top ~= "" and (" Top: " .. top .. ".") or ""))
+	if why == "kill goal reached" then
+		core().showText("KILL GOAL REACHED!", "rank", 6)
+		core().celebrate("rank", 6)
+	end
+	if war.iAmOfficer() and ns.kos and ns.kos.card then
+		local line = "War with " .. w.name .. " is over: " .. kills .. " kills!" .. (top ~= "" and (" Top: " .. top) or "")
+		ns.kos.card("kill", "|cffffffffWar with " .. w.name .. " is over|r", kills .. " kills" .. (top ~= "" and (". Top: " .. top) or ""), {
+			{ "Post to guild", function() pcall(SendChatMessage, line, "GUILD") end, "primary" },
+		}, 60)
+	end
 	if war.onChange then pcall(war.onChange) end
 end
 war.endWar = endWar
@@ -204,8 +222,8 @@ function war.checkEnds()
 	local now = time()
 	for key, w in pairs(s.active) do
 		local target = tonumber(w.target) or 0
-		if target > 0 and ((w.ours or 0) >= target or (w.theirs or 0) >= target) then
-			endWar(key, "first to " .. target)
+		if target > 0 and (w.ours or 0) >= target then
+			endWar(key, "kill goal reached")
 		elseif (tonumber(w.untilTime) or 0) > 0 and now >= w.untilTime then
 			endWar(key, "time's up")
 		end
@@ -348,17 +366,6 @@ function war.onKill(victim, guid)
 	if war.onChange then pcall(war.onChange) end
 end
 
--- A player killed us
-function war.onDeath(killer, guid)
-	if not cfg().enabled or core().inPvP() then return end
-	local w = war.against(war.guildOf(guid, killer))
-	if not w then return end
-	w.theirs = (w.theirs or 0) + 1
-	send("D", w.name)
-	war.checkEnds()
-	if war.onChange then pcall(war.onChange) end
-end
-
 -- ---------------------------------------------------------------------------------------------
 -- Guild messages
 -- ---------------------------------------------------------------------------------------------
@@ -371,13 +378,13 @@ local function number(value, maxValue)
 	return math.floor(n)
 end
 
--- "name:target:until:at:ours:theirs;...": take the wars (if allowed) and raise the scores
+-- "name:target:until:at:kills;...": take the wars (if allowed) and raise the kill counts
 local function readList(payload, fromOfficer)
 	local count = 0
 	for item in (payload or ""):gmatch("[^;]+") do
 		count = count + 1
 		if count > 6 then break end
-		local name, target, untilTime, at, ours, theirs = strmatch(item, "^([^:]+):(%d+):(%d+):(%d+):(%d+):(%d+)$")
+		local name, target, untilTime, at, ours = strmatch(item, "^([^:]+):(%d+):(%d+):(%d+):(%d+)$")
 		name = cleanGuild(core().safeText(name))
 		if name then
 			local w = war.against(name)
@@ -386,7 +393,6 @@ local function readList(payload, fromOfficer)
 			end
 			if w then
 				w.ours = math.max(w.ours or 0, number(ours, 99999) or 0)
-				w.theirs = math.max(w.theirs or 0, number(theirs, 99999) or 0)
 			end
 		end
 	end
@@ -426,10 +432,6 @@ function war.receive(sender, channel, fields)
 		if seenKills[seenKey] and time() - seenKills[seenKey] < 10 then return end
 		seenKills[seenKey] = time()
 		addKill(w, core().safeText(core().shortName(sender)))
-	elseif kind == "D" then
-		local w = war.against(fields[5])
-		if not w then return end
-		w.theirs = (w.theirs or 0) + 1
 	else
 		return
 	end

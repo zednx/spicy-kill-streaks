@@ -3,12 +3,12 @@
 ## v1.15.0
 
 - **At War:** a new tab for guild wars.
-  - **Officers** (the Guild Master and the rank below) declare war on another guild, from a targeted member or by name (`/sks war <guild>`), with an optional **kill target** ("first to 100") and **length** (1 to 14 days). The war ends at whichever comes first, or when an officer ends it (`/sks peace <guild>`). The result ("100-63, VICTORY!") goes to chat, and the war to **Past wars**.
-  - **Scoville:** every kill of a member of a guild you're at war with earns you reputation, from **Bell Pepper** through Jalapeño, Habanero and Ghost Pepper to **Carolina Reaper**: +10 a kill, +5 more for someone on your KOS list, +10 more for a player 10+ levels above you, and only +2 for the same player again within 10 minutes. Ganks (grey-level players) earn nothing.
-  - **Your guild's kill count:** each war kill also counts for the guild ("Us 42 - Them 17"), with the top killers on the page.
-  - **Sighting alerts:** "AT WAR: <name> of <Guild> nearby!" when you meet one (target, mouseover or nameplate), with its own sound; not in cities and inns unless you want it. Their tooltip says "At war: <Guild>".
-  - Wars travel by guild messages (with guild sharing on); only officers' declarations are taken. Guildmates need 1.15.0.
-- **Home** has an At War switch and shortcut; the At War tab has its own preview (an alert, a war kill, a tier-up, a victory).
+  - Your GM or an officer declares war on a guild (target one of its members, or type the name, or `/sks war <guild>`), with an optional kill goal and time limit. It ends at the goal or time limit, or when an officer ends it (`/sks peace <guild>`). Everyone running the addon gets the result in chat, and officers get a button to post it in guild chat with the top killers.
+  - **Scoville:** each kill on a member of that guild earns you reputation: +10 a kill, +5 if they're on your KOS list, +10 if they're 10+ levels above you, +2 for the same player again within 10 minutes, nothing for grey-level players. Tiers: Bell Pepper, Jalapeño (100), Habanero (400), Ghost Pepper (1,000, about 100 kills) and Carolina Reaper (2,500, about 250 kills).
+  - Each kill also counts towards your guild's total for that war, with the top killers on the page.
+  - You're notified when a member of that guild is seen nearby, with its own sound, and their tooltip shows it.
+  - Needs "Share with my guild" on. Guildmates need 1.15.0.
+- **Home** has an At War switch and shortcut, and the At War tab has its own preview.
 
 ## v1.14.0
 

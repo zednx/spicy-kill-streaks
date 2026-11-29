@@ -460,7 +460,7 @@ step("the window opens on Home, and the preview follows the page", function()
   assert(real.__shown and button("Godlike") and button("Godlike").__shown, "callouts preview back on Screen")
   if ns.kudos then ns.kudos.clear() end
 end)
-step("At War: officers declare, kills earn Scoville, sightings alert, the kill target ends it", function()
+step("At War: officers declare, kills earn Scoville, sightings alert, the kill goal ends it", function()
   local W = ns.war
   local P = ns.core.db().profile
   P.sync.shareguild, P.war.enabled, P.war.resting = true, true, true
@@ -511,7 +511,8 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill t
   msg("Peon-Realm", "K", "Spice Guild", "Bad Company", "Player-1-0901")
   assert(not W.against("Bad Company"), "the war didn't end at its kill target")
   local h = W.store().history[1]
-  assert(h and h.name == "Bad Company" and h.result == "victory" and h.ours == 2, "history")
+  assert(h and h.name == "Bad Company" and h.why == "kill goal reached" and h.ours == 2, "history")
+  assert(h.top:find("Tester 1", 1, true) and h.top:find("Peon 1", 1, true), "top killers: " .. tostring(h.top))
   -- an officer of ours can declare (and end) a war
   myRank = 1
   sent = {}
@@ -519,6 +520,18 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill t
   assert(sent[1] and sent[1]:find("\t%+\tSpice Guild\tRival Crew\t0\t%d+"), tostring(sent[1]))
   ns.ui.open(); ns.ui.show("war", true)
   assert(W.makePeace("Rival Crew") and not W.against("Rival Crew"))
+  -- an officer gets a card to post the end in guild chat (a click: the game needs one)
+  local post
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "Post to guild" and fs.__parent and fs.__parent.__scripts.OnClick then post = fs.__parent end
+  end
+  assert(post, "no Post to guild button for the officer")
+  local posted
+  local oldChat = SendChatMessage
+  SendChatMessage = function(m, channel) posted = channel .. ": " .. m end
+  post.__scripts.OnClick(post)
+  SendChatMessage = oldChat
+  assert(posted and posted:find("^GUILD: War with Rival Crew is over: 0 kills!"), tostring(posted))
   C_ChatInfo.SendAddonMessage, print = oldSend, oldPrint
   GetGuildInfo, GetNumGuildMembers, GetGuildRosterInfo, UnitExists, UnitIsPlayer, UnitGUID, UnitName,
     UnitCanAttack, GetPlayerInfoByGUID, IsInInstance, UnitLevel = unpack(saved)
