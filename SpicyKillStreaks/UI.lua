@@ -561,13 +561,16 @@ PREVIEW_SETS.war = {
 			core().showText("AT WAR: Grim of Bad Company nearby!", "death")
 			if ns.kos then ns.kos.playSight(P().war.sightkit, true) end
 		end },
-	{ label = "War kill", big = "+10 Scoville (Bad Company)", 
+	{ label = "War kill", big = "+10 Scoville (Bad Company)",
 		color = function() local _, c = S().kudosStyle(2) return c end,
-		show = function() core().showText("+10 Scoville (Bad Company)", "kudos", 2) end },
+		play = function() if ns.war then ns.war.play("kill", true) end end,
+		show = function() core().showText("+10 Scoville (Bad Company)", "kudos", 2) if ns.war then ns.war.play("kill", true) end end },
 	{ label = "Tier up", big = "HABANERO!", level = 6,
-		show = function() core().showText("HABANERO!", "rank", 6) core().celebrate("rank", 6) end },
+		play = function() if ns.war then ns.war.play("tier", true) end end,
+		show = function() core().showText("HABANERO!", "rank", 6) core().celebrate("rank", 6) if ns.war then ns.war.play("tier", true) end end },
 	{ label = "Goal", big = "KILL GOAL REACHED!", level = 6,
-		show = function() core().showText("KILL GOAL REACHED!", "rank", 6) core().celebrate("rank", 6) end },
+		play = function() if ns.war then ns.war.play("goal", true) end end,
+		show = function() core().showText("KILL GOAL REACHED!", "rank", 6) core().celebrate("rank", 6) if ns.war then ns.war.play("goal", true) end end },
 }
 -- Which preview each page shows (none: the page uses the space)
 local PREVIEW_FOR = { home = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
@@ -1243,6 +1246,7 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	c:add(wtoggle("enabled", "At War", "Wars, Scoville and alerts"), 0.5)
 	c:add(wtoggle("sightings", "Sighting alerts", "When one of them is nearby"), 0.5)
 	c:add(wtoggle("resting", "Alerts in cities and inns", nil), 0.5)
+	c:add(wtoggle("sounds", "War sounds", "Declared, kills, new tiers and the end"), 0.5)
 	if ns.kos then
 		local list, order = { none = "None" }, { "none" }
 		for _, snd in ipairs(ns.kos.SIGHT_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
@@ -1295,8 +1299,23 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		local tier, nextTier = W.tierOf(mine)
 		c:add(para("Your Scoville: |cffff8a4a" .. mine .. "|r  ·  |cffffd100" .. tier.name .. "|r"
 			.. (nextTier and ("  (next: " .. nextTier.name .. " at " .. nextTier.at .. ")") or "  (the top!)"), 13), 1)
-		local top = W.topLine(w, 3)
-		if top ~= "" then c:add(para("Top killers: " .. top, 12, COLORS.muted), 1) end
+		-- The scoreboard: every guildmate with a kill in this war, most first (yours highlighted)
+		local board = {}
+		for who, n in pairs(w.members or {}) do board[#board + 1] = { who = who, n = n } end
+		table.sort(board, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.who < b.who end)
+		local me = strmatch(tostring(UnitName("player") or ""), "^([^%s%-]+)")
+		if #board > 0 then
+			c:add(gap(4), 1)
+			c:add(para("SCOREBOARD", 11, COLORS.muted), 0.7)
+			c:add(para("KILLS", 11, COLORS.muted), 0.3)
+		end
+		for i = 1, math.min(10, #board) do
+			local row = board[i]
+			local color = row.who == me and "|cffff8a4a" or (i <= 3 and "|cffffd100" or "|cffffffff")
+			c:add(para(color .. i .. ".  " .. row.who .. "|r", 13), 0.7)
+			c:add(para(color .. row.n .. "|r", 13), 0.3)
+		end
+		if #board > 10 then c:add(para("+" .. (#board - 10) .. " more", 11, COLORS.muted), 1) end
 		if W.iAmOfficer() then
 			c:add(button("End war", function()
 				W.makePeace(w.name)

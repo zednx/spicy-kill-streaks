@@ -10,7 +10,8 @@ ns.patchNotes = {
 		new = {
 			{ "At War", "Officers declare war on a guild: kills earn you Scoville, from Bell Pepper to Carolina Reaper" },
 			{ "At War", "Alerts when you meet a member of a guild you're at war with, and a tooltip line" },
-			{ "At War", "Kill goals and time limits, your guild's total, top killers and past wars" },
+			{ "At War", "Kill goals and time limits, your guild's total, a scoreboard and past wars" },
+			{ "At War", "War sounds: a sizzle for each war kill, a horn for each new tier, and more" },
 		},
 	},
 	{

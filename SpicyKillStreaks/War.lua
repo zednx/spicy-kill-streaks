@@ -30,6 +30,30 @@ war.TIERS = {
 }
 war.POINTS = { kill = 10, kos = 5, bigGame = 10, again = 2 }
 war.DURATIONS = { 0, 1, 3, 7, 14 } -- days (0 = until it's ended)
+-- Sounds (the game's own files), on top of the usual kill sounds
+war.SOUNDS = {
+	declared = 2177534,                          -- War Mode switching on
+	kill = 566261,                               -- a sizzle: Scoville for a war kill
+	tier = { 1030922, 1030923, 1030924 },        -- war horns, in turn: a new Scoville tier
+	goal = 567423,                               -- flag captured: the kill goal is reached
+	ended = 2177533,                             -- War Mode switching off: a war is over
+}
+local hornTurn = 0
+-- forced: a preview or the Sound board (plays even with sounds off, muted or snoozed)
+function war.play(what, forced)
+	if not forced and not cfg().sounds then return end
+	local id = war.SOUNDS[what]
+	if type(id) == "table" then
+		hornTurn = hornTurn % #id + 1
+		id = id[hornTurn]
+	end
+	if not id then return end
+	local special = core().special
+	special.soundOnce = true
+	if forced then pcall(special.playForced, id) else pcall(core().playSound, id) end
+	special.soundOnce = false
+end
+
 -- Something changed: the At War page (if open) shows it
 function war.onChange() if ns.ui and ns.ui.refreshWar then ns.ui.refreshWar() end end
 
@@ -204,6 +228,9 @@ local function endWar(key, why)
 	if why == "kill goal reached" then
 		core().showText("KILL GOAL REACHED!", "rank", 6)
 		core().celebrate("rank", 6)
+		war.play("goal")
+	else
+		war.play("ended")
 	end
 	if war.iAmOfficer() and ns.kos and ns.kos.card then
 		local line = "War with " .. w.name .. " is over: " .. kills .. " kills!" .. (top ~= "" and (" Top: " .. top) or "")
@@ -244,6 +271,7 @@ function war.declare(name, target, days)
 	local w = startWar(clean, target, untilTime, time(), UnitName("player"))
 	send("+", w.name, target, untilTime, w.at)
 	core().showText("AT WAR WITH " .. strupper(w.name) .. "!", "rank", 5)
+	war.play("declared")
 	if war.onChange then pcall(war.onChange) end
 	return true
 end
@@ -354,11 +382,13 @@ function war.onKill(victim, guid)
 	r[key] = before + points
 	addKill(w, UnitName("player"))
 	core().showText("+" .. points .. " Scoville (" .. w.name .. ")", "kudos", 2)
+	war.play("kill")
 	local oldTier = war.tierOf(before)
 	local newTier = war.tierOf(r[key])
 	if newTier ~= oldTier then
 		core().showText(strupper(newTier.name) .. "!", "rank", 6)
 		core().celebrate("rank", 6)
+		war.play("tier")
 		core().chat("You've reached |cffff8a4a" .. newTier.name .. "|r in the war against " .. w.name .. "!")
 	end
 	send("K", w.name, guid or "")
@@ -410,6 +440,7 @@ function war.receive(sender, channel, fields)
 		startWar(name, number(fields[6], 9999) or 0, number(fields[7], 4102444800) or 0, number(fields[8], 4102444800),
 			core().safeText(core().shortName(sender)))
 		core().showText("AT WAR WITH " .. strupper(name) .. "!", "rank", 5)
+		war.play("declared")
 		core().chat((core().safeText(core().shortName(sender)) or "An officer") .. " declared war on " .. name .. "!")
 	elseif kind == "-" then
 		if not officer then return end

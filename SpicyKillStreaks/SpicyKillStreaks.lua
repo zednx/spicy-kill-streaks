@@ -178,6 +178,7 @@ local defaults = {
 			sightsound = true,
 			sightkit = "drum",   -- (Kos.lua SIGHT_SOUNDS)
 			resting = false,     -- alerts in cities and inns too
+			sounds = true,       -- war declared, the sizzle on a war kill, a horn for a new tier, the end
 		},
 		-- Kudos (Kudos.lua): reactions to friends' kills and deaths
 		kudos = {
@@ -4175,6 +4176,12 @@ function SPECIAL.soundBoard()
 		{ "Red flag dropped", "The Horde flag is dropped", "flag_red_dropped.ogg" },
 		{ "Red flag returned", "The Horde flag goes back to its base", "flag_red_returned.ogg" },
 		{ "Red team scores", "The Horde captures a flag", "flag_red_scores.ogg" },
+		{ section = "At War" },
+		{ "War declared", "Your guild declares war on another guild", 2177534 },
+		{ "War kill", "You kill a member of that guild (+Scoville)", 566261 },
+		{ "New tier", "You reach a new Scoville tier (three horns, in turn)", 1030922 },
+		{ "Kill goal reached", "Your guild reaches the war's kill goal", 567423 },
+		{ "War over", "A war ends some other way", 2177533 },
 	}) do board[#board + 1] = entry end
 	return board
 end

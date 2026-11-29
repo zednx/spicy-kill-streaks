@@ -500,9 +500,27 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   UnitExists = function(u) return u == "player" end
   GetPlayerInfoByGUID = function() return nil, nil, nil, nil, nil, "Grim" end
   sent = {}
+  local played = {}
+  local oldPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  P.dosound = true
+  ns.core.db().global.snoozeUntil = 0
   fire("PARTY_KILL", "Player-1-0001", "Player-1-0900")
   runTimers(); runTimers()
+  PlaySoundFile = oldPSF
+  local heardSizzle, heardKill = false, false
+  for _, f in ipairs(played) do
+    if f == "566261" then heardSizzle = true elseif f:find("%.ogg$") then heardKill = true end
+  end
+  assert(heardSizzle and heardKill, "war kill: sizzle and the normal kill sound together: " .. table.concat(played, " "))
   local w, key = W.against("Bad Company")
+  -- the page's scoreboard lists us
+  for _, f in ipairs(FONTSTRINGS) do if not (f.__parent and f.__parent.__scripts.OnClick) then f.__text = nil end end
+  ns.ui.open(); ns.ui.show("war", true)
+  local board = {}
+  for _, f in ipairs(FONTSTRINGS) do if f.__text then board[#board + 1] = f.__text end end
+  board = table.concat(board, "|")
+  assert(board:find("SCOREBOARD", 1, true) and board:find("1.  Tester", 1, true), "no scoreboard: " .. board)
   assert(w.ours == 1 and W.rep()[key] == 10, "ours " .. tostring(w.ours) .. " rep " .. tostring(W.rep()[key]))
   local told = false
   for _, m in ipairs(sent) do if m:find("^Z\t[^\t]+\tK\tSpice Guild\tBad Company\tPlayer%-1%-0900") then told = true end end

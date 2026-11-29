@@ -5,7 +5,8 @@
 - **At War:** a new tab for guild wars.
   - Your GM or an officer declares war on a guild (target one of its members, or type the name, or `/sks war <guild>`), with an optional kill goal and time limit. It ends at the goal or time limit, or when an officer ends it (`/sks peace <guild>`). Everyone running the addon gets the result in chat, and officers get a button to post it in guild chat with the top killers.
   - **Scoville:** each kill on a member of that guild earns you reputation: +10 a kill, +5 if they're on your KOS list, +10 if they're 10+ levels above you, +2 for the same player again within 10 minutes, nothing for grey-level players. Tiers: Bell Pepper, Jalapeño (100), Habanero (400), Ghost Pepper (1,000, about 100 kills) and Carolina Reaper (2,500, about 250 kills).
-  - Each kill also counts towards your guild's total for that war, with the top killers on the page.
+  - Each kill also counts towards your guild's total for that war, with a **scoreboard** of your guild's killers on the page.
+  - **War sounds** (the game's own), on top of the usual kill sounds: a drum hit when war is declared, a sizzle on every war kill, a war horn for each new Scoville tier, a fanfare when the kill goal is reached, and another when a war ends. All on the Sound board; switch them off on the At War page. **War drum** is a new sighting sound too.
   - You're notified when a member of that guild is seen nearby, with its own sound, and their tooltip shows it.
   - Needs "Share with my guild" on. Guildmates need 1.15.0.
 - **Home** has an At War switch and shortcut, and the At War tab has its own preview.
