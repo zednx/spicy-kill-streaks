@@ -1,6 +1,13 @@
 # Changelog
 
-## v1.16.0
+## v2.0.0
+
+A new settings window, personal records, daily and weekly challenges, and war recaps.
+
+- **Daily and weekly challenges:** three for today and three for the week (they reset at midnight UTC and on Tuesdays), picked by the date so your guild chases the same goals. Killing blows, streaks, multikills, Big Game Hunter, Retribution, battleground kills, flag captures, duels, kudos, answering help requests, avenging, KOS grudges and nemeses, and war kills; a challenge only comes up if its feature is on. Finishing one gives a **CHALLENGE DONE!** callout, a green card and a loot jingle, and your party, guild and friends (as you share kills with them) see a small blue line. On their own page under More, with today's count in the menu and on Home.
+- **Personal records:** a new page with your all-time bests for each character: best kill streak, most kills in a day, biggest multikill, kills per death this month, who you kill most and who kills you most, nemeses slain, grudges settled, Big Game Hunter's highest level, most kudos on one kill, friends avenged and your longest death streak. Beat one and you get a **NEW RECORD!** callout (once, as you pass it), and its tile shows gold until you've seen it.
+- **At War recap:** when a war ends, everyone in the guild gets a recap: the guild's kills against the goal, how many took part, your kills and place, a podium of the top three and the Scoville you earned, with **Post to guild**. **Recap** under Past wars opens it again.
+- **Characters with the same first name** each keep their own Scoville and war kills (as for the guild board).
 
 - **One settings window:** the old options window is gone. Stats is a page in the new window (with Reset stats, which asks twice), and Spicy Kill Streaks in WoW's Options > AddOns is just a button that opens the window. `/sks` always opens it; if it ever fails to build, it's built again from scratch, and chat says why if that fails too.
 - **An animated live preview:** the box at the top of a page now plays what a setting does. Callouts punch in, sparkles burst, the edges flash, and Kudos and help cards slide in as they really look (emoji, timer and all), with the "kudos I get" card counting up and its combat text. Hover a setting (or an effects choice) to see it, even while it's off; the sample buttons play it with its sound, and **Replay** plays it again.

@@ -194,7 +194,7 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
@@ -819,7 +819,7 @@ step("sound board plays", function() for _, e in ipairs(ns.core.special.soundBoa
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -1868,6 +1868,55 @@ step("records: bests per character, a NEW RECORD callout once, the page shows th
     assert(shown[want], "Records page lacks " .. want)
   end
   assert(next(R.mine().fresh) == nil, "opening the page should clear the gold")
+end)
+step("challenges: picked by the date, done with a callout, jingle and card, friends see a blue line", function()
+  local sp, C = ns.core.special, ns.challenges
+  local P = ns.core.db().profile
+  P.doscreen, P.dosound = true, true
+  P.sync.shareguild = true
+  P.challenges.enabled, P.challenges.share = true, true
+  ns.core.db().global.snoozeUntil = 0
+  ns.core.db().global.challenges = {}
+  local st = C.state()
+  assert(#st.daily == 3 and #st.weekly == 3, "expected three of each")
+  -- the same picks for anyone else today (the same features on)
+  local again = {}
+  ns.core.db().global.challenges = {}
+  for i, e in ipairs(C.state().daily) do again[i] = e.id end
+  for i, e in ipairs(st.daily) do assert(again[i] == e.id, "picks differ for the same day") end
+  -- a known one: five killing blows
+  st = C.state()
+  st.daily = { { id = "d_kills5", p = 0 }, { id = "d_streak3", p = 0 }, { id = "d_flag", p = 0 } }
+  local said, jingles, sent = {}, 0, {}
+  local oldShow, oldPlay, oldSend = ns.core.showText, PlaySound, C_ChatInfo.SendAddonMessage
+  ns.core.showText = function(t, kind) said[#said + 1] = t .. "|" .. tostring(kind) end
+  PlaySound = function() jingles = jingles + 1 end
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel .. ":" .. m return 0 end
+  for i = 1, 5 do sp.feat("kill", { victim = "Orc", streak = i }) end
+  runTimers()
+  ns.core.showText, PlaySound = oldShow, oldPlay
+  C_ChatInfo.SendAddonMessage = oldSend
+  assert(st.daily[1].done and st.daily[2].done and not st.daily[3].done, "progress wrong")
+  local done = 0
+  for _, t in ipairs(said) do if t == "CHALLENGE DONE!|done" then done = done + 1 end end
+  assert(done == 2 and jingles == 2, "callouts " .. done .. ", jingles " .. jingles)
+  local told = false
+  for _, m in ipairs(sent) do if m:find("^GUILD:C	[^	]+	d_streak3	") or m:find("^GUILD:C	[^	]+	d_kills5	") then told = true end end
+  assert(told, "the guild wasn't told: " .. table.concat(sent, " / "))
+  -- a guildmate's: a small blue line; an unknown id shows nothing
+  said = {}
+  ns.core.showText = function(t, kind) said[#said + 1] = t .. "|" .. tostring(kind) end
+  P.sync.guild.text = true
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "d_flag", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "|cffnope", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
+  ns.core.showText = oldShow
+  assert(#said == 1 and said[1] == "Bob Stone finished a challenge: Capture a flag|note", table.concat(said, " / "))
+  -- the page and its badge
+  clearShown()
+  ns.ui.open("challenges")
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["Get 5 killing blows"] and shown["5/5"] and shown["0/1"] and shown["2/3"], "Challenges page or badge missing")
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

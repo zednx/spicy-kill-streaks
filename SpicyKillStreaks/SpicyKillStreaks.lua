@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "1.16.0"
+local VERSION = "2.0.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -179,6 +179,11 @@ local defaults = {
 			sightkit = "drum",   -- (Kos.lua SIGHT_SOUNDS)
 			resting = false,     -- alerts in cities and inns too
 			sounds = true,       -- war declared, the sizzle on a war kill, a horn for a new tier, the end
+		},
+		-- Daily and weekly challenges (Challenges.lua)
+		challenges = {
+			enabled = true,
+			share = true,    -- tell party, guild and friends (as we share kills with them) when we finish one
 		},
 		-- Kudos (Kudos.lua): reactions to friends' kills and deaths
 		kudos = {
@@ -971,7 +976,10 @@ local TEXT_STYLES = {
 	other = { size = 20, punch = 1.6, life = 2.4 },
 	taunt = { size = 22, punch = 1.8, life = 3.0 }, -- a voice pack's own words (Zealot): white, under the callout
 	kudos = { size = 18, punch = 1.3, life = 2.2 }, -- a kudos a friend sent us: visible, not spicy
+	done = { size = 34, punch = 2.6, life = 3.0 },  -- CHALLENGE DONE! (green)
+	note = { size = 15, punch = 1.2, life = 2.8 },  -- a small line in blue: a friend finished a challenge
 }
+SPECIAL.DONE_COLOR = { 0.35, 1, 0.48 }
 SPECIAL.KUDOS_COLOR = { 1, 0.82, 0.3 }
 SPECIAL.TAUNT_COLOR = { 1, 1, 1 } -- a pack's taunt, white under the coloured callout
 -- Kudos stack: the nth kudos for the same kill is a bit bigger, punchier and warmer than the last
@@ -1016,7 +1024,8 @@ local function fancyText(text, kind, level)
 	local style = TEXT_STYLES[kind] or TEXT_STYLES.kill
 	if kind == "rank" or kind == "kill" or kind == "taunt" then level = SPECIAL.LEVEL[level] or level end
 	local color = (kind == "multi" and MULTI_COLOR) or (kind == "death" and DEATH_COLOR)
-		or (kind == "other" and OTHER_COLOR) or (kind == "taunt" and SPECIAL.TAUNT_COLOR)
+		or ((kind == "other" or kind == "note") and OTHER_COLOR) or (kind == "taunt" and SPECIAL.TAUNT_COLOR)
+		or (kind == "done" and SPECIAL.DONE_COLOR)
 		or RANK_COLORS[level or 1] or RANK_COLORS[1]
 	if kind == "kudos" then style, color = SPECIAL.kudosStyle(level) end
 	local size = style.size * fxConfig().scale
@@ -2024,6 +2033,11 @@ syncSendKill = function(kind, victim, streakCount, multi, rank, gank)
 		(gank == "B" and "B") or (gank and "G") or "-", playerGUID or "" }, "\t"))
 end
 
+-- We finished a challenge (Challenges.lua): "C", the challenge's id (receivers look its text up)
+function SPECIAL.sendChallenge(id)
+	broadcast(table.concat({ "C", VERSION, cleanField(id), playerGUID or "" }, "\t"))
+end
+
 syncSendDeath = function(killer, isDuel, ganked)
 	SPECIAL.ownEvent("D")
 	broadcast(table.concat({ "D", VERSION, cleanField(killer), isDuel and "1" or "0",
@@ -2555,7 +2569,7 @@ function SPECIAL.board()
 		board.players, board.keyed = merged, true
 	end
 	if board.keyed and not board.fullKeys then
-		-- Before 1.16.0 the key was the first name: key each entry by the fullest name seen
+		-- Before 2.0.0 the key was the first name: key each entry by the fullest name seen
 		local players = {}
 		for key, entry in pairs(board.players) do
 			local full = entry.name and SPECIAL.boardKey(entry.name)
@@ -2842,7 +2856,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 
 	local kind = fields[1]
 	-- Every message carries the sender's version second
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" then
 		noticeVersion(sender, fields[2])
 	end
 	-- At War: declarations, the war's kills and deaths (War.lua)
@@ -2877,6 +2891,17 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 				aid.receiveAvenged(sender, channel, fields)
 			end
 		end
+		return
+	end
+	-- A friend finished a challenge (Challenges.lua): shown by the settings for where it came from
+	if kind == "C" then
+		local fromFriend = channel == "WHISPER" and SPECIAL.ns.friends and SPECIAL.ns.friends.acceptsFeed(sender)
+		if (channel == "WHISPER" and not fromFriend) or not SPECIAL.ns.challenges then return end
+		if SPECIAL.ns.friends and SPECIAL.ns.friends.isMuted(sender) then return end
+		local source = channel == "WHISPER" and syncConfig().friends
+			or (isGroupMember(sender, channel) and syncConfig().party or syncConfig().guild)
+		local who = safeText(shortName(sender))
+		if who and type(fields[3]) == "string" then SPECIAL.ns.challenges.receive(who:gsub("%-.*$", ""), fields[3], source) end
 		return
 	end
 	-- A kudos reaction (Kudos.lua checks it was meant for us and for something we just did)

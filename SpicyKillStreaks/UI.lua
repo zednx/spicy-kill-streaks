@@ -878,6 +878,18 @@ local PREVIEW_SETS = {
 			color = function() local _, c = S().kudosStyle(1) return c end, demo = "offerDeath",
 			show = function() if ns.kudos then ns.kudos.previewDeath() end end },
 	},
+	challenges = {
+		{ label = "Done", demo = "challenge", play = function() if ns.challenges then ns.challenges.jingle() end end,
+			show = function()
+				core().showText("CHALLENGE DONE!", "done")
+				core().celebrate("rank", 3)
+				if ns.challenges then
+					ns.challenges.jingle()
+					ns.challenges.card("Reach a 3 kill streak", "One more today: take down a player 10+ levels above you")
+				end
+			end },
+		{ label = "A friend's", demo = "challengeNote", show = function() core().showText("Bob finished a challenge: Capture a flag", "note") end },
+	},
 	aid = {
 		{ label = "Need help!", demo = "aid", show = function() if ns.aid then ns.aid.previewRequest() end end },
 	},
@@ -922,7 +934,7 @@ PREVIEW_SETS.war = {
 }
 -- Which preview each page shows (none: the page uses the space)
 local PREVIEW_FOR = { home = "callouts", classic = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
-	friends = "friends", aid = "aid", kudos = "kudos", kos = "kos", war = "war" }
+	friends = "friends", aid = "aid", kudos = "kudos", kos = "kos", war = "war", challenges = "challenges" }
 
 -- Hovering a setting plays its moment in the preview (no sound). By page, then the setting's label:
 -- a demo's name (Preview.lua's DEMOS), "fx:<effects bundle>", or a callout sample (with fx: the
@@ -1079,7 +1091,7 @@ end
 -- with shortcuts to the pages that have the rest.
 sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings", dynamic = true, build = function()
 	local cards = {}
-	local char = db().char or {}
+	local char = S().myMonth() or {}
 	local who = (type(UnitName) == "function" and UnitName("player")) or "you"
 	local c = newCard(nil)
 	c:add(para("|cffffd100Hey, " .. tostring(who) .. "!|r", 20), 0.7)
@@ -1087,6 +1099,16 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	c:add(para("Best streak this month |cffff8a4a" .. (char.monthBest or 0) .. "|r   ·   Kills this month |cffff8a4a"
 		.. (char.monthKills or 0) .. "|r   ·   Kudos received |cffff8a4a" .. (tonumber(P().kudos.got) or 0)
 		.. "|r   ·   Version " .. core().VERSION, 12, COLORS.muted), 1)
+	-- today's challenges at a glance
+	local C = ns.challenges
+	local st = C and C.enabled() and ui.mode() ~= "classic" and C.state()
+	if st then
+		local nextOne
+		for _, e in ipairs(st.daily) do if not e.done then nextOne = C.byId[e.id] and C.byId[e.id].text break end end
+		c:add(para("Challenges: |cffff8a4a" .. C.doneCount(st.daily) .. "/" .. #st.daily .. "|r today   ·   |cffb98cff"
+			.. C.doneCount(st.weekly) .. "/" .. #st.weekly .. "|r this week" .. (nextOne and ("   ·   next: " .. nextOne) or ""), 12), 0.75)
+		c:add(button("Challenges", function() ui.show("challenges") end), 0.25)
+	end
 	cards[#cards + 1] = c
 
 	c = newCard("Announcer")
@@ -2013,6 +2035,109 @@ function ui.refreshRecords()
 	if win and win:IsShown() and current == "records" then ui.show("records", true, true) end
 end
 
+-- Challenges (Challenges.lua): three for today and three for the week, with progress bars
+local function inWords(secs)
+	local h = math.floor(secs / 3600)
+	if h >= 48 then return math.floor(h / 24) .. " days" end
+	return h .. "h " .. math.floor((secs % 3600) / 60) .. "m"
+end
+local function challengeRow(entry)
+	local C = ns.challenges
+	local def = C.byId[entry.id]
+	local f = CreateFrame("Frame", nil, UIParent)
+	local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	box:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+	box:SetSize(34, 34)
+	box:SetPoint("LEFT", 0, 0)
+	if entry.done then
+		box:SetBackdropColor(0.09, 0.23, 0.12, 1)
+		box:SetBackdropBorderColor(0.18, 0.48, 0.24, 1)
+		local tick = box:CreateTexture(nil, "OVERLAY")
+		tick:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+		tick:SetSize(20, 20)
+		tick:SetPoint("CENTER")
+	else
+		box:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
+		box:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+		local n = box:CreateFontString(nil, "OVERLAY")
+		font(n, 17, "OUTLINE", bangers())
+		n:SetPoint("CENTER", 0, -1)
+		n:SetText(tostring(def.n))
+		n:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+	end
+	local t = text(f, 14, entry.done and COLORS.muted or nil)
+	t:SetPoint("TOPLEFT", 46, -5)
+	t:SetPoint("RIGHT", -70, 0)
+	t:SetJustifyH("LEFT")
+	t:SetWordWrap(false)
+	t:SetText(def.text)
+	local track = f:CreateTexture(nil, "ARTWORK")
+	track:SetColorTexture(0.18, 0.15, 0.13, 1)
+	track:SetHeight(6)
+	track:SetPoint("BOTTOMLEFT", 46, 6)
+	track:SetPoint("BOTTOMRIGHT", -70, 6)
+	local fill = f:CreateTexture(nil, "OVERLAY")
+	local c = entry.done and { 0.35, 1, 0.48 } or COLORS.accent
+	fill:SetColorTexture(c[1], c[2], c[3], 1)
+	fill:SetHeight(6)
+	fill:SetPoint("LEFT", track, "LEFT")
+	local share = math.min(1, (entry.p or 0) / def.n)
+	fill:SetShown(share > 0)
+	local count = f:CreateFontString(nil, "OVERLAY")
+	font(count, 20, "OUTLINE", bangers())
+	count:SetPoint("TOPRIGHT", 0, -3)
+	count:SetText((entry.p or 0) .. "/" .. def.n)
+	local state = text(f, 10, { 0.49, 0.44, 0.40 })
+	state:SetPoint("TOPRIGHT", count, "BOTTOMRIGHT", 0, -2)
+	state:SetText(entry.done and "done" or "")
+	return { frame = f, label = def.text, height = 44, fit = function(width)
+		fill:SetWidth(math.max(1, (width - 46 - 70) * share))
+		return 44
+	end }
+end
+
+sections[#sections + 1] = { id = "challenges", label = "Challenges", hint = "Daily and weekly goals", dynamic = true,
+	badge = function()
+		local C = ns.challenges
+		local st = C and C.enabled() and C.state()
+		return st and (C.doneCount(st.daily) .. "/" .. #st.daily) or ""
+	end,
+	build = function()
+	local C = ns.challenges
+	local cards = {}
+	local st = C and C.state()
+	local p = P().challenges
+	if st and p.enabled then
+		local c = newCard("Today")
+		c.note = "new ones in " .. inWords(C.untilDaily())
+		for _, e in ipairs(st.daily) do c:add(challengeRow(e), 1) end
+		if #st.daily == 0 then c:add(para("None today.", 13, COLORS.muted), 1) end
+		cards[#cards + 1] = c
+		c = newCard("This week")
+		c.note = "resets Tuesday, in " .. inWords(C.untilWeekly())
+		for _, e in ipairs(st.weekly) do c:add(challengeRow(e), 1) end
+		cards[#cards + 1] = c
+	end
+	local c = newCard("Settings")
+	c:add(toggle("Daily and weekly challenges", "The same three for everyone each day, and three each week",
+		function() return p.enabled end, function(v) p.enabled = v ui.show("challenges", true, true) end), 0.5)
+	c:add(toggle("Tell my party, guild and friends", "A small line for them when you finish one (as you share your kills)",
+		function() return p.share end, function(v) p.share = v end), 0.5)
+	if st then c:add(para("This month: |cffffd100" .. (st.monthDone or 0) .. "|r challenges done.", 13, COLORS.muted), 1) end
+	cards[#cards + 1] = c
+	return cards
+end }
+function ui.refreshChallenges()
+	if not win then return end
+	for _, b in ipairs(navButtons or {}) do
+		if b.badge and b.section and b.section.badge then
+			local ok, note = pcall(b.section.badge)
+			b.badge:SetText(ok and note or "")
+		end
+	end
+	if win:IsShown() and current == "challenges" then ui.show("challenges", true, true) end
+end
+
 -- Stats: your streaks, who you kill most and who kills you most, and the last kills
 local resetArmed = false
 sections[#sections + 1] = { id = "stats", label = "Stats", hint = "Your streaks and rivals", icon = "board", dynamic = true,
@@ -2298,7 +2423,7 @@ local NAV_GROUPS = {
 	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
 	{ "PVP", { "kos", "war" } },
-	{ "MORE", { "records", "stats", "extras", "soundboard", "about" } },
+	{ "MORE", { "challenges", "records", "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
 local NAV_GROUPS_CLASSIC = {
@@ -2313,7 +2438,7 @@ local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" },
 	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" },
-	{ "aid", "enabled" }, { "aid", "receive" },
+	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
 }
 function ui.mode() return P().mode == "classic" and "classic" or "modern" end
@@ -2329,6 +2454,10 @@ end
 
 local function styleNav(b, selected)
 	local t = b.tint
+	if b.badge and b.section and b.section.badge then
+		local ok, note = pcall(b.section.badge)
+		b.badge:SetText(ok and note or "")
+	end
 	if selected then
 		b.bg:SetColorTexture(0.17, 0.11, 0.09, 1)
 		b.name:SetTextColor(1, 1, 1)
@@ -2541,6 +2670,11 @@ local function buildWindow()
 		b.name = text(b, 14)
 		b.name:SetPoint("LEFT", b.tile, "RIGHT", 10, 0)
 		b.name:SetText(s.label)
+		-- a small note on the right ("2/3" on Challenges), from the section's badge()
+		b.badge = text(b, 10, COLORS.accent)
+		b.badge:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+		b.badge:SetText(s.badge and s.badge() or "")
+		b.section = s
 		b.id = s.id
 		b:SetScript("OnClick", function() ui.show(s.id) end)
 		navButtons[#navButtons + 1] = b
