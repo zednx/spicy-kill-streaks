@@ -2,3 +2,4 @@ dist/
 stage/
 notes.md
 luac.out
+.env
