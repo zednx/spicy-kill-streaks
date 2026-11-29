@@ -1010,10 +1010,9 @@ local function buildPreview(parent)
 	box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(CONTENT_RIGHT + 186), -(HEADER_H + 14))
 	box:SetHeight(PREVIEW_H)
 	paint(box, { 0.05, 0.065, 0.06 }, 1)
-	if ns.preview then
-		ns.preview.attach(box)
-		ns.preview.FX = BUNDLES.effects.levels
-	end
+	-- (the animated stage, Preview.lua; if it fails the window still opens, without it)
+	if ns.preview then ns.preview.attach(box) end
+	if ns.preview then ns.preview.FX = BUNDLES.effects.levels end
 	-- the label on top of the stage
 	local over = CreateFrame("Frame", nil, box)
 	over:SetAllPoints()

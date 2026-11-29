@@ -23,7 +23,12 @@ local function stub(name)
     if k == "IsShown" or k == "IsVisible" then return function(self) return self.__shown end end
     if k == "SetShown" then return function(self, v) self.__shown = v and true or false end end
     if k == "GetText" then return function(self) return self.__text or "" end end
-    if k == "SetText" then return function(self, v) self.__text = v end end
+    -- (as in game: a font string without a font can't take text)
+    if k == "SetText" then return function(self, v)
+      if self.__name == "CreateFontString" and not self.__font and not self.__template then error("Font not set", 2) end
+      self.__text = v end end
+    if k == "SetFont" then return function(self, path) self.__font = path return true end end
+    if k == "SetFontObject" then return function(self, o) self.__font = o end end
     if k == "GetCenter" then return function() return 500, 400 end end
     if k == "GetEffectiveScale" or k == "GetScale" then return function() return 1 end end
     if k == "GetNumPoints" then return function() return 0 end end
@@ -46,7 +51,7 @@ local function stub(name)
     if k == "IsEnabled" then return function() return true end end
     if k == "GetFontString" or k == "GetNormalTexture" or k == "GetHighlightTexture" or k == "GetPushedTexture" or k == "GetDisabledTexture" or k == "GetCheckedTexture" or k == "GetThumbTexture" or k == "GetFontObject" or k == "GetScrollChild" then
       return function(self) self["__" .. k] = self["__" .. k] or stub(k); return self["__" .. k] end end
-    if type(k) == "string" and k:match("^Create") then return function(self, ...) local c = stub(k); c.__parent = self; if k == "CreateFontString" then FONTSTRINGS[#FONTSTRINGS + 1] = c end; return c end end
+    if type(k) == "string" and k:match("^Create") then return function(self, ...) local c = stub(k); c.__parent = self; if k == "CreateFontString" then c.__template = select(3, ...) end; if k == "CreateFontString" then FONTSTRINGS[#FONTSTRINGS + 1] = c end; return c end end
     if type(k) == "string" and k:match("^%u") then return function() end end
     return nil
   end })

@@ -71,7 +71,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- The stage
 -- ---------------------------------------------------------------------------------------------
-function preview.attach(frame)
+local function build(frame)
 	box = frame
 	preview.box = frame
 	pcall(box.SetClipsChildren, box, true)
@@ -107,10 +107,12 @@ function preview.attach(frame)
 	callHolder:SetSize(1200, 80)
 	callHolder:SetPoint("CENTER", box, "CENTER", 0, 12)
 	callText = callHolder:CreateFontString(nil, "OVERLAY")
+	callText:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 28, "THICKOUTLINE") -- (in game a font string can't take text before it has a font)
 	callText:SetPoint("CENTER")
 	callText:SetShadowOffset(2, -2)
 	callText:SetShadowColor(0, 0, 0, 0.9)
 	subText = textLayer:CreateFontString(nil, "OVERLAY")
+	subText:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 13, "OUTLINE")
 	subText:SetPoint("TOP", box, "CENTER", 0, -14)
 	subText:SetShadowOffset(1, -1)
 	subText:SetShadowColor(0, 0, 0, 0.9)
@@ -130,6 +132,17 @@ function preview.attach(frame)
 	driver = CreateFrame("Frame", nil, box)
 	driver:Hide()
 	driver:SetScript("OnUpdate", function(_, elapsed) preview.step(elapsed or 0) end)
+end
+
+-- Set up the stage in the settings window's preview box. If anything fails, there's no stage
+-- (and the window works as before).
+function preview.attach(frame)
+	local ok, err = pcall(build, frame)
+	if not ok then
+		box, preview.box, preview.lastError = nil, nil, err
+		if driver then driver:Hide() end
+	end
+	return ok
 end
 
 -- Everything off the stage
@@ -333,6 +346,7 @@ function preview.float(text, n)
 		holder = CreateFrame("Frame", nil, textLayer)
 		holder:SetSize(400, 40)
 		holder.text = holder:CreateFontString(nil, "OVERLAY")
+		holder.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 18, "THICKOUTLINE")
 		holder.text:SetPoint("CENTER")
 		holder.text:SetShadowOffset(2, -2)
 		holder.text:SetShadowColor(0, 0, 0, 0.9)
@@ -559,6 +573,11 @@ preview.DEMOS = DEMOS
 function preview.play(what, fx)
 	if not box then return end
 	current = { what = what, fx = fx }
+	local ok, err = pcall(preview.playNow, what, fx)
+	if not ok then preview.lastError = err end
+end
+
+function preview.playNow(what, fx)
 	preview.clear()
 	if type(what) == "table" then
 		preview.sample(what, fx or what.fx)
