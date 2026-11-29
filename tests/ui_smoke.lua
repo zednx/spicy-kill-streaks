@@ -556,6 +556,34 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   W.forgetRoster()
   W.store().history = {}
 end)
+step("one death counts once, even when the game sends PLAYER_DEAD twice (a pet out)", function()
+  local saved = { IsInInstance, UnitIsDeadOrGhost }
+  IsInInstance = function() return false, "none" end
+  local dead = true
+  UnitIsDeadOrGhost = function() return dead end
+  local function deaths() local _, d = ns.core.streak() return d end
+  local before = deaths()
+  fire("PLAYER_DEAD")
+  for _ = 1, 6 do runTimers() end
+  fire("PLAYER_DEAD") -- the second one, a moment later
+  for _ = 1, 6 do runTimers() end
+  assert(deaths() == before + 1, "counted " .. (deaths() - before) .. " deaths for one")
+  -- released (still a ghost): not alive yet
+  fire("PLAYER_ALIVE")
+  fire("PLAYER_DEAD")
+  for _ = 1, 6 do runTimers() end
+  assert(deaths() == before + 1, "a ghost's PLAYER_DEAD counted")
+  -- back alive, then a real second death
+  dead = false
+  fire("PLAYER_UNGHOST")
+  dead = true
+  fire("PLAYER_DEAD")
+  for _ = 1, 6 do runTimers() end
+  assert(deaths() == before + 2, "the next real death wasn't counted")
+  dead = false
+  fire("PLAYER_ALIVE")
+  IsInInstance, UnitIsDeadOrGhost = unpack(saved)
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)

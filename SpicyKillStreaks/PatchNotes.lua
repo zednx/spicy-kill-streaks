@@ -5,6 +5,12 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "1.15.1", date = "2026-11-29",
+		fixed = {
+			{ "Deaths", "A death counts once (with a pet out it could count twice)" },
+		},
+	},
+	{
 		version = "1.15.0", date = "2026-11-29",
 		summary = "At War: guild wars with Scoville reputation.",
 		new = {

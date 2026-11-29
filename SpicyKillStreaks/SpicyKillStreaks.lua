@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "1.15.0"
+local VERSION = "1.15.1"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3434,9 +3434,25 @@ end
 -- ---------------------------------------------------------------------------------------------
 local deathPending = false
 
+-- One death counts once. The game can send PLAYER_DEAD twice for one death (seen with a
+-- warlock's pet out): a second one before we're alive again is ignored. (Alive again: PLAYER_ALIVE
+-- after a resurrection, or PLAYER_UNGHOST; releasing to a ghost also sends PLAYER_ALIVE, but we
+-- are still dead or a ghost then.)
+function events.PLAYER_ALIVE()
+	local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+	if ok and not isSecret(dead) and not dead then SPECIAL.deathCounted = nil end
+end
+function events.PLAYER_UNGHOST() SPECIAL.deathCounted = nil end
+
 function events.PLAYER_DEAD()
 	-- The recap may not be filled in the instant we die: retry briefly, then give up on the name
 	if deathPending then return end
+	-- (a safety: after two minutes a new PLAYER_DEAD counts anyway, should an alive event be missed)
+	if SPECIAL.deathCounted and GetTime() - SPECIAL.deathCounted < 120 then
+		debugPrint("death: PLAYER_DEAD again before we were alive: the same death, not counted twice")
+		return
+	end
+	SPECIAL.deathCounted = GetTime()
 	deathPending = true
 	resetStreakOnDeath()
 	local attempts = 0

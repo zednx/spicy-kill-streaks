@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.15.1
+
+- **Fixed: one death counted twice.** The game can send "you died" twice for one death (seen on a warlock with a pet out), and both were counted: two deaths on the guild board and in your stats, and two death messages to guildmates. A death now counts once until you're alive again.
+
 ## v1.15.0
 
 - **At War:** a new tab for guild wars.
