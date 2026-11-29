@@ -2,7 +2,7 @@
 
 ## v1.16.0
 
-- **Fewer, simpler settings pages:** the menu is down to Home, Announcer, Social, PvP, Sounds and About (and Patch notes), with tabs inside the bigger ones: Announcer has Voice, Callouts and Look; Social has Sharing, Kudos and Board; PvP has the KOS list and At War; Sounds has the Sound board and Extras.
+- **Request help has its own page**, so Sharing isn't as crowded. The pages are named for what they hold: Voice, Callouts, Look and Sharing.
 - **One choice instead of a pile of switches:**
   - **Effects** (Look): Off, Plain, Text, Spicy or Max.
   - **Sharing**: who sees your kills (Just me, Party, Party & guild, + friends) and how their kills show on your screen (Chat only, Normal, Loud).
@@ -13,7 +13,7 @@
 - **Voices as cards:** pick the announcer by clicking a card (it plays a sample) on Home, Sound and Classic. Each card says whether the pack has every line.
 - **Classic or Modern:** the setup now starts by asking how you want to play. **Modern** (recommended) is everything the addon does. **Classic** is just the announcer and your kill streaks, voices and combat text, with all its settings on one page and a short menu. Switch any time: **Switch to Modern** on the Classic page, or **Classic mode** on About.
 - **A new setup:** after that choice, Modern goes through the voice, flair, callouts, sharing and a new **extras** step (Kudos, KOS list, At War, Request help, Big Game Hunter, match summary), all on to start with. Classic just does the voice, flair and the classic callouts.
-- **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Announcer, Social, PvP and More, so it's quicker to find what you're after. Each page's cards pick up its colour too: a strip down the side, its icon by each heading, and a tinted intro card.
+- **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Kill streaks, Social, PvP and More, so it's quicker to find what you're after. Each page's cards pick up its colour too: a strip down the side, its icon by each heading, and a tinted intro card.
 - **Female, Sexy and Baby stay in their own voice:** for the lines they don't have (Headshot, First Blood, Retribution, Pancake and ganks) they now play their own normal sounds instead of switching to the Male voice.
 - **Fixed: one death counted twice.** The game can send "you died" twice for one death (seen on a warlock with a pet out), and both were counted: two deaths on the guild board and in your stats, and two death messages to guildmates. A death now counts once until you're alive again.
 

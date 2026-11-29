@@ -13,7 +13,8 @@ ns.patchNotes = {
 			{ "Settings", "Voices as cards, and rarely used settings folded under More options" },
 			{ "Setup", "Classic or Modern: just the announcer, or everything. Pick in the setup, switch any time" },
 			{ "Setup", "A new setup, with a step for the extras (Kudos, KOS list, At War and more)" },
-			{ "Settings", "A new menu: an icon for every page, grouped under Announcer, Social, PvP and More" },
+			{ "Settings", "A new menu: an icon for every page, grouped under Kill streaks, Social, PvP and More" },
+			{ "Settings", "Request help has its own page" },
 			{ "Settings", "Each page's cards in its own colour, with its icon by each heading" },
 		},
 		fixed = {

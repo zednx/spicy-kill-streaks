@@ -178,24 +178,18 @@ end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
-step("the menu: seven pages, the bigger ones with tabs", function()
+step("the menu: pages grouped under headings", function()
   local shown = {}
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
-  for _, label in ipairs({ "Home", "Announcer", "Social", "PvP", "Sounds", "About", "Patch notes" }) do
+  for _, label in ipairs({ "Home", "KILL STREAKS", "Voice", "Callouts", "Look", "SOCIAL", "Sharing", "Request help",
+    "Kudos", "Guild board", "PVP", "KOS list", "At War", "MORE", "Extras", "Sound board", "About", "Patch notes" }) do
     assert(shown[label], "missing from the menu: " .. label)
   end
-  -- a page of tabs opens on its first tab, and a tab opens its page
-  ns.ui.show("pvp")
-  assert(ns.ui.current == "kos", "PvP opened " .. tostring(ns.ui.current))
-  ns.ui.show("war")
-  shown = {}
-  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
-  assert(shown["KOS list"] and shown["At War"], "PvP's tabs aren't showing")
-  ns.ui.show("pvp")
-  assert(ns.ui.current == "war", "PvP should reopen on the tab it was last on")
+  ns.ui.show("aid")
+  assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("patch notes: newest open, a click opens another, /sks news", function()
@@ -748,7 +742,7 @@ ns.core.openClassic = function() end
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES

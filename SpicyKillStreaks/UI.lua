@@ -31,7 +31,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	announce = { 0.91, 0.33, 0.16 }, social = { 0.37, 0.71, 1 }, pvp = { 1, 0.29, 0.29 }, sounds = { 0.73, 0.55, 1 },
+	aid = { 1, 0.4, 0.3 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1138,7 +1138,7 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	return cards
 end }
 
-sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callouts and streaks", build = function()
+sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callouts and streaks", build = function()
 	local cards = {}
 	local c = newCard("When to call it")
 	c:add(dropdown("Kill sounds", STYLES, { "dota", "ut" }, function() return P().style end, function(v)
@@ -1201,7 +1201,7 @@ sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callo
 	return cards
 end }
 
-sections[#sections + 1] = { id = "sound", label = "Sound", hint = "Voice, muting, snooze", build = function()
+sections[#sections + 1] = { id = "sound", label = "Voice", hint = "Voice, muting, snooze", build = function()
 	local cards = {}
 	local c = newCard("Voice")
 	c:add(ptoggle("dosound", "Play sounds", nil), 1)
@@ -1235,7 +1235,7 @@ sections[#sections + 1] = { id = "sound", label = "Sound", hint = "Voice, muting
 	return cards
 end }
 
-sections[#sections + 1] = { id = "screen", label = "Screen", hint = "Text, effects, position", build = function()
+sections[#sections + 1] = { id = "screen", label = "Look", hint = "Text, effects, position", build = function()
 	local cards = {}
 	local c = newCard("Where kills show")
 	c:add(ptoggle("doscreen", "Big callouts on screen", nil), 0.5)
@@ -1341,7 +1341,7 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	return cards
 end }
 
-sections[#sections + 1] = { id = "friends", label = "Friends", hint = "Party, guild and friends", build = function()
+sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, guild and friends", build = function()
 	local cards = {}
 	-- Sharing: two choices (bundles); every switch under More options
 	local c = newCard("Sharing")
@@ -1365,20 +1365,6 @@ sections[#sections + 1] = { id = "friends", label = "Friends", hint = "Party, gu
 		c:more(synctoggle({ who[1], "sound" }, "Sounds", nil), 0.25)
 		c:more(synctoggle({ who[1], "deaths" }, "Their deaths", nil), 0.25)
 	end
-	cards[#cards + 1] = c
-
-	c = newCard("Request help")
-	local function atoggle(key, label, desc)
-		return toggle(label, desc, function() return P().aid[key] end, function(v) P().aid[key] = v end)
-	end
-	c:add(atoggle("enabled", "\"Need help!\" when a player kills you", "Asks your party and guild; not from battlegrounds"), 0.5)
-	c:add(atoggle("receive", "Show friends' help requests", "With On my way and a waypoint"), 0.5)
-	c:add(atoggle("location", "Include where I died", "Your map position (the zone is always included)"), 0.5)
-	c:add(atoggle("sound", "Raid warning sound for requests", nil), 0.5)
-	c:add(atoggle("chat", "Also post my request in chat", "Everyone sees it; once a minute at most"), 1)
-	c:add(para("Kill the player who killed a friend who asked, and you've AVENGED them.", 12, COLORS.muted), 1)
-	c:add(button("Preview my request", function() if ns.aid then ns.aid.previewOffer() end end), 0.5)
-	c:add(button("Preview a friend's request", function() if ns.aid then ns.aid.previewRequest() end end), 0.5)
 	cards[#cards + 1] = c
 
 	c = newCard("Guild extras")
@@ -1437,6 +1423,26 @@ sections[#sections + 1] = { id = "friends", label = "Friends", hint = "Party, gu
 	end
 	return cards
 end, dynamic = true }
+
+-- Request help (Aid.lua): "Need help!" for your party and guild when a player kills you
+sections[#sections + 1] = { id = "aid", label = "Request help", hint = "Call for backup", build = function()
+	local cards = {}
+	local c = newCard("Request help")
+	local function atoggle(key, label, desc)
+		return toggle(label, desc, function() return P().aid[key] end, function(v) P().aid[key] = v end)
+	end
+	c:add(atoggle("enabled", "\"Need help!\" when a player kills you", "Asks your party and guild; not from battlegrounds"), 0.5)
+	c:add(atoggle("receive", "Show friends' help requests", "With On my way and a waypoint"), 0.5)
+	c:add(atoggle("location", "Include where I died", "Your map position (the zone is always included)"), 0.5)
+	c:add(atoggle("sound", "Raid warning sound for requests", nil), 0.5)
+	c:add(atoggle("chat", "Also post my request in chat", "Everyone sees it; once a minute at most"), 1)
+	c:add(para("Kill the player who killed a friend who asked, and you've AVENGED them.", 12, COLORS.muted), 1)
+	c:add(button("Preview my request", function() if ns.aid then ns.aid.previewOffer() end end), 0.5)
+	c:add(button("Preview a friend's request", function() if ns.aid then ns.aid.previewRequest() end end), 0.5)
+	cards[#cards + 1] = c
+
+	return cards
+end }
 
 sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to friends' kills", build = function()
 	local cards = {}
@@ -1994,41 +2000,23 @@ end }
 -- ---------------------------------------------------------------------------------------------
 -- Window
 -- ---------------------------------------------------------------------------------------------
--- The menu's pages that hold others as tabs. A tab is still its own page (ui.show("kos") opens
--- PvP on its KOS list tab), so everything that opens a page keeps working.
-local TAB_GROUPS = {
-	{ id = "announce", label = "Announcer", icon = "announcer", tabs = { { "sound", "Voice" }, { "announcer", "Callouts" }, { "screen", "Look" } } },
-	{ id = "social", label = "Social", icon = "friends", tabs = { { "friends", "Sharing" }, { "kudos", "Kudos" }, { "board", "Board" } } },
-	{ id = "pvp", label = "PvP", icon = "war", tabs = { { "kos", "KOS list" }, { "war", "At War" } } },
-	{ id = "sounds", label = "Sounds", icon = "soundboard", tabs = { { "soundboard", "Sound board" }, { "extras", "Extras" } } },
-}
 local sectionById = {}
 for _, s in ipairs(sections) do sectionById[s.id] = s end
-for _, g in ipairs(TAB_GROUPS) do
-	g.parent = true
-	g.tabIds = {}
-	for _, t in ipairs(g.tabs) do
-		local child = sectionById[t[1]]
-		if child then
-			child.tabOf, child.tabLabel = g.id, t[2]
-			g.tabIds[#g.tabIds + 1] = t[1]
-		end
-	end
-	sections[#sections + 1] = g
-	sectionById[g.id] = g
-end
-local lastTab = {} -- group id -> the tab it was last on
 
 local pages = {} -- section id -> content frame (built once; "dynamic" sections are rebuilt)
 
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
 local NAV_GROUPS = {
-	{ nil, { "home", "announce", "social", "pvp", "sounds", "about" } },
+	{ nil, { "home" } },
+	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
+	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
+	{ "PVP", { "kos", "war" } },
+	{ "MORE", { "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
 local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
-	{ "MORE", { "sounds", "about" } },
+	{ "MORE", { "soundboard", "about" } },
 }
 local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 
@@ -2079,42 +2067,6 @@ local function buildPage(section)
 	-- The page's colour: a strip down each card, its icon by each title, a wash on the intro card
 	local tint = NAV_TINT[section.id] or COLORS.muted
 	content.labels = {}
-	-- A tab: the row of its group's tabs on top
-	if section.tabOf then
-		local group = sectionById[section.tabOf]
-		local x = 0
-		for _, tabId in ipairs(group.tabIds) do
-			local child = sectionById[tabId]
-			local tab = CreateFrame("Button", nil, content, "BackdropTemplate")
-			tab:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-			local on = tabId == section.id
-			tab.text = text(tab, 14, on and { 1, 1, 1 } or COLORS.muted)
-			tab.text:SetPoint("CENTER")
-			tab.text:SetText(child.tabLabel)
-			local w = math.max(110, (tab.text:GetStringWidth() or 60) + 40)
-			tab:SetSize(w, 34)
-			tab:SetPoint("TOPLEFT", x, 0)
-			if on then
-				tab:SetBackdropColor(COLORS.panel[1], COLORS.panel[2], COLORS.panel[3], 1)
-				tab:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
-				local under = tab:CreateTexture(nil, "OVERLAY")
-				local tint = NAV_TINT[tabId] or COLORS.accent
-				under:SetColorTexture(tint[1], tint[2], tint[3], 1)
-				under:SetPoint("BOTTOMLEFT", 1, 1)
-				under:SetPoint("BOTTOMRIGHT", -1, 1)
-				under:SetHeight(2)
-			else
-				tab:SetBackdropColor(0, 0, 0, 0)
-				tab:SetBackdropBorderColor(0, 0, 0, 0)
-				local hl = tab:CreateTexture(nil, "HIGHLIGHT")
-				hl:SetAllPoints()
-				hl:SetColorTexture(1, 1, 1, 0.05)
-				tab:SetScript("OnClick", function() ui.show(tabId) end)
-			end
-			x = x + w + 4
-		end
-		y = y + 34 + 12
-	end
 	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id), page = section.id,
 		labels = content.labels }
 	for _, card in ipairs(cards) do
@@ -2158,17 +2110,11 @@ function ui.refreshWar()
 end
 
 function ui.show(id, rebuild, keepScroll)
-	-- A page of tabs opens on the tab it was last on (or its first)
-	local group = sectionById[id]
-	if group and group.parent then id = lastTab[group.id] or group.tabIds[1] end
-	local s = sectionById[id]
-	if s and s.tabOf then lastTab[s.tabOf] = id end
 	local scrolled = keepScroll and scroll and scroll:GetVerticalScroll() or 0
 	current = id
 	ui.current = id
 	closePopup()
-	local navId = s and s.tabOf or id
-	for _, b in ipairs(navButtons) do styleNav(b, b.id == navId) end
+	for _, b in ipairs(navButtons) do styleNav(b, b.id == id) end
 	setPreviewFor(id)
 	for _, page in pairs(pages) do page:Hide() end
 	for _, s in ipairs(sections) do
@@ -2294,7 +2240,6 @@ local function buildWindow()
 		local function place(s)
 			navButton(menu, s):SetPoint("TOPLEFT", 8, -y)
 			placed[s.id], menu.pages[s.id] = true, true
-			for _, tabId in ipairs(s.tabIds or {}) do menu.pages[tabId] = true end
 			y = y + NAV_STEP
 		end
 		for _, group in ipairs(groups) do
@@ -2311,7 +2256,7 @@ local function buildWindow()
 				menu.bottom = navButton(menu, s)
 				menu.bottom:SetPoint("BOTTOMLEFT", 8, 12)
 				menu.pages[s.id] = true
-			elseif extras and not placed[s.id] and not s.classicOnly and not s.tabOf and not s.parent then
+			elseif extras and not placed[s.id] and not s.classicOnly then
 				place(s) -- (a page not in a group yet: at the end of the list)
 			end
 		end
@@ -2391,7 +2336,7 @@ function ui.searchIndex()
 	searchIndex = {}
 	local menu = win and win.menus and win.menus[ui.mode()]
 	for _, s in ipairs(sections) do
-		if s.id ~= "news" and s.build and (not menu or menu.pages[s.id]) then
+		if s.id ~= "news" and (not menu or menu.pages[s.id]) then
 			local ok, cards = pcall(s.build)
 			if ok and type(cards) == "table" then
 				for _, card in ipairs(cards) do
@@ -2400,8 +2345,7 @@ function ui.searchIndex()
 						local label = plain(item.label)
 						-- (short buttons like "Play" or "Lock" only add noise)
 						if label ~= "" and not (item.button and #label < 8) then
-							local where = s.tabOf and (sectionById[s.tabOf].label .. ": " .. s.tabLabel) or s.label
-							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = where, label = item.label,
+							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = s.label, label = item.label,
 								text = label, desc = plain(item.desc), card = card.title, more = item.more }
 						end
 					end

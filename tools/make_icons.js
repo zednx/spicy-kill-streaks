@@ -16,6 +16,7 @@ extras:'<path d="M4 20 14.5 9.5"/><path d="M15 3.5l1.1 2.4 2.4 1.1-2.4 1.1L15 10
 soundboard:'<path d="M9 18V6l11-2.5v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/>',
 about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.6v.2"/>',
 news:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7"/>',
+aid:'<path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5"/><path d="M12 17.3v.2"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
