@@ -2107,19 +2107,28 @@ STEPS[1] = {
 	build = function(page)
 		local cards = cardRow(page, 2, 0, 250, 390)
 		local info = {
-			{ key = "modern", title = "Modern", sample = "MODERN", sampleColor = COLORS.accent, sampleSize = 34,
-				badge = "|cffffd100Recommended|r",
-				desc = "Everything: the announcer, plus Kudos for your friends' kills, a KOS list, guild wars, "
-					.. "the guild board and sharing your sprees with your party, guild and friends." },
-			{ key = "classic", title = "Classic", sample = "CLASSIC", sampleColor = { 0.85, 0.80, 0.75 }, sampleSize = 34,
-				desc = "Just the announcer and your kill streaks: voices and combat text. "
-					.. "All its settings on one page." },
+			{ key = "modern", sample = "MODERN", sampleColor = COLORS.accent, badge = "|cffffd100Recommended|r",
+				bullets = { "The announcer, kill streaks and callouts", "Kudos: react to your friends' kills",
+					"KOS list, nemeses and Do not kill", "At War: guild wars and Scoville", "This month's guild board",
+					"Share with your party, guild and friends" } },
+			{ key = "classic", sample = "CLASSIC", sampleColor = { 0.85, 0.80, 0.75 },
+				bullets = { "The announcer, kill streaks and callouts", "Voices and combat text",
+					"Every setting on one page", "Nothing else" } },
 		}
 		return function()
 			for i, b in ipairs(cards) do
 				local v = info[i]
-				setCard(b, { title = v.title, desc = v.desc, sample = v.sample, sampleColor = v.sampleColor,
-					sampleSize = v.sampleSize, sampleFont = fontInfo("bangers"), badge = v.badge }, ui.mode() == v.key)
+				local lines = {}
+				-- (a small orange square: every font can show it, unlike a bullet character)
+				for j, line in ipairs(v.bullets) do
+					lines[j] = "|TInterface\\Buttons\\WHITE8X8:6:6:0:1:8:8:0:8:0:8:232:85:42|t   " .. line
+				end
+				-- (the heading in the logo's font; no small title under it)
+				setCard(b, { title = "", desc = table.concat(lines, "\n"), sample = v.sample, sampleColor = v.sampleColor,
+					sampleSize = 40, sampleFont = fontInfo("bangers"), badge = v.badge }, ui.mode() == v.key)
+				b.desc:SetJustifyH("LEFT")
+				b.desc:SetSpacing(5)
+				b.desc:SetTextColor(0.85, 0.80, 0.75)
 				b:SetScript("OnClick", function()
 					ui.setMode(v.key)
 					ui.setupStep(1) -- (the number of steps depends on the mode)
