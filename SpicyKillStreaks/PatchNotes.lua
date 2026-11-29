@@ -22,6 +22,7 @@ ns.patchNotes = {
 			{ "Settings", "Each page's cards in its own colour, with its icon by each heading" },
 		},
 		fixed = {
+			{ "Voices", "Trailer is now called Movie Trailer" },
 			{ "Guild board", "Two characters with the same first name each keep their own row" },
 			{ "Deaths", "A death counts once (with a pet out it could count twice)" },
 			{ "Voices", "Female, Sexy and Baby no longer switch to the Male voice for lines they don't have" },

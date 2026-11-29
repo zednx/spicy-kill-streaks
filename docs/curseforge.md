@@ -60,7 +60,7 @@ A brand new **settings window** with a live preview, a new **setup** (everyone s
   - **BIG GAME HUNTER!** for killing a player 10+ levels above you
   - **Ganks**: kill a grey-level player (worth no honor) and get shamed instead ("Bully!"), with no streak credit. Die to someone 10+ levels above you and the Peon says it for you.
 - **Classic or Modern**: Classic is just the announcer and your kill streaks, all its settings on one page. Modern is everything else on this list too.
-- **Voice packs**: Male, Female, Sexy, Baby and **Flamboyant** (*Cherry Poppah*, *Rainbow Warrior*, *Unicorn Stampede*... with rainbow callouts to match) **Zealot** (holy-warrior taunts: *His justice is swift!*, *Thy will be done!*, as callouts too) and **Trailer** (a movie-trailer narrator who slowly loses it: *Three bodies. One survivor.*). Pick a separate voice for *Humiliation*, or drop in your own sound files.
+- **Voice packs**: Male, Female, Sexy, Baby and **Flamboyant** (*Cherry Poppah*, *Rainbow Warrior*, *Unicorn Stampede*... with rainbow callouts to match) **Zealot** (holy-warrior taunts: *His justice is swift!*, *Thy will be done!*, as callouts too) and **Movie Trailer** (a movie-trailer narrator who slowly loses it: *Three bodies. One survivor.*). Pick a separate voice for *Humiliation*, or drop in your own sound files.
 - **Only your killing blows count**, not kills your group finishes.
 - **Flair** (all optional):
   - Animated combat text that punches in and floats up, coloured by your streak

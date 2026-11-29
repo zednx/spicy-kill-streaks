@@ -481,11 +481,11 @@ end
 -- Lists the settings use
 -- ---------------------------------------------------------------------------------------------
 local PACKS = { male = "Male", female = "Female", sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot",
-	trailer = "Trailer" }
+	trailer = "Movie Trailer" }
 local PACK_ORDER = { "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
 local HUMILIATION = {
 	humiliation = "Humiliation (classic)", pack = "Same as the voice pack", male = "Male", female = "Female",
-	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Trailer", custom = "Custom file",
+	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", custom = "Custom file",
 }
 local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
@@ -3164,7 +3164,7 @@ local VOICE_INFO = {
 	{ key = "baby", title = "Baby", desc = "Silly", sample = "KILLING SPREE!" },
 	{ key = "flamboyant", title = "Flamboyant", desc = "Fabulous, with rainbow callouts", sample = "HOMICIDAL!", rainbow = true },
 	{ key = "zealot", title = "Zealot", desc = "Holy-warrior taunts, as callouts too", sample = "INSTRUMENT OF DEATH!", sampleSize = 14 },
-	{ key = "trailer", title = "Trailer", desc = "A movie-trailer narrator who slowly loses it", sample = "RAMPAGE!" },
+	{ key = "trailer", title = "Movie Trailer", desc = "A narrator who slowly loses it", sample = "RAMPAGE!" },
 }
 STEPS[2] = {
 	title = "Pick a voice",

@@ -4169,7 +4169,7 @@ local function buildSetup()
 		"Choose the announcer. Click a voice to hear it.",
 		function(page, refreshers)
 			local packs = { { "male", "Male" }, { "female", "Female" }, { "sexy", "Sexy" }, { "baby", "Baby" },
-				{ "flamboyant", "Flamboyant" }, { "zealot", "Zealot" }, { "trailer", "Trailer" } }
+				{ "flamboyant", "Flamboyant" }, { "zealot", "Zealot" }, { "trailer", "Movie Trailer" } }
 			local buttons = {}
 			for i, pack in ipairs(packs) do
 				local b = makeButton(page, pack[2], 100, function()
