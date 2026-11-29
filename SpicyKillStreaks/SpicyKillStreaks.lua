@@ -2358,13 +2358,65 @@ SPECIAL.BOARD_MAX = 200 -- players kept per guild
 
 function SPECIAL.monthKey() return date("%Y-%m") end
 
--- Our own numbers for this month (they start again on the 1st)
+-- Our own numbers for this month (they start again on the 1st), kept per character by GUID in
+-- db.global.mine: AceDB's db.char goes by "first name - realm", which two of our characters with
+-- the same first name (and different family names) share. name: our full name once known (with
+-- the family name), guild: the guild we were in.
 function SPECIAL.myMonth()
-	local c = db.char
-	if c.month ~= SPECIAL.monthKey() then
-		c.month, c.monthBest, c.monthKills, c.monthDeaths = SPECIAL.monthKey(), 0, 0, 0
+	local guid = playerGUID or (type(UnitGUID) == "function" and UnitGUID("player")) or nil
+	if not usableString(guid) then
+		local c = db.char
+		if c.month ~= SPECIAL.monthKey() then
+			c.month, c.monthBest, c.monthKills, c.monthDeaths = SPECIAL.monthKey(), 0, 0, 0
+		end
+		return c
 	end
-	return c
+	db.global.mine = db.global.mine or {}
+	local m = db.global.mine[guid]
+	if not m then
+		m = {}
+		db.global.mine[guid] = m
+		-- First time: take over this month's numbers from db.char, unless another character
+		-- with the same first name already did
+		local c = db.char
+		if c.month == SPECIAL.monthKey() and not c.monthOwner then
+			m.month, m.monthBest, m.monthKills, m.monthDeaths = c.month, c.monthBest, c.monthKills, c.monthDeaths
+			c.monthOwner = guid
+		end
+	end
+	if m.month ~= SPECIAL.monthKey() then
+		m.month, m.monthBest, m.monthKills, m.monthDeaths = SPECIAL.monthKey(), 0, 0, 0
+	end
+	m.guild = SPECIAL.guildName() or m.guild
+	return m
+end
+
+-- Our full name ("Given Family"), without the realm: from the guild roster (our GUID's row), or
+-- from our own guild message coming back. nil until one of them tells us.
+function SPECIAL.myFullName()
+	local m = SPECIAL.myMonth()
+	if m.name then return m.name end
+	-- (the roster, at most every 30 seconds while it hasn't told us)
+	local now = GetTime()
+	if SPECIAL.nameLookedAt and now - SPECIAL.nameLookedAt < 30 then return nil end
+	SPECIAL.nameLookedAt = now
+	if type(GetNumGuildMembers) == "function" and type(GetGuildRosterInfo) == "function" and playerGUID then
+		pcall(function()
+			for i = 1, GetNumGuildMembers() or 0 do
+				local row = { GetGuildRosterInfo(i) }
+				if row[17] == playerGUID and usableString(row[1]) then
+					m.name = strmatch(row[1], "^([^%-]+)") or row[1]
+					return
+				end
+			end
+		end)
+	end
+	return m.name
+end
+function SPECIAL.learnMyName(sender)
+	if not usableString(sender) then return end
+	local plain = strmatch(sender, "^([^%-]+)") or sender
+	if strfind(plain, " ", 1, true) then SPECIAL.myMonth().name = plain end
 end
 
 function SPECIAL.noteMyDeath()
@@ -2384,19 +2436,67 @@ function SPECIAL.guildName()
 	return ok and usableString(name) and name or nil
 end
 
--- The key a player is kept under on the board: the first name (and realm, if any). WoW Forever
--- characters have a family name, which some messages carry ("Cora Nado") and some don't ("Cora").
+-- The key a player is kept under on the board: the name as given ("Cora Nado", or just "Cora"),
+-- and realm, if any. WoW Forever characters have a family name, which some messages carry and
+-- some don't: SPECIAL.boardFind matches a first name alone to the one full name it can mean.
 function SPECIAL.boardKey(name)
 	if not usableString(name) then return nil end
-	local first = strmatch(name, "^([^%s%-]+)")
-	if not first then return nil end
+	local plain = strmatch(name, "^([^%-]+)")
+	if not plain then return nil end
+	plain = strtrim(plain)
+	if plain == "" then return nil end
 	local realm = strmatch(name, "%-([^%s%-]+)$")
-	return realm and (first .. "-" .. realm) or first
+	return realm and (plain .. "-" .. realm) or plain
 end
 
--- An entry's name to show: the fullest one seen (with the family name), without the realm
+-- "Cora Nado-Realm" -> "Cora", "Realm"
+function SPECIAL.boardFirst(key)
+	local first = strmatch(key, "^([^%s%-]+)")
+	return first, strmatch(key, "%-([^%s%-]+)$")
+end
+
+-- The board's key for a name: a first name alone goes with the only full name starting with it;
+-- a full name takes over an entry under its first name alone (merged). create: make the entry.
+function SPECIAL.boardFind(board, name, create)
+	local key = SPECIAL.boardKey(name)
+	if not key then return nil end
+	local players = board.players
+	local first, realm = SPECIAL.boardFirst(key)
+	local bare = realm and (first .. "-" .. realm) or first
+	local function others()
+		local found, count = nil, 0
+		for k in pairs(players) do
+			local f, r = SPECIAL.boardFirst(k)
+			if k ~= bare and f == first and r == realm then found, count = k, count + 1 end
+		end
+		return found, count
+	end
+	if key == bare then
+		-- just a first name: the full name it must be, if there's exactly one
+		local found, count = others()
+		if count == 1 then return found end
+	elseif players[bare] and not players[key] then
+		-- a full name, and an entry under the first name alone: theirs, if no other full name shares it
+		local _, count = others()
+		if count == 0 then
+			local old = players[bare]
+			players[bare] = nil
+			old.name = nil
+			players[key] = old
+		end
+	end
+	if create and not players[key] then
+		local count = 0
+		for _ in pairs(players) do count = count + 1 end
+		if count >= SPECIAL.BOARD_MAX then return nil end
+		players[key] = { best = 0, kills = 0, deaths = 0 }
+	end
+	return key
+end
+
+-- An entry's name to show: without the realm
 function SPECIAL.boardShown(key, entry)
-	return entry and entry.name or key
+	return (strmatch(key, "^([^%-]+)")) or key
 end
 function SPECIAL.boardNameSeen(entry, name)
 	local plain = strmatch(name, "^([^%-]+)") or name
@@ -2410,7 +2510,7 @@ function SPECIAL.board()
 	db.global.boards = db.global.boards or {}
 	local board = db.global.boards[guild]
 	if not board or board.month ~= SPECIAL.monthKey() then
-		board = { month = SPECIAL.monthKey(), players = {}, keyed = true }
+		board = { month = SPECIAL.monthKey(), players = {}, keyed = true, fullKeys = true }
 		db.global.boards[guild] = board
 	end
 	if not board.keyed then
@@ -2419,6 +2519,8 @@ function SPECIAL.board()
 		for name, entry in pairs(board.players) do
 			local key = SPECIAL.boardKey(name)
 			if key then
+				local first, realm = SPECIAL.boardFirst(key)
+				key = realm and (first .. "-" .. realm) or first
 				local into = merged[key]
 				if not into then
 					into = { best = 0, kills = 0, deaths = 0 }
@@ -2433,6 +2535,18 @@ function SPECIAL.board()
 		end
 		board.players, board.keyed = merged, true
 	end
+	if board.keyed and not board.fullKeys then
+		-- Before 1.16.0 the key was the first name: key each entry by the fullest name seen
+		local players = {}
+		for key, entry in pairs(board.players) do
+			local full = entry.name and SPECIAL.boardKey(entry.name)
+			local realm = strmatch(key, "%-([^%s%-]+)$")
+			if full and realm and not strfind(full, "-", 1, true) then full = full .. "-" .. realm end
+			entry.name = nil
+			players[full or key] = entry
+		end
+		board.players, board.fullKeys = players, true
+	end
 	return board
 end
 
@@ -2444,17 +2558,9 @@ function SPECIAL.boardNote(name, best, kills, deaths)
 	if not best or best < 0 or best > 999 then return end
 	if kills and (kills < 0 or kills > 99999) then kills = nil end
 	if deaths and (deaths < 0 or deaths > 99999) then deaths = nil end
-	local key = SPECIAL.boardKey(name)
+	local key = SPECIAL.boardFind(board, name, true)
 	if not key then return end
 	local entry = board.players[key]
-	if not entry then
-		local count = 0
-		for _ in pairs(board.players) do count = count + 1 end
-		if count >= SPECIAL.BOARD_MAX then return end
-		entry = { best = 0, kills = 0, deaths = 0 }
-		board.players[key] = entry
-	end
-	SPECIAL.boardNameSeen(entry, name)
 	entry.best = math.max(entry.best, math.floor(best))
 	if kills then entry.kills = math.max(entry.kills, math.floor(kills)) end
 	if deaths then entry.deaths = math.max(entry.deaths or 0, math.floor(deaths)) end
@@ -2512,13 +2618,22 @@ function SPECIAL.boardSaw(name, best, kills, deaths)
 	seen.deaths = math.max(seen.deaths, deaths or 0)
 end
 
+-- Is a board name this character? By full name once we know it; before that, any name with
+-- our first name (as before)
+function SPECIAL.isMeOnBoard(name)
+	local full = SPECIAL.myFullName()
+	if not full then return SPECIAL.isMe(name) end
+	local key = SPECIAL.boardKey(name)
+	return key ~= nil and (key == full or strmatch(key, "^([^%-]+)") == full)
+end
+
 -- Our board's entries (not us), best first; onlyHigher: just those above what was seen
 function SPECIAL.boardEntries(onlyHigher)
 	local board = SPECIAL.board()
 	if not board then return {} end
 	local list = {}
 	for key, entry in pairs(board.players) do
-		if not SPECIAL.isMe(key) then
+		if not SPECIAL.isMeOnBoard(key) then
 			local seen = SPECIAL.boardSeen[key]
 			local higher = not seen or entry.best > seen.best or (entry.kills or 0) > seen.kills
 				or (entry.deaths or 0) > seen.deaths
@@ -2588,7 +2703,7 @@ function SPECIAL.readBoard(sender, channel, fields)
 		best, kills, deaths = boardNumber(best, 999), boardNumber(kills, 99999), boardNumber(deaths, 99999)
 		if name and best then
 			SPECIAL.boardSaw(name, best, kills, deaths)
-			if not SPECIAL.isMe(name) then SPECIAL.boardNote(name, best, kills, deaths) end
+			if not SPECIAL.isMeOnBoard(name) then SPECIAL.boardNote(name, best, kills, deaths) end
 		end
 	end
 	-- Answer a login board once, after a random moment (so others' answers can make ours smaller)
@@ -2605,12 +2720,18 @@ end
 function SPECIAL.top(count)
 	local board = SPECIAL.board()
 	if not board then return {} end
-	local m = SPECIAL.myMonth()
-	local myKey = SPECIAL.boardKey(playerName)
-	if myKey and ((m.monthBest or 0) > 0 or (m.monthDeaths or 0) > 0) then
-		local old = board.players[myKey]
-		board.players[myKey] = { best = m.monthBest or 0, kills = m.monthKills or 0, deaths = m.monthDeaths or 0, at = time(),
-			name = old and old.name }
+	SPECIAL.myFullName()
+	local guild, month = SPECIAL.guildName(), SPECIAL.monthKey()
+	for _, m in pairs(db.global.mine or {}) do
+		-- (a character whose full name we don't know yet goes by its first name)
+		local name = m.name or (m == SPECIAL.myMonth() and playerName) or nil
+		if name and m.guild == guild and m.month == month and ((m.monthBest or 0) > 0 or (m.monthDeaths or 0) > 0) then
+			-- (a first name alone stays as it is: it mustn't land on another character's row)
+			local key = m.name and SPECIAL.boardFind(board, name, true) or SPECIAL.boardKey(name)
+			if key then
+				board.players[key] = { best = m.monthBest or 0, kills = m.monthKills or 0, deaths = m.monthDeaths or 0, at = time() }
+			end
+		end
 	end
 	local list = {}
 	for key, entry in pairs(board.players) do
@@ -2695,6 +2816,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 	if #message > 255 then return end
 	local fields = { strsplit("\t", message) }
 	local isOwn = isOwnSender(sender, fields)
+	if isOwn and playerGUID and fields[#fields] == playerGUID then SPECIAL.learnMyName(sender) end
 	debugPrint("sync: received from", sender, "via", channel, isOwn and "(our own echo, ignored)" or "", ":", (message:gsub("\t", " ")))
 	if isOwn then return end -- our own broadcast coming back
 	if overBudget(sender) then return end
@@ -2761,7 +2883,8 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 			-- A guildmate died: one more death this month (their own count, when it comes, wins if higher)
 			local who = safeText(shortName(sender))
 			local board = who and SPECIAL.board()
-			local entry = board and who and board.players[SPECIAL.boardKey(who) or who]
+			local key = board and who and SPECIAL.boardFind(board, who, false)
+			local entry = key and board.players[key]
 			SPECIAL.boardNote(who, entry and entry.best or 0, nil, ((entry and entry.deaths) or 0) + 1)
 		end
 	elseif kind == "V?" then

@@ -331,8 +331,8 @@ step("guild board: one row per player, with or without the family name", functio
   local n = 0
   for _ in pairs(board.players) do n = n + 1 end
   assert(n == 1, "expected one Cora, got " .. n)
-  local e = board.players["Cora"]
-  assert(e.best == 10 and e.kills == 39 and e.deaths == 23 and e.name == "Cora Nado", "merge kept the highest and the full name")
+  local e = board.players["Cora Nado"]
+  assert(e and e.best == 10 and e.kills == 39 and e.deaths == 23, "merge kept the highest, under the full name")
   -- live: a first name only, then the full name with a realm
   sp.boardNote("Rook", 3, 1, 4)
   sp.boardNote("Rook Revels-SomeRealm", 5, 2, 4)
@@ -340,7 +340,7 @@ step("guild board: one row per player, with or without the family name", functio
   local rows = 0
   for _, entry in ipairs(sp.top(50)) do if entry.name:find("^Rook") then rows = rows + 1; assert(entry.name == "Rook Revels" or entry.name == "Rook", entry.name) end end
   assert(rows <= 2, "Rook listed " .. rows .. " times")
-  assert(board.players["Rook"].name == "Rook Revels" and board.players["Rook"].best == 5)
+  assert(not board.players["Rook"] and board.players["Rook Revels"].best == 5, "Rook should join Rook Revels")
   -- a mute by either name covers both
   local F = ns.friends
   F.mute("Cora", true)
@@ -1764,6 +1764,45 @@ step("settings always open: /sks, /sks options, and again after a failed build",
   b = button("Click again to delete all stats"); b.__scripts.OnClick(b)
   assert(P.maxstreak == 0, "two clicks should reset")
   ns.ui.show("home", true)
+end)
+step("guild board: two of our characters with the same first name each keep their row", function()
+  local sp = ns.core.special
+  local g = ns.core.db().global
+  g.boards, g.mine = {}, {}
+  local savedGUID, savedName = UnitGUID, UnitName
+  local roster = { { "Cora Nado-Realm", "Player-1-MAIN" }, { "Cora Smith-Realm", "Player-1-ALT" }, { "Bob Stone-Realm", "Player-1-BOB" } }
+  GetNumGuildMembers = function() return #roster end
+  GetGuildRosterInfo = function(i)
+    local r = roster[i]
+    return r[1], "", 2, 60, "", "", "", "", true, 0, "", 0, 0, false, false, 0, r[2]
+  end
+  UnitName = function(u) if u == "player" then return "Cora" end return savedName(u) end
+  local function login(guid)
+    UnitGUID = function(u) if u == "player" then return guid end return savedGUID(u) end
+    sp.nameLookedAt = nil
+    fire("PLAYER_ENTERING_WORLD", false, false)
+  end
+  -- the main: a 9 streak this month
+  login("Player-1-MAIN")
+  for i = 1, 9 do sp.noteMyKill(i) end
+  assert(sp.myFullName() == "Cora Nado", "main's full name: " .. tostring(sp.myFullName()))
+  sp.top(10)
+  -- the alt: a 2 streak; the main stays on the board, under its own name
+  login("Player-1-ALT")
+  sp.noteMyKill(1); sp.noteMyKill(2)
+  assert(sp.myFullName() == "Cora Smith", "alt's full name: " .. tostring(sp.myFullName()))
+  local rows = {}
+  for _, e in ipairs(sp.top(10)) do rows[e.name] = e.best end
+  assert(rows["Cora Nado"] == 9, "the main is missing from the alt's board")
+  assert(rows["Cora Smith"] == 2, "the alt's own row is missing")
+  -- a guildmate's board with the main on it isn't taken as "us" on the alt
+  assert(not sp.isMeOnBoard("Cora Nado") and sp.isMeOnBoard("Cora Smith"))
+  -- back to the main: its numbers weren't touched by the alt's
+  login("Player-1-MAIN")
+  assert((sp.myMonth().monthBest or 0) == 9, "the main's month changed")
+  UnitGUID, UnitName = savedGUID, savedName
+  GetNumGuildMembers, GetGuildRosterInfo = nil, nil
+  login("Player-1-0001")
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
