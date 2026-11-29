@@ -112,14 +112,17 @@ function challenges.doneCount(set)
 	return n
 end
 
-local LOOT_SOUND = 31578 -- the epic loot toast (SOUNDKIT.UI_EPICLOOT_TOAST)
-local function jingle()
-	local p = P()
+-- The jingles (the game's files): ours, and a smaller one for a friend's
+challenges.SOUND = 1600378        -- sound/interface/ui_72_artifact_forge_final_trait_unlocked.ogg
+challenges.FRIEND_SOUND = 1489460 -- sound/interface/ui_70_artifact_forge_trait_unlock.ogg
+-- (once, at the game's own volume; muted, snoozed and Play sounds off as usual)
+local function playOnce(file)
 	local special = core().special
-	if not p.dosound or (special.soundMuted and special.soundMuted()) then return end
-	local kit = (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or LOOT_SOUND
-	pcall(PlaySound, kit, p.soundchannel or "Master")
+	special.soundOnce = true
+	pcall(core().playSound, file)
+	special.soundOnce = false
 end
+local function jingle() playOnce(challenges.SOUND) end
 challenges.jingle = jingle
 
 -- Finished one: callout, card, jingle, and tell the others
@@ -188,4 +191,5 @@ function challenges.receive(who, id, source)
 	local line = who .. " finished a challenge: " .. def.text
 	if source.text and P().doscreen then core().showText(line, "note") end
 	if source.chat then core().chat("|cff8ccfff" .. line .. "|r") end
+	if source.sound then playOnce(challenges.FRIEND_SOUND) end
 end

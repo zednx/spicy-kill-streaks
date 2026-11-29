@@ -888,7 +888,12 @@ local PREVIEW_SETS = {
 					ns.challenges.card("Reach a 3 kill streak", "One more today: take down a player 10+ levels above you")
 				end
 			end },
-		{ label = "A friend's", demo = "challengeNote", show = function() core().showText("Bob finished a challenge: Capture a flag", "note") end },
+		{ label = "A friend's", demo = "challengeNote",
+			play = function() if ns.challenges then S().playForced(ns.challenges.FRIEND_SOUND) end end,
+			show = function()
+				core().showText("Bob finished a challenge: Capture a flag", "note")
+				if ns.challenges then S().playForced(ns.challenges.FRIEND_SOUND) end
+			end },
 	},
 	aid = {
 		{ label = "Need help!", demo = "aid", show = function() if ns.aid then ns.aid.previewRequest() end end },

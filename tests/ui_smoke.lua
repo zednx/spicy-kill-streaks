@@ -1888,13 +1888,13 @@ step("challenges: picked by the date, done with a callout, jingle and card, frie
   st = C.state()
   st.daily = { { id = "d_kills5", p = 0 }, { id = "d_streak3", p = 0 }, { id = "d_flag", p = 0 } }
   local said, jingles, sent = {}, 0, {}
-  local oldShow, oldPlay, oldSend = ns.core.showText, PlaySound, C_ChatInfo.SendAddonMessage
+  local oldShow, oldPlay, oldSend = ns.core.showText, PlaySoundFile, C_ChatInfo.SendAddonMessage
   ns.core.showText = function(t, kind) said[#said + 1] = t .. "|" .. tostring(kind) end
-  PlaySound = function() jingles = jingles + 1 end
+  PlaySoundFile = function(f) if f == C.SOUND then jingles = jingles + 1 end return true end
   C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel .. ":" .. m return 0 end
   for i = 1, 5 do sp.feat("kill", { victim = "Orc", streak = i }) end
   runTimers()
-  ns.core.showText, PlaySound = oldShow, oldPlay
+  ns.core.showText, PlaySoundFile = oldShow, oldPlay
   C_ChatInfo.SendAddonMessage = oldSend
   assert(st.daily[1].done and st.daily[2].done and not st.daily[3].done, "progress wrong")
   local done = 0
@@ -1906,11 +1906,14 @@ step("challenges: picked by the date, done with a callout, jingle and card, frie
   -- a guildmate's: a small blue line; an unknown id shows nothing
   said = {}
   ns.core.showText = function(t, kind) said[#said + 1] = t .. "|" .. tostring(kind) end
-  P.sync.guild.text = true
+  P.sync.guild.text, P.sync.guild.sound = true, true
+  local friendSound = 0
+  PlaySoundFile = function(f) if f == C.FRIEND_SOUND then friendSound = friendSound + 1 end return true end
   fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "d_flag", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
   fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "|cffnope", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
-  ns.core.showText = oldShow
+  ns.core.showText, PlaySoundFile = oldShow, oldPlay
   assert(#said == 1 and said[1] == "Bob Stone finished a challenge: Capture a flag|note", table.concat(said, " / "))
+  assert(friendSound == 1, "the friend's jingle played " .. friendSound .. " times")
   -- the page and its badge
   clearShown()
   ns.ui.open("challenges")
