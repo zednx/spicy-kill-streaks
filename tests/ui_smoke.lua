@@ -185,7 +185,7 @@ step("the menu: groups with headings, every page in it", function()
     assert(shown[label], "missing from the menu: " .. label)
   end
 end)
-for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("patch notes: newest open, a click opens another, /sks news", function()
@@ -591,6 +591,27 @@ step("one death counts once, even when the game sends PLAYER_DEAD twice (a pet o
   fire("PLAYER_ALIVE")
   IsInInstance, UnitIsDeadOrGhost = unpack(saved)
 end)
+step("Classic and Modern: the setup's first choice, the extras off, one page for everything", function()
+  local P = ns.core.db().profile
+  -- the setup starts with the choice, Modern picked
+  SlashCmdList.SPICYKILLSTREAKS("setup")
+  assert(ns.ui.mode() == "modern")
+  ns.ui.setupStep(1)
+  -- Classic: fewer steps, the extras switched off, the Classic page and its own menu
+  ns.ui.setMode("classic")
+  assert(not P.kudos.give and not P.kos.enabled and not P.war.enabled and not P.aid.enabled and not P.sync.shareguild
+    and not P.dogank, "Classic left an extra on")
+  assert(P.doheadshot and P.doretribution, "Classic switched a classic callout off")
+  for n = 1, 6 do ns.ui.setupStep(n) end -- (5 steps; 6 stays on the last)
+  ns.ui.open()
+  assert(ns.ui.current == "classic", "Classic opens on " .. tostring(ns.ui.current))
+  -- back to Modern: the extras come back
+  ns.ui.setMode("modern")
+  assert(P.kudos.give and P.kos.enabled and P.war.enabled and P.sync.shareguild, "Modern didn't put the extras back")
+  assert(ns.ui.current == "home", "Modern shows " .. tostring(ns.ui.current))
+  for n = 1, 7 do ns.ui.setupStep(n) end
+  ns.ui.openSetup(); ns.core.finishSetup(true)
+end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
@@ -610,7 +631,7 @@ ns.core.openClassic = function() end
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES

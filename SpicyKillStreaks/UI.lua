@@ -30,7 +30,7 @@ local NAV_TINT = {
 	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
-	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 },
+	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -598,7 +598,7 @@ PREVIEW_SETS.war = {
 		show = function() core().showText("KILL GOAL REACHED!", "rank", 6) core().celebrate("rank", 6) if ns.war then ns.war.play("goal", true) end end },
 }
 -- Which preview each page shows (none: the page uses the space)
-local PREVIEW_FOR = { home = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
+local PREVIEW_FOR = { home = "callouts", classic = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
 	friends = "friends", kudos = "kudos", kos = "kos", war = "war" }
 
 local function refreshPreview()
@@ -944,6 +944,79 @@ sections[#sections + 1] = { id = "screen", label = "Screen", hint = "Text, effec
 		core().placeAnchor()
 	end), 0.25)
 	c:add(button("Show in game", function() core().preview("big") end, "primary"), 0.25)
+	cards[#cards + 1] = c
+	return cards
+end }
+
+-- Classic mode: every setting the announcer has, on one page (Modern spreads them over several)
+sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The announcer", icon = "announcer",
+	classicOnly = true, dynamic = true, build = function()
+	local cards = {}
+	local c = newCard(nil)
+	c:add(para("|cffffd100Classic mode|r: the announcer and your kill streaks, with voices and combat text. "
+		.. "Everything is on this page.", 14), 1)
+	c:add(para("|cffff8a4aModern|r adds Kudos for your friends' kills, a KOS list, guild wars, the guild board "
+		.. "and more.", 13, COLORS.muted), 0.7)
+	c:add(button("Switch to Modern", function() ui.setMode("modern") end, "primary"), 0.3)
+	cards[#cards + 1] = c
+
+	c = newCard("Voice")
+	c:add(ptoggle("dosound", "Play sounds", nil), 0.5)
+	c:add(ptoggle("dodeathsound", "Humiliation when you die", nil), 0.5)
+	c:add(dropdown("Voice pack", PACKS, PACK_ORDER, function() return P().soundpack end, function(v)
+		P().soundpack = v
+		S().playForced("killingspree.ogg")
+	end), 0.7)
+	c:add(button("Play a sample", sample("killingspree.ogg")), 0.3)
+	c:add(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
+		function(v) P().humiliationvoice = v S().playForced("humiliation") end), 0.7)
+	c:add(button("Play it", sample("humiliation")), 0.3)
+	c:add(dropdown("Sound channel", CHANNELS, CHANNEL_ORDER, function() return P().soundchannel end,
+		function(v) P().soundchannel = v end), 0.5)
+	cards[#cards + 1] = c
+
+	c = newCard("Callouts")
+	c:add(dropdown("Kill sounds", STYLES, { "dota", "ut" }, function() return P().style end, function(v)
+		P().style = v
+		C_Timer.After(0, function() ui.show("classic", true, true) end)
+	end), P().style == "ut" and 0.6 or 1)
+	if P().style == "ut" then
+		c:add(slider("Kills between sounds", 1, 10, 1, function() return P().utrank end, function(v) P().utrank = v end), 0.4)
+	end
+	c:add(ptoggle("doheadshot", "Headshot", "Your first kill of a streak"), 0.5)
+	c:add(ptoggle("dofirstblood", "First Blood", "Your first kill of the day"), 0.5)
+	c:add(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
+	c:add(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
+	c:add(ptoggle("dozonechange", "Reset streaks when changing zone", nil), 0.5)
+	c:add(ptoggle("dopve", "Count NPC kills", "Just for you, handy for trying it out"), 0.5)
+	cards[#cards + 1] = c
+
+	c = newCard("On screen")
+	c:add(ptoggle("doscreen", "Big callouts on screen", nil), 0.5)
+	c:add(ptoggle("dochat", "A line in chat", nil), 0.5)
+	c:add(fxtoggle("fancytext", "Animated text", "Off: simple red lines"), 0.5)
+	c:add(fxtoggle("sparkles", "Sparkle burst", nil), 0.5)
+	c:add(fxtoggle("flash", "Screen-edge flash", nil), 0.5)
+	c:add(gap(1), 0.5)
+	local choices = S().fontChoices()
+	c:add(dropdown("Font", choices, sortedKeys(choices, "impact"), function() return P().fx.font end,
+		function(v) P().fx.font = v end), 0.5)
+	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
+	c:add(button("Move the text", function() core().unlock(true) core().chat("Drag the orange box, then press Lock.") end), 0.25)
+	c:add(button("Lock", function() core().unlock(false) end), 0.25)
+	c:add(button("Show in game", function() core().preview("big") end, "primary"), 0.25)
+	cards[#cards + 1] = c
+
+	c = newCard("Quiet time")
+	c:add(ptoggle("mutebg", "Mute in battlegrounds", nil), 0.34)
+	c:add(ptoggle("mutedungeon", "In dungeons", nil), 0.33)
+	c:add(ptoggle("muteraid", "In raids", nil), 0.33)
+	local t = S().snoozedUntil()
+	c:add(para(t and ("|cffffd100Snoozed|r until " .. date("%H:%M", t) .. ".") or "Snooze all sounds for a while:", 13), 1)
+	local function snooze(arg) return function() S().snooze(arg) ui.show("classic", true, true) end end
+	c:add(button("30 minutes", snooze(30)), 0.25)
+	c:add(button("1 hour", snooze(60)), 0.25)
+	c:add(button("Sounds back on", snooze("off")), 0.25)
 	cards[#cards + 1] = c
 	return cards
 end }
@@ -1533,6 +1606,7 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 		ui.updateMinimap()
 	end), 1)
 	c:add(button("Run the setup again", function() win:Hide() ui.openSetup() end, "primary"), 0.33)
+	c:add(button("Classic mode (just the announcer)", function() ui.setMode("classic") end), 0.66)
 	c:add(button("Classic options window", function() win:Hide() core().openClassic() end), 0.33)
 	c:add(button("Stats", function() win:Hide() core().openStats() end), 0.33)
 	c:add(button("Patch notes", function() ui.show("news") end), 0.33)
@@ -1606,7 +1680,32 @@ local NAV_GROUPS = {
 	{ "PVP", { "kos", "war" } },
 	{ "MORE", { "extras", "soundboard", "about" } },
 }
+-- Classic mode: the announcer's settings on one page
+local NAV_GROUPS_CLASSIC = {
+	{ nil, { "classic" } },
+	{ "MORE", { "soundboard", "about" } },
+}
 local NAV_ROW, NAV_STEP, NAV_HEADER = 32, 34, 24
+
+-- Modern (everything) or Classic (just the announcer and kill streaks: voices and combat text).
+-- Classic switches the newer extras off; Modern puts them back to their defaults.
+local CLASSIC_OFF = {
+	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "doflagcap" },
+	{ nil, "doflagsounds" }, { nil, "dobgsummary" },
+	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" },
+	{ "aid", "enabled" }, { "aid", "receive" },
+	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
+}
+function ui.mode() return P().mode == "classic" and "classic" or "modern" end
+function ui.setMode(mode)
+	local p, defaults = P(), core().defaults.profile
+	p.mode = mode
+	for _, key in ipairs(CLASSIC_OFF) do
+		local t, d = key[1] and p[key[1]] or p, key[1] and defaults[key[1]] or defaults
+		if t and d then t[key[2]] = (mode ~= "classic") and d[key[2]] or false end
+	end
+	if ui.applyMode then ui.applyMode() end
+end
 
 local function styleNav(b, selected)
 	local t = b.tint
@@ -1634,7 +1733,7 @@ local function buildPage(section)
 	end
 	-- The page's colour: a strip down each card, its icon by each title, a wash on the intro card
 	local tint = NAV_TINT[section.id] or COLORS.muted
-	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. section.id }
+	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id) }
 	for _, card in ipairs(cards) do
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		paint(f, COLORS.panel, 1)
@@ -1770,8 +1869,8 @@ local function buildWindow()
 	nav:SetBackdrop({ bgFile = WHITE })
 	nav:SetBackdropColor(0.07, 0.058, 0.048, 1)
 	navButtons = {}
-	local function navButton(s)
-		local b = CreateFrame("Button", nil, nav)
+	local function navButton(parent, s)
+		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(NAV_W - 16, NAV_ROW)
 		b.bg = b:CreateTexture(nil, "BACKGROUND")
 		b.bg:SetAllPoints()
@@ -1785,7 +1884,7 @@ local function buildWindow()
 		b.icon = b:CreateTexture(nil, "OVERLAY")
 		b.icon:SetSize(16, 16)
 		b.icon:SetPoint("CENTER", b.tile, "CENTER")
-		b.icon:SetTexture(core().MEDIA .. "Icons\\" .. s.id)
+		b.icon:SetTexture(core().MEDIA .. "Icons\\" .. (s.icon or s.id))
 		b.icon:SetVertexColor(b.tint[1], b.tint[2], b.tint[3])
 		b.name = text(b, 14)
 		b.name:SetPoint("LEFT", b.tile, "RIGHT", 10, 0)
@@ -1795,36 +1894,41 @@ local function buildWindow()
 		navButtons[#navButtons + 1] = b
 		return b
 	end
-	-- The pages in their groups from the top, Patch notes pinned to the bottom
+	-- One menu per mode: the pages in their groups from the top, Patch notes pinned to the bottom
 	local byId = {}
 	for _, s in ipairs(sections) do byId[s.id] = s end
-	local y, bottom, placed = 10, nil, {}
-	for _, group in ipairs(NAV_GROUPS) do
-		if group[1] then
-			local header = text(nav, 10, { 0.49, 0.44, 0.40 })
-			header:SetPoint("TOPLEFT", 14, -(y + 8))
-			header:SetText(group[1])
-			y = y + NAV_HEADER
-		end
-		for _, id in ipairs(group[2]) do
-			local s = byId[id]
-			if s then
-				navButton(s):SetPoint("TOPLEFT", 8, -y)
-				placed[id] = true
-				y = y + NAV_STEP
-			end
-		end
-	end
-	for _, s in ipairs(sections) do
-		if s.bottom then
-			bottom = navButton(s)
-			bottom:SetPoint("BOTTOMLEFT", 8, 12)
-		elseif not placed[s.id] then
-			-- (a page not in a group yet: at the end of the list)
-			navButton(s):SetPoint("TOPLEFT", 8, -y)
+	local function buildMenu(groups, extras)
+		local menu = CreateFrame("Frame", nil, nav)
+		menu:SetAllPoints()
+		menu.pages = {}
+		local y, placed = 10, {}
+		local function place(s)
+			navButton(menu, s):SetPoint("TOPLEFT", 8, -y)
+			placed[s.id], menu.pages[s.id] = true, true
 			y = y + NAV_STEP
 		end
+		for _, group in ipairs(groups) do
+			if group[1] then
+				local header = text(menu, 10, { 0.49, 0.44, 0.40 })
+				header:SetPoint("TOPLEFT", 14, -(y + 8))
+				header:SetText(group[1])
+				y = y + NAV_HEADER
+			end
+			for _, id in ipairs(group[2]) do if byId[id] then place(byId[id]) end end
+		end
+		for _, s in ipairs(sections) do
+			if s.bottom then
+				menu.bottom = navButton(menu, s)
+				menu.bottom:SetPoint("BOTTOMLEFT", 8, 12)
+				menu.pages[s.id] = true
+			elseif extras and not placed[s.id] and not s.classicOnly then
+				place(s) -- (a page not in a group yet: at the end of the list)
+			end
+		end
+		return menu
 	end
+	win.menus = { modern = buildMenu(NAV_GROUPS, true), classic = buildMenu(NAV_GROUPS_CLASSIC, false) }
+	local bottom = win.menus.modern.bottom
 	win.snoozeText = text(nav, 12, COLORS.gold)
 	if bottom then
 		win.snoozeText:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 8, 10)
@@ -1875,10 +1979,27 @@ local function buildWindow()
 	end)
 end
 
+-- Show the menu for the mode, and a page that belongs to it
+function ui.applyMode()
+	if not win or not win.menus then return end
+	local mode = ui.mode()
+	win.menus.modern:SetShown(mode == "modern")
+	win.menus.classic:SetShown(mode == "classic")
+	if win:IsShown() then
+		local menu = win.menus[mode]
+		ui.show((current and menu.pages[current]) and current or (mode == "classic" and "classic" or "home"), true)
+	end
+end
+
 function ui.open(page)
 	if not win then buildWindow() end
 	win:Show()
-	ui.show(type(page) == "string" and page or current or "home")
+	ui.applyMode()
+	local menu = win.menus[ui.mode()]
+	if type(page) ~= "string" then
+		page = (current and menu.pages[current]) and current or (ui.mode() == "classic" and "classic" or "home")
+	end
+	ui.show(page)
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1977,24 +2098,33 @@ local function fontInfo(key)
 	return f and f.path
 end
 
+-- The first choice: Modern (everything; recommended) or Classic (just the announcer)
 STEPS[1] = {
-	title = "Welcome, killer.",
-	subtitle = "Announcer voices, big callouts and sparkles for your killing blows.",
-	primary = "Let's go",
-	hint = "Five quick steps, about 30 seconds. You can change everything later with /sks.",
+	title = "How do you want to play?",
+	subtitle = "Pick one to get going. You can switch any time in /sks.",
+	primary = "Next",
+	hint = "Modern is everything the addon does, and you can still turn parts of it off later.",
 	build = function(page)
-		local cards = cardRow(page, 3, 10, 200, 260)
+		local cards = cardRow(page, 2, 0, 250, 390)
 		local info = {
-			{ title = "Voices", desc = "Seven announcer packs, from the classic announcer to Zealot and Trailer.",
-				sample = "GODLIKE!", sampleColor = { 0.34, 0.89, 1 }, sampleFont = fontInfo("bangers"), sampleSize = 30 },
-			{ title = "Flair", desc = "Big callouts in a font you pick, sparkle bursts and screen flashes. Or keep it quiet.",
-				sample = "RAMPAGE!", sampleColor = { 1, 0.35, 0.1 }, sampleFont = fontInfo("luckiest"), sampleSize = 30 },
-			{ title = "Friends", desc = "Your party and guild see your sprees, and a monthly guild board crowns the top killer.",
-				sample = "TRIPLE KILL!", sampleColor = { 1, 0.85, 0.2 }, sampleFont = fontInfo("anton"), sampleSize = 30 },
+			{ key = "modern", title = "Modern", sample = "MODERN", sampleColor = COLORS.accent, sampleSize = 34,
+				badge = "|cffffd100Recommended|r",
+				desc = "Everything: the announcer, plus Kudos for your friends' kills, a KOS list, guild wars, "
+					.. "the guild board and sharing your sprees with your party, guild and friends." },
+			{ key = "classic", title = "Classic", sample = "CLASSIC", sampleColor = { 0.85, 0.80, 0.75 }, sampleSize = 34,
+				desc = "Just the announcer and your kill streaks: voices and combat text. "
+					.. "All its settings on one page." },
 		}
-		for i, b in ipairs(cards) do
-			setCard(b, info[i], false)
-			b:EnableMouse(false)
+		return function()
+			for i, b in ipairs(cards) do
+				local v = info[i]
+				setCard(b, { title = v.title, desc = v.desc, sample = v.sample, sampleColor = v.sampleColor,
+					sampleSize = v.sampleSize, sampleFont = fontInfo("bangers"), badge = v.badge }, ui.mode() == v.key)
+				b:SetScript("OnClick", function()
+					ui.setMode(v.key)
+					ui.setupStep(1) -- (the number of steps depends on the mode)
+				end)
+			end
 		end
 	end,
 }
@@ -2104,6 +2234,11 @@ local CALLOUTS = {
 	{ key = "doganked", title = "Got ganked", desc = "A player 10+ levels above you kills you" },
 	{ key = "dopancake", title = "Pancake", desc = "Falling or drowning, yours or a friend's" },
 }
+local CLASSIC_CALLOUTS = {
+	{ key = "doheadshot", title = "Headshot", desc = "Your first kill of a streak (First Blood once a day)" },
+	{ key = "doretribution", title = "Retribution", desc = "Kill someone who killed you in the last hour" },
+	{ key = "dopancake", title = "Pancake", desc = "Falling or drowning" },
+}
 local QUIET = {
 	{ key = "mutebg", title = "Battlegrounds" }, { key = "mutedungeon", title = "Dungeons" }, { key = "muteraid", title = "Raids" },
 }
@@ -2120,10 +2255,14 @@ STEPS[4] = {
 		label:SetPoint("TOP", page, "TOP", 0, -214)
 		return function()
 			local p = P()
+			local list = ui.mode() == "classic" and CLASSIC_CALLOUTS or CALLOUTS
 			for i, b in ipairs({ top[1], top[2], top[3], bottom[1], bottom[2], bottom[3] }) do
-				local c = CALLOUTS[i]
-				setCard(b, { title = c.title, desc = c.desc, badge = p[c.key] and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, p[c.key])
-				b:SetScript("OnClick", function() p[c.key] = not p[c.key] setup.refresh() end)
+				local c = list[i]
+				b:SetShown(c ~= nil)
+				if c then
+					setCard(b, { title = c.title, desc = c.desc, badge = p[c.key] and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, p[c.key])
+					b:SetScript("OnClick", function() p[c.key] = not p[c.key] setup.refresh() end)
+				end
 			end
 			for i, b in ipairs(quiet) do
 				local q = QUIET[i]
@@ -2159,6 +2298,35 @@ STEPS[5] = {
 	end,
 }
 
+-- Modern only: the newer features, all on to start with
+local EXTRAS = {
+	{ path = { "kudos", "give" }, title = "Kudos", desc = "React to friends' kills with emoji, and get reactions to yours" },
+	{ path = { "kos", "enabled" }, title = "KOS list", desc = "Players who keep killing you, nemeses and payback" },
+	{ path = { "war", "enabled" }, title = "At War", desc = "Guild wars declared by your officers, with Scoville" },
+	{ path = { "aid", "enabled" }, title = "Request help", desc = "\"Need help!\" for your guild when a player kills you" },
+	{ path = { nil, "dobiggame" }, title = "Big Game Hunter", desc = "Kill a player 10+ levels above you" },
+	{ path = { nil, "dobgsummary" }, title = "Match summary", desc = "Your killing blows and best streak after a battleground" },
+}
+STEPS[7] = {
+	title = "The extras",
+	subtitle = "All on. Click any you'd rather switch off.",
+	primary = "Next",
+	hint = "Each one has its own page in /sks.",
+	build = function(page)
+		local cards = cardRow(page, 3, 0, 110, 270)
+		for _, b in ipairs(cardRow(page, 3, 124, 110, 270)) do cards[#cards + 1] = b end
+		return function()
+			for i, b in ipairs(cards) do
+				local e = EXTRAS[i]
+				local t = e.path[1] and P()[e.path[1]] or P()
+				local on = t[e.path[2]] and true or false
+				setCard(b, { title = e.title, desc = e.desc, badge = on and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, on)
+				b:SetScript("OnClick", function() t[e.path[2]] = not on setup.refresh() end)
+			end
+		end
+	end,
+}
+
 STEPS[6] = {
 	title = "You're ready!",
 	subtitle = "Go get some kills.",
@@ -2166,17 +2334,31 @@ STEPS[6] = {
 	hint = "Made by Spicy Bubbletea (Horde, WoW Forever PvP). Ideas or bugs? Send me a message in game.",
 	build = function(page)
 		local cards = cardRow(page, 3, 10, 170, 260)
-		local info = {
-			{ title = "Settings", desc = "Everything, with a live preview", sample = "/sks", sampleColor = COLORS.gold },
-			{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
-			{ title = "Minimap chilli", desc = "Right-click it for snooze, test and more", sample = "Chilli", sampleColor = COLORS.accent },
-		}
-		for i, b in ipairs(cards) do
-			setCard(b, info[i], false)
-			b:EnableMouse(false)
+		return function()
+			local info = ui.mode() == "classic" and {
+				{ title = "Settings", desc = "All of the announcer's settings, on one page", sample = "/sks", sampleColor = COLORS.gold },
+				{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
+				{ title = "Want more?", desc = "Switch to Modern any time in /sks for Kudos, the KOS list and more",
+					sample = "Modern", sampleColor = COLORS.accent },
+			} or {
+				{ title = "Settings", desc = "Everything, with a live preview", sample = "/sks", sampleColor = COLORS.gold },
+				{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
+				{ title = "Minimap chilli", desc = "Right-click it for snooze, test and more", sample = "Chilli", sampleColor = COLORS.accent },
+			}
+			for i, b in ipairs(cards) do
+				setCard(b, info[i], false)
+				b:EnableMouse(false)
+			end
 		end
 	end,
 }
+
+-- The steps for each mode (numbers in STEPS)
+local FLOWS = {
+	modern = { 1, 2, 3, 4, 5, 7, 6 },  -- mode, voice, flair, callouts, sharing, extras, ready
+	classic = { 1, 2, 3, 4, 6 },       -- mode, voice, flair, callouts, ready
+}
+local function flow() return FLOWS[ui.mode()] end
 
 local function finish(skipped)
 	setup:Hide()
@@ -2250,7 +2432,7 @@ local function buildSetup()
 	font(primary.text, 18)
 	primary.text:SetPoint("CENTER")
 	primary:SetScript("OnClick", function()
-		if setupStep == #STEPS then finish(false) else ui.setupStep(setupStep + 1) end
+		if setupStep >= #flow() then finish(false) else ui.setupStep(setupStep + 1) end
 	end)
 	setup.primary = primary
 	setup.hint = setup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2276,31 +2458,33 @@ local function buildSetup()
 
 	setup.pages = {}
 	setup.refresh = function()
-		local page = setup.pages[setupStep]
+		local page = setup.pages[flow()[setupStep]]
 		if page and page.refresh then page.refresh() end
 	end
 end
 
 function ui.setupStep(n)
+	n = math.max(1, math.min(n, #flow()))
 	setupStep = n
+	local id = flow()[n]
 	for _, page in pairs(setup.pages) do page:Hide() end
-	local page = setup.pages[n]
+	local page = setup.pages[id]
 	if not page then
 		page = CreateFrame("Frame", nil, setup)
 		page:SetPoint("TOPLEFT", setup, "TOPLEFT", 30, -PAGE_TOP)
 		page:SetSize(PAGE_W, SETUP_H - PAGE_TOP - 120)
-		local ok, refresh = pcall(STEPS[n].build, page)
+		local ok, refresh = pcall(STEPS[id].build, page)
 		if not ok then pageText(page, "|cffff5555Could not build this step:|r " .. tostring(refresh), 20) end
 		page.refresh = ok and refresh or nil
-		setup.pages[n] = page
+		setup.pages[id] = page
 	end
 	page:Show()
 	if page.refresh then page.refresh() end
-	local step = STEPS[n]
-	setup.stepLine:SetText(("S T E P   %d   O F   %d"):format(n, #STEPS))
+	local step = STEPS[id]
+	setup.stepLine:SetText(("S T E P   %d   O F   %d"):format(n, #flow()))
 	setup.title:SetText(step.title)
 	setup.subtitle:SetText(step.subtitle or "")
-	setup.primary.text:SetText(step.primary .. (n < #STEPS and "   >" or ""))
+	setup.primary.text:SetText(step.primary .. (n < #flow() and "   >" or ""))
 	setup.hint:SetText(step.hint or "")
 	setup.back:SetShown(n > 1)
 end

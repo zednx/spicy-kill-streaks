@@ -17,6 +17,7 @@ A rewrite of **dG KillShot** for WoW Forever, which does not give addons the com
   - *Pancake* when you (or a friend) die from falling or drowning
   - **Big Game Hunter**: kill a player 10+ levels above you for a callout of its own
   - **Ganks**: kill a grey-level player (worth no honor) and get shamed instead of a callout (it doesn't count towards your streak); die to one 10+ levels above you and hear "You got ganked"
+- **Classic or Modern**: pick in the setup. Classic is just the announcer and your kill streaks (voices and combat text), all on one page; Modern adds everything below.
 - **Voice packs**: Male, Female, Sexy, Baby, **Flamboyant** (with rainbow callouts), **Zealot** (holy-warrior taunts as callouts) and **Trailer** (a movie-trailer narrator who slowly loses it). Pick a separate voice for *Humiliation*, or add your own sound files.
 - **Only your killing blows count**, not kills your group finishes.
 - **Effects** (all optional): combat text that punches in and floats up, in a dozen fonts (or any SharedMedia font), sparkle bursts (stars, chillies or confetti), and a screen-edge flash for big moments. Drag them anywhere.
