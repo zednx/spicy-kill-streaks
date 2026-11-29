@@ -2103,17 +2103,17 @@ STEPS[1] = {
 	title = "How do you want to play?",
 	subtitle = "Pick one to get going. You can switch any time in /sks.",
 	primary = "Next",
-	hint = "Modern is everything the addon does, and you can still turn parts of it off later.",
+	hint = "Modern is the recommended way to use Spicy Kill Streaks.",
 	build = function(page)
-		local cards = cardRow(page, 2, 0, 250, 390)
+		local cards = cardRow(page, 2, 0, 250, 410)
 		local info = {
 			{ key = "modern", sample = "MODERN", sampleColor = COLORS.accent, badge = "|cffffd100Recommended|r",
-				bullets = { "The announcer, kill streaks and callouts", "Kudos: react to your friends' kills",
-					"KOS list, nemeses and Do not kill", "At War: guild wars and Scoville", "This month's guild board",
-					"Share with your party, guild and friends" } },
+				bullets = { "Announcer for killing blows, kill streaks and deaths", "Multiple effects options",
+					"Kudos - react to friends' victories or failures", "Kill On Sight, Nemesis and Guild Wars",
+					"Monthly guild scoreboard", "Share your kills with your party, guild and friends" } },
 			{ key = "classic", sample = "CLASSIC", sampleColor = { 0.85, 0.80, 0.75 },
-				bullets = { "The announcer, kill streaks and callouts", "Voices and combat text",
-					"Every setting on one page", "Nothing else" } },
+				bullets = { "Announcer for killing blows, streaks and deaths", "Voices and combat text options",
+					"Simplified settings" } },
 		}
 		return function()
 			for i, b in ipairs(cards) do
