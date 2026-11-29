@@ -1898,7 +1898,7 @@ step("challenges: picked by the date, done with a callout, jingle and card, frie
   C_ChatInfo.SendAddonMessage = oldSend
   assert(st.daily[1].done and st.daily[2].done and not st.daily[3].done, "progress wrong")
   local done = 0
-  for _, t in ipairs(said) do if t == "CHALLENGE DONE!|done" then done = done + 1 end end
+  for _, t in ipairs(said) do if t == "CHALLENGE COMPLETE!|done" then done = done + 1 end end
   assert(done == 2 and jingles == 2, "callouts " .. done .. ", jingles " .. jingles)
   local told = false
   for _, m in ipairs(sent) do if m:find("^GUILD:C	[^	]+	d_streak3	") or m:find("^GUILD:C	[^	]+	d_kills5	") then told = true end end

@@ -881,7 +881,7 @@ local PREVIEW_SETS = {
 	challenges = {
 		{ label = "Done", demo = "challenge", play = function() if ns.challenges then ns.challenges.jingle() end end,
 			show = function()
-				core().showText("CHALLENGE DONE!", "done")
+				core().showText("CHALLENGE COMPLETE!", "done")
 				core().celebrate("rank", 3)
 				if ns.challenges then
 					ns.challenges.jingle()

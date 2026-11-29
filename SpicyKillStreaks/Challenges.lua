@@ -127,7 +127,7 @@ local function finished(entry, def, set, weekly)
 	local s = challenges.state()
 	s.monthDone = (s.monthDone or 0) + 1
 	if P().doscreen then
-		core().showText("CHALLENGE DONE!", "done")
+		core().showText("CHALLENGE COMPLETE!", "done")
 		core().celebrate("rank", 3)
 	end
 	jingle()
@@ -138,7 +138,7 @@ local function finished(entry, def, set, weekly)
 		or ((weekly and "This week: " or "One more today: ") .. (nextOne or ""))
 	if left > 1 and not weekly then line = left .. " more today. Next: " .. (nextOne or "") end
 	challenges.card(def.text, line)
-	core().chat("Challenge done: " .. def.text .. ".")
+	core().chat("Challenge complete: " .. def.text .. ".")
 	if P().challenges.share and core().special.sendChallenge then core().special.sendChallenge(def.id) end
 	if ns.ui and ns.ui.refreshChallenges then pcall(ns.ui.refreshChallenges) end
 end
@@ -148,7 +148,7 @@ function challenges.card(title, line)
 	local cards = ns.kudos and ns.kudos.cards
 	if not cards then return end
 	local row = cards.newRow(48, "sent")
-	row.label:SetText("|cff5aff7aChallenge done:|r |cffffffff" .. title .. "|r")
+	row.label:SetText("|cff5aff7aChallenge complete:|r |cffffffff" .. title .. "|r")
 	local sub = cards.fontString(row, 11, 0.66, 0.61, 0.56)
 	sub:SetPoint("TOPLEFT", cards.TEXT_X, -27)
 	sub:SetPoint("RIGHT", -10, 0)

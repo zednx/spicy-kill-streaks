@@ -976,7 +976,7 @@ local TEXT_STYLES = {
 	other = { size = 20, punch = 1.6, life = 2.4 },
 	taunt = { size = 22, punch = 1.8, life = 3.0 }, -- a voice pack's own words (Zealot): white, under the callout
 	kudos = { size = 18, punch = 1.3, life = 2.2 }, -- a kudos a friend sent us: visible, not spicy
-	done = { size = 34, punch = 2.6, life = 3.0 },  -- CHALLENGE DONE! (green)
+	done = { size = 34, punch = 2.6, life = 3.0 },  -- CHALLENGE COMPLETE! (green)
 	note = { size = 15, punch = 1.2, life = 2.8 },  -- a small line in blue: a friend finished a challenge
 }
 SPECIAL.DONE_COLOR = { 0.35, 1, 0.48 }

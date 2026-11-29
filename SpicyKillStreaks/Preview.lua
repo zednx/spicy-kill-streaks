@@ -548,11 +548,11 @@ local DEMOS = {
 	end,
 	aid = function() preview.aidCard() end,
 	challenge = function()
-		preview.callout("CHALLENGE DONE!", { kind = "rank", color = { 0.35, 1, 0.48 }, size = 34, sub = "Reach a 3 kill streak  -  2 of 3 today" })
+		preview.callout("CHALLENGE COMPLETE!", { kind = "rank", color = { 0.35, 1, 0.48 }, size = 34, sub = "Reach a 3 kill streak  -  2 of 3 today" })
 		if P().fx.sparkles then preview.sparkles({ 0.35, 1, 0.48 }, (P().fx.sparklecount or 30) * 0.5, true) end
 		local row = card(48, "sent")
 		if row then
-			row.label:SetText("|cff5aff7aChallenge done:|r |cffffffffReach a 3 kill streak|r")
+			row.label:SetText("|cff5aff7aChallenge complete:|r |cffffffffReach a 3 kill streak|r")
 			local sub = row:CreateFontString(nil, "OVERLAY")
 			sub:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
 			sub:SetPoint("TOPLEFT", 34, -27)
