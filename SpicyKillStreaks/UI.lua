@@ -522,11 +522,12 @@ local PREVIEW_SETS = {
 		{ label = "Friend's kill", big = function() return kudosRow("laugh", "thumbsup", "clap", "heart", "party") end,
 			small = "Bob killed Alice! One click sends a reaction", color = { 1, 0.82, 0.3 },
 			show = function() if ns.kudos then ns.kudos.preview() end end },
-		{ label = "Kudos I get", big = function() return "Bob " .. kudosRow("party") .. " your Rampage  +3" end,
-			small = "Their /cheer plays, and it stacks up", color = { 1, 0.82, 0.3 },
+		-- (as the combat text says it: "Name: <emoji>  +count", warmer as kudos stack up)
+		{ label = "Kudos I get", big = function() return "Mira: " .. kudosRow("smile") .. "  +5" end,
+			small = "The 5th kudos for your Rampage: their /cheer plays", color = function() local _, c = S().kudosStyle(5) return c end,
 			show = function() if ns.kudos then ns.kudos.previewGot() end end },
-		{ label = "A death", big = function() return "Panda " .. kudosRow("pray") .. " your death" end,
-			small = "Friends pay their respects", color = { 0.75, 0.75, 0.85 },
+		{ label = "A death", big = function() return "Panda: " .. kudosRow("pray") end,
+			small = "A friend pays respects when you die", color = function() local _, c = S().kudosStyle(1) return c end,
 			show = function() if ns.kudos then ns.kudos.previewDeath() end end },
 		{ label = "Need help!", big = "Bob needs help!", small = "Killed by Orcbro in Ashenvale: On my way / Waypoint",
 			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
@@ -574,7 +575,7 @@ local function refreshPreview()
 		pcall(preview.small.SetFont, preview.small, path, 14, "OUTLINE")
 		preview.big:SetText("")
 		preview.big:SetText(type(s.big) == "function" and s.big() or s.big)
-		local c = s.color or core().rankColors[S().LEVEL[s.level] or s.level] or { 1, 1, 1 }
+		local c = (type(s.color) == "function" and s.color()) or s.color or core().rankColors[S().LEVEL[s.level] or s.level] or { 1, 1, 1 }
 		preview.big:SetTextColor(c[1], c[2], c[3])
 		preview.small:SetText(s.small or "")
 		preview.small:SetTextColor(1, 0.91, 0.84)
