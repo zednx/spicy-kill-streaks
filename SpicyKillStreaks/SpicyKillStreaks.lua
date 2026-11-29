@@ -24,7 +24,7 @@ local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 local PACK_FOLDER = { male = "", female = "female\\", sexy = "sexy\\", baby = "baby\\", flamboyant = "flamboyant\\",
 	zealot = "zealot\\", trailer = "trailer\\", humiliation = "humiliation\\", custom = "custom\\" }
 -- Files a voice pack does not ship; these are played from sounds\ instead
-local PACK_MISSING = { baby = { ["monsterkill.ogg"] = true } }
+local PACK_MISSING = {}
 
 local RANK_NAMES = { "Ownage", "Killing Spree", "Rampage", "Dominating", "Unstoppable", "Godlike", "Wicked Sick" }
 local RANK_SOUNDS = { "ownage.ogg", "killingspree.ogg", "rampage.ogg", "dominating.ogg", "unstoppable.ogg", "godlike.ogg", "whickedsick.ogg" }
@@ -758,8 +758,10 @@ local function rankForStreak(count)
 end
 
 -- Female, Sexy and Baby don't have every line. What they play instead, from their own pack:
--- the normal kill sound for Headshot and First Blood, the streak's sound for Retribution,
--- Humiliation for Pancake and being ganked, Ownage for a gank
+-- the normal kill sound for First Blood, the streak's sound for Retribution, Humiliation for
+-- Pancake and being ganked, Ownage for a gank, a near multikill for the ones they lack.
+-- Headshot: none at all (SPECIAL.hasHeadshot), so the first kill of a streak is a plain kill;
+-- the mapping is only for the odd fallback that asks for it.
 do
 	local function streakSound() return RANK_SOUNDS[rankForStreak(math.max(streak, 1))] end
 	local function own()
@@ -768,6 +770,13 @@ do
 	end
 	SPECIAL.PACK_OWN = { female = own(), sexy = own(), baby = own() }
 	SPECIAL.PACK_OWN.sexy["firstblood.ogg"] = nil -- (Sexy has its own First Blood)
+	for _, t in pairs(SPECIAL.PACK_OWN) do t["triplekill.ogg"] = "multikill.ogg" end
+	SPECIAL.PACK_OWN.baby["monsterkill.ogg"] = "ultrakill.ogg"
+	-- Headshot only with a voice that has it
+	function SPECIAL.hasHeadshot(pack)
+		local own = SPECIAL.PACK_OWN[pack or db.profile.soundpack]
+		return not (own and own["headshot.ogg"])
+	end
 end
 
 -- The rank whose sound plays for this kill, or nil for no sound (Unreal Tournament style
@@ -1661,7 +1670,7 @@ local function registerKill(victim, isDuel, notGank)
 		announce("FIRST BLOOD!", "rank", 3)
 		playSound(SPECIAL.firstblood)
 		celebrate("rank", 3)
-	elseif streak == 1 and not isDuel and profile.doheadshot then
+	elseif streak == 1 and not isDuel and profile.doheadshot and SPECIAL.hasHeadshot() then
 		-- The first kill of a streak: "Headshot". rank stays nil, so others hear it as a plain kill
 		announce("HEADSHOT!", "rank", 1)
 		playSound(SPECIAL.headshot)
@@ -2301,7 +2310,7 @@ local function onFeedMessage(kind, sender, channel, fields)
 			playSound(MULTI_SOUNDS[multi])
 		elseif rank > 0 then
 			playSound(RANK_SOUNDS[rank])
-		elseif streakCount == 1 and kind ~= "U" and db.profile.doheadshot then
+		elseif streakCount == 1 and kind ~= "U" and db.profile.doheadshot and SPECIAL.hasHeadshot() then
 			playSound(SPECIAL.headshot)
 		end
 	end

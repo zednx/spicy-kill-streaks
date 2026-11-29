@@ -626,6 +626,7 @@ step("Female, Sexy and Baby play their own sounds for lines they don't have", fu
   PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
   P.soundpack = "female"
   ns.core.playSound("headshot.ogg"); ns.core.playSound("pancake.ogg"); ns.core.playSound("retribution.ogg")
+  ns.core.playSound("triplekill.ogg")
   P.soundpack = "sexy"
   ns.core.playSound("firstblood.ogg")
   P.soundpack = "male"
@@ -636,8 +637,12 @@ step("Female, Sexy and Baby play their own sounds for lines they don't have", fu
   assert(played[1]:find("female\\ownage%.ogg$"), "female headshot: " .. all)
   assert(played[2]:find("female\\humiliation%.ogg$"), "female pancake: " .. all)
   assert(played[3]:find("female\\%a+%.ogg$") and not played[3]:find("retribution"), "female retribution: " .. all)
-  assert(played[4]:find("sexy\\firstblood%.ogg$"), "sexy keeps its own First Blood: " .. all)
-  assert(played[5]:find("sounds\\headshot%.ogg$", 1), "male unchanged: " .. all)
+  assert(played[4]:find("female\\multikill%.ogg$"), "female triple kill: " .. all)
+  assert(played[5]:find("sexy\\firstblood%.ogg$"), "sexy keeps its own First Blood: " .. all)
+  assert(played[6]:find("sounds\\headshot%.ogg$", 1), "male unchanged: " .. all)
+  -- no Headshot with a voice that lacks it: the first kill of a streak is a plain kill
+  assert(not ns.core.special.hasHeadshot("female") and ns.core.special.hasHeadshot("male")
+    and ns.core.special.hasHeadshot("zealot"), "hasHeadshot wrong")
 end)
 step("search: every page's settings; a result opens its page", function()
   local ui = ns.ui

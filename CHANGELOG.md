@@ -13,8 +13,8 @@
 - **Classic or Modern:** the setup now starts by asking how you want to play. **Modern** (recommended) is everything the addon does. **Classic** is just the announcer and your kill streaks, voices and combat text, with all its settings on one page and a short menu. Switch any time: **Switch to Modern** on the Classic page, or **Classic mode** on About.
 - **A new setup:** after that choice, Modern goes through the voice, flair, callouts, sharing and a new **extras** step (Kudos, KOS list, At War, Request help, Big Game Hunter, match summary), all on to start with. Classic just does the voice, flair and the classic callouts.
 - **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Kill streaks, Social, PvP and More, so it's quicker to find what you're after. Each page's cards pick up its colour too: a strip down the side, its icon by each heading, and a tinted intro card.
-- **Voice cards say how complete each pack is:** Complete or Incomplete, and hovering one says which lines use the default announcer.
-- **Female, Sexy and Baby stay in their own voice:** for the lines they don't have (Headshot, First Blood, Retribution, Pancake and ganks) they now play their own normal sounds instead of switching to the Male voice.
+- **Voice cards say how complete each pack is:** Complete or Incomplete, and hovering one says what plays in the default voice.
+- **Female, Sexy and Baby stay in their own voice:** for the lines they don't have (First Blood, Retribution, Pancake, ganks, Triple Kill, and Monster Kill on Baby) they now play one of their own sounds instead of switching to the Male voice. Without a Headshot line, the first kill of a streak is a plain kill.
 - **Fixed: one death counted twice.** The game can send "you died" twice for one death (seen on a warlock with a pet out), and both were counted: two deaths on the guild board and in your stats, and two death messages to guildmates. A death now counts once until you're alive again.
 
 ## v1.15.0

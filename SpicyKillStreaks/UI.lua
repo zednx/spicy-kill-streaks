@@ -491,17 +491,12 @@ local STYLES = { dota = "On every kill (DotA style)", ut = "First kill, then eve
 -- Voice packs as cards to click (and hear): the name in the logo's font, a sample of what it says,
 -- and how complete it is (Complete or Incomplete, with what's missing in the tooltip)
 local VOICE_NOTE = {
-	female = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill, which uses "
-		.. "the default announcer. Headshot, First Blood, ganks and other bonus lines play its normal kill sounds.",
-	sexy = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill, which uses "
-		.. "the default announcer. Headshot, ganks and other bonus lines play its normal kill sounds.",
-	baby = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill and Monster Kill, "
-		.. "which use the default announcer. Headshot, First Blood, ganks and other bonus lines play its normal kill sounds.",
-	flamboyant = "Killing blows and multikills are voiced by this pack. Big Game Hunter and the KOS list's "
-		.. "lines use the default announcer.",
-	zealot = "Killing blows and bonus lines are voiced by this pack. Multikills use the default announcer.",
-	trailer = "Killing blows and multikills are voiced by this pack. Big Game Hunter and the KOS list's "
-		.. "lines use the default announcer.",
+	female = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
+	sexy = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
+	baby = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
+	flamboyant = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
+	trailer = "Killing blows and multikills are voiced by this pack. Some bonus lines play in the default voice.",
+	zealot = "Killing blows are voiced by this pack. Multikills play in the default voice.",
 }
 local VOICE_COMPLETE = "All features are fully voiced by this pack."
 local VOICE_SAMPLE = {
