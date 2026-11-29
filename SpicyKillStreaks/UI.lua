@@ -1980,7 +1980,12 @@ local function recordRow(label, sub, value, right, color)
 	return { frame = f, label = label, height = sub and 38 or 28 }
 end
 
-sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true, build = function()
+sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true,
+	badge = function()
+		local r = ns.records and ns.records.mine()
+		return (r and r.fresh and next(r.fresh)) and "NEW" or ""
+	end,
+	build = function()
 	local R = ns.records
 	local r = R and R.mine()
 	local cards = {}
@@ -2032,7 +2037,11 @@ sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-
 	return cards
 end }
 function ui.refreshRecords()
-	if win and win:IsShown() and current == "records" then ui.show("records", true, true) end
+	if not win then return end
+	for _, b in ipairs(navButtons or {}) do
+		if b.id == "records" and b.badge then b.badge:SetText(b.section.badge()) end
+	end
+	if win:IsShown() and current == "records" then ui.show("records", true, true) end
 end
 
 -- Challenges (Challenges.lua): three for today and three for the week, with progress bars
