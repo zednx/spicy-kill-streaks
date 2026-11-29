@@ -18,6 +18,7 @@ The game's `Interface/AddOns/SpicyKillStreaks` is installed and updated by WowUp
 
 ## WoW Forever facts (verified in game)
 
+- **WoW Forever runs on the modern retail client.** Retail APIs, `SOUNDKIT` sound kits (`PlaySound(id)`), file IDs and textures are all there: use them freely, and don't hedge about whether a modern sound or API exists. Blizzard's retail UI source (`Gethe/wow-ui-source`, e.g. `Blizzard_SharedXML/Mainline/SoundKitConstants.lua`) is the reference.
 - `COMBAT_LOG_EVENT_UNFILTERED` is blocked for addons.
 - `PARTY_KILL(attackerGUID, targetGUID)` works outside instances with readable GUIDs and names the exact killing blow. It may be secret in some content: check `issecretvalue` before comparing.
 - Enemy health is a secret value in combat, so "finish him" mostly can't work.
