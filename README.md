@@ -44,7 +44,7 @@ Install from CurseForge, or download `SpicyKillStreaks-vX.Y.Z.zip` from [Release
 
 | Command | What it does |
 |---|---|
-| `/sks` or `/killstreaks` | All options |
+| `/sks` or `/killstreaks` | The settings window (also from the minimap chilli, or WoW's Options > AddOns) |
 | `/sks setup` | The first-run setup again |
 | `/sks preview` | Show off the effects (`kill`, `rank`, `multi`, `big`, `death`, `other`) |
 | `/sks test kill` | Simulate a kill (also `death`, `prepare`) |
@@ -55,7 +55,6 @@ Install from CurseForge, or download `SpicyKillStreaks-vX.Y.Z.zip` from [Release
 | `/sks snooze` | Mute the sounds for 30 minutes (`/sks snooze 60` for an hour, `/sks snooze off` to undo) |
 | `/sks score` | Check that your battleground scoreboard row is found |
 | `/sks recap` | Print what your last Death Recap tells addons (for troubleshooting) |
-| `/sks classic` | The old options window |
 | `/sks kudos` | Preview the Kudos popup and drag it into place (again to lock it); `/sks kudos got` previews kudos you get |
 | `/sks aid` | Preview a help request (yours and a friend's) |
 | `/sks kos <name>` | Add a player to your KOS list (`/sks kos` opens the page) |

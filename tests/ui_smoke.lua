@@ -194,7 +194,7 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
@@ -785,11 +785,10 @@ step("menu with snooze", function() mini.__scripts.OnClick(mini, "RightButton");
 step("sound board plays", function() for _, e in ipairs(ns.core.special.soundBoard()) do if not e.section then ns.core.special.playForced(e[3]) end end end)
 -- (The classic AceConfig window needs WoW's own templates, which the fake API lacks; it is
 -- unchanged library code, so these buttons are left out here.)
-ns.core.openClassic = function() end
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -1738,6 +1737,34 @@ step("big game hunter: a player 10+ levels above us", function()
 end)
 step("debug log window", function() ns.core.debugLog.setEnabled(true); ns.core.debugLog.add("hello"); ns.core.debugLog.setEnabled(false) end)
 step("/sks minimap hides", function() ns.core.db().global.minimap.hide = false; SlashCmdList.SPICYKILLSTREAKS("minimap"); assert(ns.core.db().global.minimap.hide) end)
+step("settings always open: /sks, /sks options, and again after a failed build", function()
+  local win = rawget(_G, "SpicyKillStreaksWindow")
+  win:Hide()
+  SlashCmdList.SPICYKILLSTREAKS("")
+  assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "/sks didn't open the window")
+  SlashCmdList.SPICYKILLSTREAKS("options")
+  assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "/sks options didn't open the window")
+  -- the window breaks: /sks builds it again
+  ns.ui.reset()
+  SlashCmdList.SPICYKILLSTREAKS("")
+  assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "/sks didn't rebuild the window")
+  -- Stats is a page now, with a reset that asks twice
+  ns.ui.show("stats", true)
+  assert(ns.ui.current == "stats")
+  local P = ns.core.db().profile
+  P.maxstreak = 9
+  local function button(label)
+    for i = #FONTSTRINGS, 1, -1 do
+      local fs = FONTSTRINGS[i]
+      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+    end
+  end
+  local b = button("Reset stats"); b.__scripts.OnClick(b)
+  assert(P.maxstreak == 9, "one click shouldn't reset")
+  b = button("Click again to delete all stats"); b.__scripts.OnClick(b)
+  assert(P.maxstreak == 0, "two clicks should reset")
+  ns.ui.show("home", true)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

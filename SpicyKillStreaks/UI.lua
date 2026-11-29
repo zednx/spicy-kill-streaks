@@ -2,7 +2,7 @@
 --
 -- Everything here talks to SpicyKillStreaks.lua through ns.core (see the bottom of that file).
 -- All controls are drawn here (switches, dropdowns, sliders, text boxes, buttons) in the same
--- dark style as the setup; the old AceConfig options stay available as a fallback (/sks classic).
+-- dark style as the setup. (WoW's Options > AddOns panel only has a button that opens this window.)
 local ADDON, ns = ...
 
 local ui = {}
@@ -31,7 +31,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	aid = { 1, 0.4, 0.3 },
+	aid = { 1, 0.4, 0.3 }, stats = { 1, 0.82, 0.3 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1763,6 +1763,47 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	return cards
 end }
 
+-- Stats: your streaks, who you kill most and who kills you most, and the last kills
+local resetArmed = false
+sections[#sections + 1] = { id = "stats", label = "Stats", hint = "Your streaks and rivals", icon = "board", dynamic = true,
+	build = function()
+	local st = core().stats()
+	local cards = {}
+	local c = newCard("Streaks")
+	c:add(para("Kill streak: |cffffd100" .. st.streak .. "|r   (longest |cffffd100" .. (st.best or 0) .. "|r)", 14), 0.5)
+	c:add(para("Death streak: |cffff6666" .. st.deaths .. "|r   (longest |cffff6666" .. (st.worst or 0) .. "|r)", 14), 0.5)
+	cards[#cards + 1] = c
+	local function list(title, rows)
+		local card = newCard(title)
+		if #rows == 0 then card:add(para("Nobody yet.", 13, COLORS.muted), 1) end
+		for i, r in ipairs(rows) do
+			card:add(para(i .. ".  " .. r.name, 13), 0.5)
+			card:add(para("|cffffd100" .. r.count .. "|r", 13), 0.15)
+			card:add(para("last " .. r.last, 12, COLORS.muted), 0.35)
+		end
+		return card
+	end
+	cards[#cards + 1] = list("Top prey", st.prey)
+	cards[#cards + 1] = list("Top predators", st.predators)
+	c = newCard("Recent")
+	if #st.log == 0 then c:add(para("Nothing yet.", 13, COLORS.muted), 1) end
+	for _, line in ipairs(st.log) do c:add(para(line, 12), 1) end
+	cards[#cards + 1] = c
+	c = newCard(nil)
+	c:add(button(resetArmed and "Click again to delete all stats" or "Reset stats", function()
+		if resetArmed then
+			core().resetStats()
+			resetArmed = false
+		else
+			resetArmed = true
+			C_Timer.After(5, function() resetArmed = false end)
+		end
+		ui.show("stats", true, true)
+	end), 0.4)
+	cards[#cards + 1] = c
+	return cards
+end }
+
 sections[#sections + 1] = { id = "board", label = "Guild board", hint = "This month's top killers", build = function()
 	local cards = {}
 	local c = newCard("Guild board, " .. date("%B"))
@@ -1933,8 +1974,7 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 	end), 1)
 	c:add(button("Run the setup again", function() win:Hide() ui.openSetup() end, "primary"), 0.33)
 	c:add(button("Classic mode (just the announcer)", function() ui.setMode("classic") end), 0.66)
-	c:add(button("Classic options window", function() win:Hide() core().openClassic() end), 0.33)
-	c:add(button("Stats", function() win:Hide() core().openStats() end), 0.33)
+	c:add(button("Stats", function() ui.show("stats") end), 0.33)
 	c:add(button("Patch notes", function() ui.show("news") end), 0.33)
 	cards[#cards + 1] = c
 	return cards
@@ -2008,12 +2048,12 @@ local NAV_GROUPS = {
 	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
 	{ "PVP", { "kos", "war" } },
-	{ "MORE", { "extras", "soundboard", "about" } },
+	{ "MORE", { "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
 local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
-	{ "MORE", { "soundboard", "about" } },
+	{ "MORE", { "stats", "soundboard", "about" } },
 }
 local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 
@@ -2199,7 +2239,7 @@ local function buildWindow()
 	close:SetPoint("TOPRIGHT", -8, -14)
 	local debug = makeButton(win, "Debug log", function() core().debugLog.setEnabled(not core().isDebugOn()) end)
 	debug:SetPoint("RIGHT", close, "LEFT", -8, 0)
-	local stats = makeButton(win, "Stats", function() win:Hide() core().openStats() end)
+	local stats = makeButton(win, "Stats", function() ui.show("stats") end)
 	stats:SetPoint("RIGHT", debug, "LEFT", -8, 0)
 	local test = makeButton(win, "Test a kill", function() core().runTest("kill") end, "primary")
 	test:SetPoint("RIGHT", stats, "LEFT", -8, 0)
@@ -2534,8 +2574,21 @@ function ui.applyMode()
 	end
 end
 
+-- Forget the window (and its pages): the next ui.open builds it again from scratch
+function ui.reset()
+	if win then pcall(win.Hide, win) end
+	win, current = nil, nil
+	for id in pairs(pages) do pages[id] = nil end
+end
+
 function ui.open(page)
-	if not win then buildWindow() end
+	if not win then
+		local ok, err = pcall(buildWindow)
+		if not ok then
+			ui.reset()
+			error(err, 0)
+		end
+	end
 	win:Show()
 	ui.applyMode()
 	local menu = win.menus[ui.mode()]

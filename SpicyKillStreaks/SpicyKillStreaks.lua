@@ -4289,379 +4289,57 @@ local function note(text, order)
 	return { type = "description", name = text, order = order, fontSize = "medium" }
 end
 
-local function topList(list, limit)
+-- The most killed (or killed by) players, for the Stats page: { name, count, last }, most first
+function SPECIAL.topRows(list, limit)
 	local rows = {}
-	for name, entry in pairs(list) do
+	for name, entry in pairs(list or {}) do
 		rows[#rows + 1] = { name = name, count = entry.count or 0, last = entry.last or "" }
 	end
-	if #rows == 0 then return "  nobody yet\n" end
 	table.sort(rows, function(a, b)
 		if a.count ~= b.count then return a.count > b.count end
 		return a.name < b.name
 	end)
-	local lines = {}
-	for i = 1, math.min(limit, #rows) do
-		lines[i] = "  " .. rows[i].count .. " x " .. rows[i].name .. "  (last " .. rows[i].last .. ")"
-	end
-	return table.concat(lines, "\n") .. "\n"
+	for i = #rows, (limit or 5) + 1, -1 do rows[i] = nil end
+	return rows
 end
 
-
+-- WoW's own Options > AddOns panel: just a button that opens our settings window, where every
+-- setting lives
 local function buildOptions()
-	local options = {
-		type = "group",
-		name = TITLE .. " " .. VERSION,
-		childGroups = "tab",
+	return {
+		type = "group", name = TITLE .. " " .. VERSION,
 		args = {
-			general = {
-				type = "group", name = "General", order = 1,
-				args = {
-					style = {
-						type = "select", name = "When to play a kill sound", order = 1, width = "double",
-						values = {
-							dota = "On every kill (DotA / LoL style)",
-							ut = "On the first kill and every few kills (Unreal Tournament style)",
-						},
-						get = function() return db.profile.style end,
-						set = function(_, value) db.profile.style = value end,
-					},
-					doheadshot = toggle("doheadshot", "\"Headshot\" on the first kill", 1.5,
-						"The first kill of a streak says Headshot; "
-						.. "the streak ranks start at the second kill."),
-					dofirstblood = toggle("dofirstblood", "\"First Blood\" on your first kill of the day", 1.6,
-						"Instead of Headshot, once a day per character."),
-					doretribution = toggle("doretribution", "\"Retribution\" when you kill someone who killed you in the last hour", 1.7),
-					dopancake = toggle("dopancake", "\"Pancake\" when you or a friend die with no killer (falling, drowning)", 1.8,
-						"Plays instead of Humiliation."),
-					docomeback = toggle("docomeback", "Comeback", 1.84),
-					dogank = toggle("dogank", "Shame ganks: killing a grey-level player", 1.85,
-						"No callout and no streak for it, just a bit of shame. Only when the levels are certain "
-						.. "and no honor came for the kill; otherwise it counts as a normal kill."),
-					doganked = toggle("doganked", "\"Got ganked\" when a player 10+ levels above you (or ??) kills you", 1.86,
-						"Only when the killer's level and that they're a player are certain."),
-					dopve = toggle("dopve", "Count NPC kills too (spammy, good for testing)", 2,
-						"Your killing blows on creatures count as kills, not only those on players."),
-					dozonechange = toggle("dozonechange", "Reset streaks when changing zone", 3),
-					setup = button("Run setup again", 4, function() openSetup() end),
-					textHeader = header("Text", 10),
-					dochat = toggle("dochat", "Print kills and deaths in the chat window", 11),
-					doscreen = toggle("doscreen", "Show kills and deaths on screen", 12),
-					kstext = input("kstext", "Kill text", 13, "$k = you, $v = victim, $s = streak"),
-					emoteHeader = header("Emotes on a kill", 20),
-					emoteNote = note("The emote plays by itself (after combat, if you are fighting). WoW Forever only lets "
-						.. "a custom message go out from a key press, so a kill gets it ready and /sks emote sends it: "
-						.. "put /sks emote in a macro on a key.", 20.5),
-					doemote = emoteSelect("doemote", "Emote", 21),
-					dotxtemote = toggle("dotxtemote", "Send a custom emote message", 22),
-					ksemote = input("ksemote", "Custom emote message", 23, "$v = victim, $s = streak"),
-				},
-			},
-			sounds = {
-				type = "group", name = "Sounds", order = 2,
-				args = {
-					dosound = toggle("dosound", "Play sounds", 1),
-					muteHeader = header("Mute sounds in", 4),
-					mutebg = toggle("mutebg", "Battlegrounds and arenas", 5),
-					mutedungeon = toggle("mutedungeon", "Dungeons", 6),
-					muteraid = toggle("muteraid", "Raids", 7),
-					snoozeNote = note("/sks snooze mutes all sounds for 30 minutes (/sks snooze 60 for an hour, "
-						.. "/sks snooze off to undo). Text and effects still show.", 8),
-					soundpack = {
-						type = "select", name = "Voice pack", order = 2,
-						values = { male = "Male", female = "Female", sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot",
-							trailer = "Trailer" },
-						desc = "Flamboyant also changes the callout text to match, in rainbow letters.",
-						get = function() return db.profile.soundpack end,
-						set = function(_, value) db.profile.soundpack = value end,
-					},
-					soundchannel = {
-						type = "select", name = "Sound channel", order = 3,
-						values = { Master = "Master", SFX = "SFX", Ambience = "Ambience", Music = "Music", Dialog = "Dialog" },
-						get = function() return db.profile.soundchannel end,
-						set = function(_, value) db.profile.soundchannel = value end,
-					},
-					doprepare = toggle("doprepare", "Play \"prepare\" before a battleground or duel starts", 10),
-					dodeathsound = toggle("dodeathsound", "Play \"humiliation\" when you die", 11),
-					humiliationvoice = {
-						type = "select", name = "Humiliation voice (plays when picked)", order = 12, width = "double",
-						desc = "Each voice pack has its own recording. \"Custom\" plays sounds\\custom\\humiliation.ogg if you add one.",
-						values = {
-							humiliation = "Humiliation (default)", pack = "Same as the voice pack", male = "Male",
-							female = "Female", sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Trailer",
-							custom = "Custom file",
-						},
-						get = function() return db.profile.humiliationvoice end,
-						set = function(_, value)
-							db.profile.humiliationvoice = value
-							playHumiliation()
-						end,
-					},
-				},
-			},
-			effects = {
-				type = "group", name = "Effects", order = 2.5,
-				args = {
-					about = note("Animated text, sparkles and a screen flash when you get kills. All optional.", 0),
-					fancytext = fxToggle("fancytext", "Animated text (punches in and floats up; the colour follows your streak)", 1),
-					font = {
-						type = "select", name = "Font", order = 2, values = function() return SPECIAL.fontChoices() end,
-						desc = "Fonts your other addons share through SharedMedia are listed too. Picking one shows a preview.",
-						get = function() return fxConfig().font end,
-						set = function(_, value)
-							fxConfig().font = value
-							preview("kill")
-						end,
-						disabled = function() return not fxConfig().fancytext end,
-					},
-					scale = {
-						type = "range", name = "Size", order = 3, min = 0.5, max = 2, step = 0.05, isPercent = true,
-						get = function() return fxConfig().scale end,
-						set = function(_, value) fxConfig().scale = value end,
-					},
-					sparkles = fxToggle("sparkles", "Sparkle burst on kills (bigger for new ranks and multikills)", 10),
-					sparklestyle = {
-						type = "select", name = "Sparkles", order = 11,
-						values = { mix = "Mix", star = "Stars", chilli = "Chillies", confetti = "Confetti" },
-						get = function() return fxConfig().sparklestyle end,
-						set = function(_, value) fxConfig().sparklestyle = value end,
-						disabled = function() return not fxConfig().sparkles end,
-					},
-					sparklecount = {
-						type = "range", name = "How many", order = 12, min = 5, max = 80, step = 1,
-						get = function() return fxConfig().sparklecount end,
-						set = function(_, value) fxConfig().sparklecount = value end,
-						disabled = function() return not fxConfig().sparkles end,
-					},
-					flash = fxToggle("flash", "Flash the screen edges on multikills and big streaks (Rampage and up)", 13),
-					positionHeader = header("Position", 20),
-					unlock = {
-						type = "toggle", name = "Unlock: drag the orange box to move the text and sparkles", order = 21, width = "full",
-						get = function() return anchorUnlocked end,
-						set = function(_, value) setAnchorUnlocked(value) end,
-					},
-					resetPosition = button("Reset position", 22, function()
-						fxConfig().x, fxConfig().y = defaults.profile.fx.x, defaults.profile.fx.y
-						placeAnchor()
-					end),
-					previewHeader = header("Preview", 30),
-					previewKill = button("Kill", 31, function() preview("kill") end),
-					previewRank = button("New rank", 32, function() preview("rank") end),
-					previewMulti = button("Multikill", 33, function() preview("multi") end),
-					previewBig = button("The big one", 34, function() preview("big") end),
-					previewDeath = button("Death", 35, function() preview("death") end),
-					previewOther = button("Party member's kill", 36, function() preview("other") end),
-				},
-			},
-			sync = {
-				type = "group", name = "Sync", order = 2.7,
-				args = {
-					about = note("Share your kills and deaths with party and guild members who also run " .. TITLE
-						.. ". Players without the addon see nothing. Sharing is on by default; untick both to share nothing.", 0),
-					shareHeader = header("Share my kills and deaths", 1),
-					shareparty = syncToggle({ "shareparty" }, "Share with my party (also raid, battleground and arena)", 2),
-					shareguild = syncToggle({ "shareguild" }, "Share with my guild", 3),
-					logincount = syncToggle({ "logincount" }, "At login, tell me how many guildmates use the addon", 4,
-						"Needs \"Share with my guild\". Counts guildmates who also share."),
-					updatenotice = syncToggle({ "updatenotice" }, "Tell me when a guildmate or party member has a newer version", 5,
-						"Shown once per session in chat. You only hear from players who share with you."),
-					loginboard = syncToggle({ "loginboard" }, "At login, show the guild's top 3 killers this month", 6,
-						"Needs \"Share with my guild\"."),
-					partyHeader = header("Kills and deaths shared by party members", 10),
-					partyFeed = syncToggle({ "party", "feed" }, "Show their kills in the chat feed", 11),
-					partyText = syncToggle({ "party", "text" }, "Show their kills as combat text on screen", 12),
-					partySound = syncToggle({ "party", "sound" }, "Play their sounds (streaks, multikills, humiliation)", 13),
-					partyDeaths = syncToggle({ "party", "deaths" }, "Also show when they die", 14),
-					guildHeader = header("Kills and deaths shared by guild members", 20),
-					guildFeed = syncToggle({ "guild", "feed" }, "Show their kills in the chat feed", 21),
-					guildText = syncToggle({ "guild", "text" }, "Show their kills as combat text on screen", 22),
-					guildSound = syncToggle({ "guild", "sound" }, "Play their sounds (streaks, multikills, humiliation)", 23),
-					guildDeaths = syncToggle({ "guild", "deaths" }, "Also show when they die", 24),
-					testHeader = header("Check it works", 30),
-					testSync = button("Send a test kill", 31, sendTestSync),
-					who = button("Who runs this addon?", 32, versionCheck,
-						"Asks your group and guild; users of the addon who share their kills answer with their version."),
-				},
-			},
-			ranks = {
-				type = "group", name = "Ranks", order = 3,
-				args = {
-					about = note("Kills in a row without dying: Headshot 1 (First Blood once a day), Ownage 2, Killing Spree 3, "
-						.. "Rampage 4, Dominating 5, Unstoppable 6, Wicked Sick 7, Godlike 8 and every kill after. "
-						.. "There are also a couple of secrets...", 0),
-					utrank = {
-						type = "range", name = "Unreal Tournament style: kills between sounds", order = 20, width = "full",
-						min = 1, max = 10, step = 1,
-						get = function() return db.profile.utrank end,
-						set = function(_, value) db.profile.utrank = value end,
-					},
-				},
-			},
-			duels = {
-				type = "group", name = "Duels", order = 4,
-				args = {
-					dueltext = input("dueltext", "Duel win text", 1, "$k = you, $v = opponent, $s = streak"),
-					duelhumiliation = toggle("duelhumiliation", "Play \"humiliation\" when you flee a duel", 2),
-					duelemotewin = emoteSelect("duelemotewin", "Emote after a win", 3),
-					duelemoteloss = emoteSelect("duelemoteloss", "Emote after a loss", 4),
-				},
-			},
-			screenshots = {
-				type = "group", name = "Screenshots", order = 5,
-				args = {
-					shotkill = toggle("shotkill", "On every kill", 1),
-					shotstreak = toggle("shotstreak", "On a new longest killing streak", 2),
-					shotmultikill = toggle("shotmultikill", "On a multikill", 3),
-					shotduelwin = toggle("shotduelwin", "On a duel win", 4),
-					shotduelloss = toggle("shotduelloss", "On a duel loss", 5),
-					shotdeath = toggle("shotdeath", "On death", 6),
-				},
-			},
-			stats = {
-				type = "group", name = "Stats", order = 6,
-				args = {
-					streaks = {
-						type = "description", order = 1, fontSize = "medium",
-						name = function()
-							return "Killing streak: " .. streak .. "  (longest " .. db.profile.maxstreak .. ")\n"
-								.. "Death streak: " .. deathstreak .. "  (longest " .. db.profile.maxdeathstreak .. ")\n"
-						end,
-					},
-					prey = {
-						type = "description", order = 2, fontSize = "medium",
-						name = function() return "Top prey:\n" .. topList(db.profile.kills, 5) end,
-					},
-					predators = {
-						type = "description", order = 3, fontSize = "medium",
-						name = function() return "Top predators:\n" .. topList(db.profile.deaths, 5) end,
-					},
-					log = {
-						type = "description", order = 4,
-						name = function()
-							if #db.profile.log == 0 then return "Recent:\n  nothing yet\n" end
-							return "Recent:\n  " .. table.concat(db.profile.log, "\n  ") .. "\n"
-						end,
-					},
-					refresh = button("Refresh", 10, function() end),
-					reset = {
-						type = "execute", name = "Reset stats", order = 11, confirm = true,
-						confirmText = "Delete all " .. TITLE .. " statistics?",
-						func = function()
-							local profile = db.profile
-							streak, deathstreak, multikill, lastKillTime, lastRank = 0, 0, 0, nil, nil
-							profile.maxstreak, profile.maxdeathstreak = 0, 0
-							profile.log, profile.kills, profile.deaths = {}, {}, {}
-						end,
-					},
-				},
-			},
-			board = {
-				type = "group", name = "Guild board", order = 2.8,
-				args = {
-					about = note("This month's best kill streaks in your guild, from guildmates who run " .. TITLE
-						.. " and share with the guild. It starts again on the 1st of each month.", 0),
-					list = {
-						type = "description", order = 1, fontSize = "medium",
-						name = function()
-							local list = SPECIAL.top(10)
-							if not SPECIAL.guildName() then return "You are not in a guild." end
-							if #list == 0 then return "Nobody has a kill streak this month yet." end
-							local lines = {}
-							for i, entry in ipairs(list) do
-								lines[i] = i .. ".  " .. entry.name .. "  |cffffd100" .. entry.best .. " in a row|r  ("
-									.. entry.kills .. " kills)"
-							end
-							return table.concat(lines, "\n")
-						end,
-					},
-					shareGuild = button("Share top 3 in guild chat", 10, function() SPECIAL.shareBoard("GUILD") end),
-					shareParty = button("Share top 3 in party chat", 11, function() SPECIAL.shareBoard("PARTY") end),
-					ask = button("Ask guildmates now", 12, versionCheck,
-						"Guildmates who are online send their numbers; the list updates as they answer."),
-				},
-			},
-			about = {
-				type = "group", name = "About", order = 8,
-				args = {
-					bio = note(TITLE .. " " .. VERSION .. " is made by |cffff7733Spicy Bubbletea|r (Horde, WoW Forever PvP).\n\n"
-						.. "Feedback, ideas or something not working? Send Spicy Bubbletea a message in game, or open an issue "
-						.. "on GitHub (zednx/spicy-kill-streaks). A /sks debug log helps a lot with bugs.", 1),
-					credits = note("Inspired by dG KillShot by Lance Inman. The announcer voices came with dG KillShot; "
-						.. "fonts are from Google Fonts (licences in Media\\Fonts). Libraries: Ace3.", 2),
-				},
-			},
-			tests = {
-				type = "group", name = "Tests", order = 7,
-				args = {
-					about = note("These work anywhere. They change no statistics, do no emotes and take no screenshots, "
-						.. "but test kills do raise the current killing streak so the sounds climb.", 0),
-					status = {
-						type = "description", order = 1, fontSize = "medium",
-						name = function() return "Current killing streak: " .. streak .. "\n" end,
-					},
-					kill = button("Simulate a kill", 2, function() runTest("kill") end,
-						"Runs a made-up scoreboard update through the real detection. Press again within 30 seconds for a multikill."),
-					death = button("Simulate a death", 3, function() runTest("death") end,
-						"Resets the killing streak, as dying does."),
-					reset = button("Reset current streaks", 4, function() runTest("reset") end),
-					soundHeader = header("Sounds", 10),
-					soundNote = note("Every sound, with when it plays, is on the Sound board page.", 11),
-					fxHeader = header("Effects", 16),
-					previewKill = button("Preview a kill", 17, function() preview("kill") end),
-					previewBig = button("Preview the big one", 18, function() preview("big") end,
-						"Wicked Sick and a Holy Shit multikill at once."),
-					syncHeader = header("Sync", 19),
-					testSync = button("Send a test kill to party/guild", 19.1, sendTestSync,
-						"Other users of the addon see \"... killed Test-Victim! [test]\". Needs sharing switched on under Sync."),
-					who = button("Who runs this addon?", 19.2, versionCheck),
-					debugHeader = header("Troubleshooting", 20),
-					debug = {
-						type = "toggle", name = "Debug log: open a window showing what the kill detection sees", order = 21, width = "full",
-						get = function() return debugOn end,
-						set = function(_, value) DebugLog.setEnabled(value) end,
-					},
-				},
-			},
+			about = { type = "description", order = 1, fontSize = "medium",
+				name = "Every setting is in " .. TITLE .. "'s own window. Open it here, with /sks, or from the chilli by the minimap.\n" },
+			open = { type = "execute", name = "Open settings", order = 2, width = "double",
+				func = function()
+					-- close WoW's options first, so ours is on top
+					if SettingsPanel and SettingsPanel.IsShown and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
+					if InterfaceOptionsFrame and InterfaceOptionsFrame.IsShown and InterfaceOptionsFrame:IsShown() then
+						pcall(HideUIPanel, InterfaceOptionsFrame)
+					end
+					SlashCmdList.SPICYKILLSTREAKS("")
+				end },
 		},
 	}
-
-	-- Sound board: every sound, what it is and when it plays, in the chosen voice pack.
-	-- Plays even with sounds off, muted or snoozed.
-	local board = SPECIAL.soundBoard()
-	local args = {
-		about = {
-			type = "description", order = 0, fontSize = "medium",
-			name = function()
-				local pack = db.profile.soundpack or "male"
-				return "Click a sound to hear it in your voice pack (" .. pack:sub(1, 1):upper() .. pack:sub(2)
-					.. "). It plays even with sounds off, muted or snoozed."
-			end,
-		},
-	}
-	for i, entry in ipairs(board) do
-		if entry.section then
-			args["h" .. i] = header(entry.section, i * 2)
-		else
-			local file = entry[3]
-			args["b" .. i] = { type = "execute", name = entry[1], order = i * 2, func = function() SPECIAL.playForced(file) end }
-			args["d" .. i] = { type = "description", name = entry[2], order = i * 2 + 1, width = "double", fontSize = "medium" }
-		end
-	end
-	options.args.soundboard = { type = "group", name = "Sound board", order = 7.5, args = args }
-	return options
 end
 
 local optionsCategory
 
+-- The settings window (UI.lua). If it fails to open, it's built again from scratch once; if that
+-- fails too, chat says why (a /sks debug log helps)
 local function openOptions(page)
-	if SPECIAL.ns.ui and SPECIAL.ns.ui.open then
-		local ok, err = pcall(SPECIAL.ns.ui.open, page)
-		if ok then return end
-		chat("The settings window failed to open (" .. tostring(err) .. "); showing the classic options.")
+	local ui = SPECIAL.ns.ui
+	if not (ui and ui.open) then
+		chat("The settings window didn't load (UI.lua). Please report it, with any Lua error you saw at login.")
+		return
 	end
-	if Settings and Settings.OpenToCategory and optionsCategory then
-		if pcall(Settings.OpenToCategory, optionsCategory) then return end
+	local ok, err = pcall(ui.open, page)
+	if not ok and ui.reset then
+		pcall(ui.reset)
+		ok, err = pcall(ui.open, page)
 	end
-	LibStub("AceConfigDialog-3.0"):Open(ADDON)
+	if not ok then chat("The settings window failed to open: " .. tostring(err)) end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -4669,16 +4347,19 @@ end
 -- ---------------------------------------------------------------------------------------------
 local function initialize()
 	db = LibStub("AceDB-3.0"):New("SpicyKillStreaksDB", defaults, true)
-	SPECIAL.restoreStreak()
+	-- (nothing before the slash commands below may stop them from being set up)
+	local okStreak, streakErr = pcall(SPECIAL.restoreStreak)
+	if not okStreak then chat("Could not restore your streak: " .. tostring(streakErr)) end
 
-	LibStub("AceConfigRegistry-3.0"):RegisterOptionsTable(ADDON, buildOptions)
+	-- (WoW's Options > AddOns: a button to our window. Nothing depends on it working.)
 	local ok, _, category = pcall(function()
+		LibStub("AceConfigRegistry-3.0"):RegisterOptionsTable(ADDON, buildOptions)
 		return LibStub("AceConfigDialog-3.0"):AddToBlizOptions(ADDON, TITLE)
 	end)
 	if ok then optionsCategory = category end
 
-	placeAnchor()
-	registerPrefix()
+	pcall(placeAnchor)
+	pcall(registerPrefix)
 	if SPECIAL.ns.ui and SPECIAL.ns.ui.init then
 		local ok, err = pcall(SPECIAL.ns.ui.init)
 		if not ok then chat("Could not create the minimap button: " .. tostring(err)) end
@@ -4706,8 +4387,8 @@ local function initialize()
 			preview(strmatch(command, "^preview%s+(%a+)$") or "big")
 		elseif strmatch(command, "^snooze") then
 			SPECIAL.snooze(strmatch(command, "^snooze%s+(%S+)$"))
-		elseif command == "classic" then
-			LibStub("AceConfigDialog-3.0"):Open(ADDON)
+		elseif command == "classic" or command == "options" or command == "settings" or command == "config" then
+			openOptions()
 		elseif command == "minimap" then
 			db.global.minimap.hide = not db.global.minimap.hide
 			if SPECIAL.ns.ui and SPECIAL.ns.ui.updateMinimap then SPECIAL.ns.ui.updateMinimap() end
@@ -4850,11 +4531,17 @@ SPECIAL.ns.core = {
 	emotes = EMOTES,
 	fonts = FONTS,
 	rankColors = RANK_COLORS,
-	openClassic = function() LibStub("AceConfigDialog-3.0"):Open(ADDON) end,
-	openStats = function()
-		local dialog = LibStub("AceConfigDialog-3.0")
-		dialog:Open(ADDON)
-		dialog:SelectGroup(ADDON, "stats")
+	openStats = function() openOptions("stats") end,
+	-- the Stats page
+	stats = function()
+		return { streak = streak, best = db.profile.maxstreak, deaths = deathstreak, worst = db.profile.maxdeathstreak,
+			prey = SPECIAL.topRows(db.profile.kills, 5), predators = SPECIAL.topRows(db.profile.deaths, 5), log = db.profile.log }
+	end,
+	resetStats = function()
+		local profile = db.profile
+		streak, deathstreak, multikill, lastKillTime, lastRank = 0, 0, 0, nil, nil
+		profile.maxstreak, profile.maxdeathstreak = 0, 0
+		profile.log, profile.kills, profile.deaths = {}, {}, {}
 	end,
 	-- for Kudos.lua and the match summary
 	sendAddonMessage = sendAddonMessage,

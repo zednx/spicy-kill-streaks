@@ -2,6 +2,7 @@
 
 ## v1.16.0
 
+- **One settings window:** the old options window is gone. Stats is a page in the new window (with Reset stats, which asks twice), and Spicy Kill Streaks in WoW's Options > AddOns is just a button that opens the window. `/sks` always opens it; if it ever fails to build, it's built again from scratch, and chat says why if that fails too.
 - **An animated live preview:** the box at the top of a page now plays what a setting does. Callouts punch in, sparkles burst, the edges flash, and Kudos and help cards slide in as they really look (emoji, timer and all), with the "kudos I get" card counting up and its combat text. Hover a setting (or an effects choice) to see it, even while it's off; the sample buttons play it with its sound, and **Replay** plays it again.
 - **Request help has its own page**, so Sharing isn't as crowded. The pages are named for what they hold: Voice, Callouts, Look and Sharing.
 - **One choice instead of a pile of switches:**
