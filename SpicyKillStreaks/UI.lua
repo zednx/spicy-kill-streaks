@@ -464,6 +464,7 @@ local function layoutCard(frame, card, width, look)
 		f:SetSize(w, h)
 		f:Show()
 		if look and look.labels and item.label then look.labels[item.label] = f end
+		if look and look.demo and item.label then look.demo(f, item.label) end
 		x = x + w + ITEM_GAP_X
 		used = used + item.width
 		rowHeight = math.max(rowHeight, h + drop)
@@ -596,7 +597,7 @@ end
 -- A segmented choice (a bundle): one row of buttons, the picked one lit, a line under it saying
 -- what it does. get() returns the picked key, or nil when the settings are a mix of their own
 -- ("Custom"); note(key) returns the line.
-local function segmented(label, options, get, set, note)
+local function segmented(label, options, get, set, note, onHover)
 	local f = CreateFrame("Frame", nil, UIParent)
 	local top = 0
 	if label then
@@ -642,6 +643,7 @@ local function segmented(label, options, get, set, note)
 			refresh()
 			changed()
 		end)
+		if onHover then b:SetScript("OnEnter", function() onHover(o[1]) end) end
 		buttons[i] = b
 	end
 	refresh()
@@ -695,7 +697,10 @@ function BUNDLES.effects.set(key)
 	local l, p = BUNDLES.effects.levels[key], P()
 	p.doscreen = l.screen
 	if l.screen then p.fx.fancytext, p.fx.sparkles, p.fx.flash = l.fancytext, l.sparkles, l.flash end
-	if key ~= "off" then core().preview(key == "max" and "big" or "rank") end
+end
+-- (hovering one shows it in the preview)
+function BUNDLES.effects.hover(key)
+	if ns.preview and ns.preview.box then ns.preview.play("fx:" .. key) end
 end
 
 BUNDLES.who = {
@@ -791,7 +796,7 @@ local function bundle(name, label)
 	local b = BUNDLES[name]
 	return segmented(label, b.options, b.get, b.set, function(key)
 		return key and b.notes[key] or "Custom: your own mix, picked below."
-	end)
+	end, b.hover)
 end
 
 local function sortedKeys(list, first)
@@ -858,136 +863,145 @@ local PREVIEW_SETS = {
 	callouts = SAMPLES,
 	kudos = {
 		{ label = "Friend's kill", big = function() return kudosRow("laugh", "thumbsup", "clap", "heart", "party") end,
-			color = { 1, 0.82, 0.3 },
+			color = { 1, 0.82, 0.3 }, demo = "offer",
 			show = function() if ns.kudos then ns.kudos.preview() end end },
 		-- (as the combat text says it: "Name: <emoji>  +count", warmer as kudos stack up)
 		{ label = "Kudos I get", big = function() return "Mira: " .. kudosRow("smile") .. "  +5" end,
-			color = function() local _, c = S().kudosStyle(5) return c end,
+			color = function() local _, c = S().kudosStyle(5) return c end, demo = "got",
 			show = function() if ns.kudos then ns.kudos.previewGot() end end },
 		{ label = "A death", big = function() return "Panda: " .. kudosRow("pray") end,
-			color = function() local _, c = S().kudosStyle(1) return c end,
+			color = function() local _, c = S().kudosStyle(1) return c end, demo = "offerDeath",
 			show = function() if ns.kudos then ns.kudos.previewDeath() end end },
-		{ label = "Need help!", big = "Bob needs help!", 
-			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
+	},
+	aid = {
+		{ label = "Need help!", demo = "aid", show = function() if ns.aid then ns.aid.previewRequest() end end },
 	},
 	kos = {
 		{ label = "Sighting", big = "KOS: Grim (60) nearby!", 
-			color = { 1, 0.3, 0.3 },
+			color = { 1, 0.3, 0.3 }, demo = "kosSight",
 			play = function() if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end,
 			show = function() core().showText("KOS: Grim (60) nearby!", "death") if ns.kos then ns.kos.playSight(P().kos.sightkit, true) end end },
-		{ label = "Payback", big = "GRUDGE SETTLED!", level = 5, sound = "grudge.ogg",
+		{ label = "Payback", big = "GRUDGE SETTLED!", level = 5, sound = "grudge.ogg", demo = "grudge",
 			show = function() core().showText("GRUDGE SETTLED!", "rank", 5) S().playForced("grudge.ogg") end },
-		{ label = "Nemesis", big = "NEMESIS SLAIN!", level = 6, sound = "nemesis.ogg",
+		{ label = "Nemesis", big = "NEMESIS SLAIN!", level = 6, sound = "nemesis.ogg", demo = "nemesis",
 			show = function() core().showText("NEMESIS SLAIN!", "rank", 6) S().playForced("nemesis.ogg") end },
 		{ label = "Do not kill", big = "Pal is on your Do not kill list.", 
-			color = { 0.4, 0.85, 0.45 }, show = function() core().showText("Pal is on your Do not kill list.", "other") end },
+			color = { 0.4, 0.85, 0.45 }, demo = "dnk", show = function() core().showText("Pal is on your Do not kill list.", "other") end },
 	},
 	friends = {
 		{ label = "Party kill", big = "Bob (60) killed Alice (58)! (3 streak)", 
-			color = { 0.55, 0.8, 1 }, show = function() core().preview("other") end },
+			color = { 0.55, 0.8, 1 }, demo = "partyKill", show = function() core().preview("other") end },
 		{ label = "Guild death", big = "Grug (60) was killed by Orcbro.", 
-			color = { 1, 0.4, 0.4 }, show = function() core().showText("Grug (60) was killed by Orcbro.", "death") end },
-		{ label = "Need help!", big = "Bob needs help!", 
-			color = { 1, 0.4, 0.3 }, show = function() if ns.aid then ns.aid.previewRequest() end end },
+			color = { 1, 0.4, 0.4 }, demo = "guildDeath", show = function() core().showText("Grug (60) was killed by Orcbro.", "death") end },
+		{ label = "Kudos", demo = "offer", show = function() if ns.kudos then ns.kudos.preview() end end },
 	},
 }
 PREVIEW_SETS.war = {
 	{ label = "Sighting", big = "AT WAR: Grim of Bad Company nearby!", 
-		color = { 1, 0.3, 0.3 },
+		color = { 1, 0.3, 0.3 }, demo = "warSight",
 		play = function() if ns.kos then ns.kos.playSight(P().war.sightkit, true) end end,
 		show = function()
 			core().showText("AT WAR: Grim of Bad Company nearby!", "death")
 			if ns.kos then ns.kos.playSight(P().war.sightkit, true) end
 		end },
 	{ label = "War kill", big = "+10 Scoville (Bad Company)",
-		color = function() local _, c = S().kudosStyle(2) return c end,
+		color = function() local _, c = S().kudosStyle(2) return c end, demo = "warKill",
 		play = function() if ns.war then ns.war.play("kill", true) end end,
 		show = function() core().showText("+10 Scoville (Bad Company)", "kudos", 2) if ns.war then ns.war.play("kill", true) end end },
-	{ label = "Tier up", big = "HABANERO!", level = 6,
+	{ label = "Tier up", big = "HABANERO!", level = 6, demo = "warTier",
 		play = function() if ns.war then ns.war.play("tier", true) end end,
 		show = function() core().showText("HABANERO!", "rank", 6) core().celebrate("rank", 6) if ns.war then ns.war.play("tier", true) end end },
-	{ label = "Goal", big = "KILL GOAL REACHED!", level = 6,
+	{ label = "Goal", big = "KILL GOAL REACHED!", level = 6, demo = "warGoal",
 		play = function() if ns.war then ns.war.play("goal", true) end end,
 		show = function() core().showText("KILL GOAL REACHED!", "rank", 6) core().celebrate("rank", 6) if ns.war then ns.war.play("goal", true) end end },
 }
 -- Which preview each page shows (none: the page uses the space)
 local PREVIEW_FOR = { home = "callouts", classic = "callouts", announcer = "callouts", sound = "callouts", screen = "callouts",
-	friends = "friends", kudos = "kudos", kos = "kos", war = "war" }
+	friends = "friends", aid = "aid", kudos = "kudos", kos = "kos", war = "war" }
+
+-- Hovering a setting plays its moment in the preview (no sound). By page, then the setting's label:
+-- a demo's name (Preview.lua's DEMOS), "fx:<effects bundle>", or a callout sample (with fx: the
+-- effect switched on for the moment, so you see what it does even while it's off)
+local DEMO_ON = { screen = true, fancytext = true }
+local DEMO_FOR = {
+	screen = {
+		["Big callouts on screen"] = SAMPLES[2], ["Animated text"] = { text = "KILLING SPREE!", level = 2, small = "You killed Mage! (3 in a row)", fx = DEMO_ON },
+		["Font"] = SAMPLES[2], ["Text size"] = SAMPLES[2],
+		["Sparkle burst"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!", fx = { screen = true, fancytext = true, sparkles = true } },
+		["Sparkles"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!", fx = { screen = true, fancytext = true, sparkles = true } },
+		["How many"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!", fx = { screen = true, fancytext = true, sparkles = true } },
+		["Screen-edge flash"] = { text = "GODLIKE!", level = 6, small = "You killed Paladin! (9 in a row)", fx = { screen = true, fancytext = true, flash = true } },
+	},
+	announcer = {
+		["Headshot"] = SAMPLES[1],
+		["First Blood"] = { text = "FIRST BLOOD!", level = 3, small = "Your first kill today" },
+		["Retribution"] = SAMPLES[4],
+		["Big Game Hunter"] = { text = "BIG GAME HUNTER!", level = 5, small = "You took down a level 60 Tauren!" },
+		["Comeback"] = { text = "MEAT'S BACK ON THE MENU!", level = 3 },
+		["Shame ganks"] = SAMPLES[6],
+		["Got ganked"] = { text = "You got ganked by Orcbro (60).", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
+		["Pancake"] = { text = "You just PANCAKED from falling or drowning.", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
+		["Flag captures"] = { text = "FLAG CAPTURED!", level = 5, small = "Warsong Gulch" },
+		["Kill sounds"] = SAMPLES[2],
+	},
+	friends = {
+		["Combat text"] = "partyKill", ["Chat feed"] = "partyKill", ["Sounds"] = "partyKill", ["Their deaths"] = "guildDeath",
+		["My party"] = "partyKill", ["My guild"] = "partyKill", ["My friends"] = "partyKill",
+	},
+	aid = {
+		["Show friends' help requests"] = "aid", ["Raid warning sound for requests"] = "aid",
+		["\"Need help!\" when a player kills you"] = "aid", ["Include where I died"] = "aid",
+	},
+	kudos = {
+		["Kudos popup for friends' kills and deaths"] = "offer", ["Grow upwards"] = "offer", ["Hide in combat"] = "offer",
+		["Popup size"] = "offer", ["Card width"] = "offer", ["Show kudos friends send me"] = "got", ["Kudos sounds"] = "got",
+		["Also post my reactions in chat"] = "offer",
+	},
+	kos = {
+		["KOS list and payback"] = "grudge", ["Nemeses"] = "nemesis", ["Sighting alerts"] = "kosSight", ["Sighting sound"] = "kosSight",
+	},
+	war = {
+		["At War"] = "warKill", ["Sighting alerts"] = "warSight", ["Alert sound"] = "warSight", ["War sounds"] = "warTier",
+		["Alerts in cities and inns"] = "warSight",
+	},
+}
+DEMO_FOR.home = { ["Callouts on screen"] = SAMPLES[2], ["Kudos popup"] = "offer", ["Shame ganks"] = SAMPLES[6] }
+
+-- Play a moment on the stage (only while the page shows the preview)
+local function demo(what)
+	if not (ns.preview and preview.kind and preview.box and preview.box:IsShown()) then return end
+	if ns.preview.playing() == what then return end
+	ns.preview.play(what)
+end
 
 local function refreshPreview()
-	if not preview.big or not win or not win:IsShown() then return end
+	if not preview.box or not win or not win:IsShown() then return end
 	if not preview.kind then return end -- (a page without a preview)
-	local p = P()
 	local set = PREVIEW_SETS[preview.kind] or SAMPLES
+	local index = preview.index or 1
 	for i, b in ipairs(preview.buttons) do
 		local sample = set[i]
-		b:SetShown(sample ~= nil)
+		b:SetShown(sample ~= nil and #set > 1)
 		if sample then b:SetLabel(sample.label) end
+		b:SetBackdropBorderColor(unpack(i == index and COLORS.accent or { 0.38, 0.31, 0.26 }))
 	end
-	if set ~= SAMPLES then
-		-- another feature's sample: its lines as they look in game (the chosen font)
-		local s = set[preview.index or 1] or set[1]
-		local path = S().fontPath(p.fx.font) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-		if not pcall(preview.big.SetFont, preview.big, path, 24, "OUTLINE") then font(preview.big, 24, "OUTLINE") end
-		pcall(preview.small.SetFont, preview.small, path, 14, "OUTLINE")
-		preview.big:SetText("")
-		preview.big:SetText(type(s.big) == "function" and s.big() or s.big)
-		local c = (type(s.color) == "function" and s.color()) or s.color or core().rankColors[S().LEVEL[s.level] or s.level] or { 1, 1, 1 }
-		preview.big:SetTextColor(c[1], c[2], c[3])
-		preview.small:SetText(s.small or "")
-		preview.small:SetTextColor(1, 0.91, 0.84)
-		for i, b in ipairs(preview.buttons) do
-			b:SetBackdropBorderColor(unpack(i == (preview.index or 1) and COLORS.accent or { 0.38, 0.31, 0.26 }))
-		end
-		return
-	end
-	local s = SAMPLES[preview.index or 2]
-	local path = S().fontPath(p.fx.font) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-	local scale = p.fx.scale or 1
-	local ok = pcall(preview.big.SetFont, preview.big, path, math.floor(32 * scale + 0.5), "THICKOUTLINE")
-	if not ok then font(preview.big, 32, "THICKOUTLINE") end
-	pcall(preview.small.SetFont, preview.small, path, 15, "OUTLINE")
-	-- A font string only redraws in a new font when its text changes: clear it first
-	preview.big:SetText("")
-	preview.small:SetText("")
-	for i, b in ipairs(preview.buttons) do
-		b:SetBackdropBorderColor(unpack(i == (preview.index or 2) and COLORS.accent or { 0.38, 0.31, 0.26 }))
-	end
-
-	local packText = S().PACK_TEXT[p.soundpack]
-	if not p.doscreen then
-		font(preview.big, 14)
-		preview.big:SetText("Nothing shows on screen: \"Big callouts on screen\" is off (Screen)")
-		preview.big:SetTextColor(0.5, 0.5, 0.5)
-		return
-	end
-	if not p.fx.fancytext then
-		-- Plain mode: simple red lines, like the original addon
-		font(preview.big, 20, "OUTLINE")
-		preview.big:SetText(s.text)
-		preview.big:SetTextColor(1, 0.2, 0.2)
-	elseif packText and not s.grey then
-		preview.big:SetText(S().rainbow(packText[s.text] or s.text))
-		preview.big:SetTextColor(1, 1, 1)
-	else
-		preview.big:SetText(s.text)
-		local c = s.grey and { 0.7, 0.7, 0.7 } or (s.multi and { 1, 0.85, 0.2 })
-			or core().rankColors[S().LEVEL[s.level] or s.level] or { 1, 1, 1 }
-		preview.big:SetTextColor(c[1], c[2], c[3])
-	end
-	-- A pack with taunts: the taunt under the callout, in white (as in game)
-	local taunts = p.fx.fancytext and not s.grey and S().PACK_TAUNTS[p.soundpack]
-	local taunt = taunts and taunts[s.text]
-	preview.small:SetText(taunt or s.small)
-	if taunt then preview.small:SetTextColor(1, 1, 1) else preview.small:SetTextColor(1, 0.91, 0.84) end
+	local s = set[index] or set[1]
+	if ns.preview then ns.preview.play(set == SAMPLES and s or s.demo) end
 end
 
 -- Any change redraws the preview, and once more shortly after (a font used for the first time
 -- can take a moment to load)
+local replayToken = 0
 changed = function()
-	refreshPreview()
-	C_Timer.After(0.15, refreshPreview)
-	C_Timer.After(0.6, refreshPreview)
+	-- once, just after the change (a few switches can change at once), then the font again in
+	-- case it needed a moment to load
+	replayToken = replayToken + 1
+	local token = replayToken
+	C_Timer.After(0.1, function()
+		if token ~= replayToken then return end
+		if ns.preview and ns.preview.playing() then ns.preview.replay() else refreshPreview() end
+	end)
+	C_Timer.After(0.6, function() if token == replayToken and ns.preview then ns.preview.refont() end end)
 end
 
 local function buildPreview(parent)
@@ -996,16 +1010,17 @@ local function buildPreview(parent)
 	box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(CONTENT_RIGHT + 186), -(HEADER_H + 14))
 	box:SetHeight(PREVIEW_H)
 	paint(box, { 0.05, 0.065, 0.06 }, 1)
-	local tag = text(box, 11, COLORS.muted)
+	if ns.preview then
+		ns.preview.attach(box)
+		ns.preview.FX = BUNDLES.effects.levels
+	end
+	-- the label on top of the stage
+	local over = CreateFrame("Frame", nil, box)
+	over:SetAllPoints()
+	over:SetFrameLevel((box:GetFrameLevel() or 1) + 9)
+	local tag = text(over, 11, COLORS.muted)
 	tag:SetPoint("TOPLEFT", 10, -8)
 	tag:SetText("LIVE PREVIEW")
-	preview.big = box:CreateFontString(nil, "OVERLAY")
-	preview.big:SetPoint("CENTER", 0, 10)
-	font(preview.big, 32, "THICKOUTLINE")
-	preview.small = box:CreateFontString(nil, "OVERLAY")
-	preview.small:SetPoint("TOP", preview.big, "BOTTOM", 0, -6)
-	font(preview.small, 15, "OUTLINE")
-	preview.small:SetTextColor(1, 0.91, 0.84)
 
 	-- Sample buttons (the page's set): show that moment, and play its sound
 	preview.box, preview.tag = box, tag
@@ -1986,6 +2001,7 @@ local sectionById = {}
 for _, s in ipairs(sections) do sectionById[s.id] = s end
 
 local pages = {} -- section id -> content frame (built once; "dynamic" sections are rebuilt)
+function ui.pageFrame(id) return pages[id] end -- (for the smoke test)
 
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
 local NAV_GROUPS = {
@@ -2051,6 +2067,17 @@ local function buildPage(section)
 	content.labels = {}
 	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id), page = section.id,
 		labels = content.labels }
+	-- hovering a setting plays its moment in the preview
+	local demos = DEMO_FOR[section.id]
+	if demos then
+		look.demo = function(f, label)
+			local what = demos[label]
+			if not what then return end
+			local function enter() demo(what) end
+			f:HookScript("OnEnter", enter)
+			for _, child in ipairs({ f:GetChildren() }) do pcall(child.HookScript, child, "OnEnter", enter) end
+		end
+	end
 	for _, card in ipairs(cards) do
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		paint(f, COLORS.panel, 1)

@@ -21,4 +21,5 @@ Aid.lua
 Friends.lua
 Kos.lua
 War.lua
+Preview.lua
 PatchNotes.lua

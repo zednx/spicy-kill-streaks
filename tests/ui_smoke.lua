@@ -192,6 +192,43 @@ end)
 for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
+step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
+  local pv = ns.preview
+  assert(pv and pv.box, "no preview stage")
+  local function run(seconds) for _ = 1, seconds * 20 do pv.step(0.05) end end
+  ns.ui.show("kudos", true)
+  for name in pairs(pv.DEMOS) do
+    pv.lastError = nil
+    pv.play(name); run(5)
+    assert(not pv.lastError, name .. ": " .. tostring(pv.lastError))
+  end
+  for _, key in ipairs({ "off", "plain", "text", "spicy", "max" }) do
+    pv.play("fx:" .. key); run(3)
+    assert(not pv.lastError, "fx:" .. key .. ": " .. tostring(pv.lastError))
+  end
+  -- the kudos I get: one card counting up, with its combat text
+  clearShown()
+  pv.play("got"); run(5)
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["+5"], "the got card should count up to +5")
+  -- hovering Sparkle burst on Look plays it, even with sparkles off
+  local P = ns.core.db().profile
+  local saved = P.fx.sparkles
+  P.fx.sparkles = false
+  ns.ui.show("screen", true)
+  local f = ns.ui.pageFrame("screen").labels["Sparkle burst"]
+  assert(f and f.__scripts.OnEnter, "Sparkle burst has no hover")
+  f.__scripts.OnEnter(f)
+  assert(type(pv.playing()) == "table" and pv.playing().text == "TRIPLE KILL!", "hover didn't play the sparkles")
+  run(2)
+  assert(not pv.lastError, tostring(pv.lastError))
+  P.fx.sparkles = saved
+  -- a sample button plays its moment
+  ns.ui.show("kos", true)
+  assert(pv.playing() == "kosSight", "KOS page should open on its sighting")
+  ns.ui.show("home", true)
+end)
 step("patch notes: newest open, a click opens another, /sks news", function()
   assert(ns.patchNotes and ns.patchNotes[1].version == ns.core.VERSION, "PatchNotes.lua has no entry for " .. ns.core.VERSION)
   local function shownText()

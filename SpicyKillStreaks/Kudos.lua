@@ -291,10 +291,11 @@ local function setTone(row, tone)
 	row.tone = tone
 end
 
-local function newRow(height, tone)
-	ensureHolder()
-	local row = CreateFrame("Frame", nil, holder, "BackdropTemplate")
-	row.w = rowW()
+-- A card's look: background, stripe, icon, label, "+n" badge, timer bar and close cross.
+-- (Also drawn in the settings' live preview, through kudos.drawCard.)
+local function buildCard(parent, w, height, tone)
+	local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	row.w = w
 	row:SetSize(row.w, height)
 	row:EnableMouse(true)
 	row.height = height
@@ -340,8 +341,15 @@ local function newRow(height, tone)
 	close.text:SetText("x")
 	close:SetScript("OnEnter", function() close.text:SetTextColor(1, 1, 1) end)
 	close:SetScript("OnLeave", function() close.text:SetTextColor(0.55, 0.5, 0.46) end)
-	close:SetScript("OnClick", function() removeRow(row) end)
+	row.close = close
 	setTone(row, tone)
+	return row
+end
+
+local function newRow(height, tone)
+	ensureHolder()
+	local row = buildCard(holder, rowW(), height, tone)
+	row.close:SetScript("OnClick", function() removeRow(row) end)
 	-- Keep at most MAX_ROWS: the oldest goes
 	if #rows >= MAX_ROWS then removeRow(rows[1]) end
 	rows[#rows + 1] = row
@@ -472,20 +480,13 @@ local function send(row, info, id)
 end
 kudos.send = send
 
-local function offer(info)
-	local row = newRow(62, info.kind == "D" and "death" or "kill")
-	row.info = info
-	local deed = deedText(info)
-	if info.kind == "D" then
-		row.label:SetText("|cffffffff" .. info.who .. "|r  |cff9aa3b8" .. deed .. "|r")
-	else
-		row.label:SetText("|cffffffff" .. info.who .. "|r  |cffff8a4a" .. deed .. "!|r")
-	end
+-- The ten emoji chips on an offer card: they flow left to right and wrap onto another line if
+-- the card is full. Sets the card's height.
+function kudos.addChips(row, onPick)
 	row.buttons = {}
-	-- Chips flow left to right and wrap onto another line if the card is full
 	local x, line = PAD, 0
 	for i, id in ipairs(ORDER) do
-		local b = makeChip(row, id, function() send(row, info, id) end)
+		local b = makeChip(row, id, function() onPick(id) end)
 		if i > 1 and ((i - 1) % CHIPS_PER_LINE == 0 or x + CHIP_W > row.w - PAD) then
 			x, line = PAD, line + 1
 		end
@@ -495,6 +496,27 @@ local function offer(info)
 	end
 	row.height = 31 + (line + 1) * (CHIP_H + CHIP_GAP) + 5
 	row:SetHeight(row.height)
+end
+
+-- A card drawn somewhere else (the settings' live preview): the same look, not in the stack
+function kudos.drawCard(parent, height, tone, w)
+	local row = buildCard(parent, w or ROW_W, height, tone)
+	row.height = height
+	row.setBadge = setBadge
+	return row
+end
+kudos.TONES = TONES
+
+local function offer(info)
+	local row = newRow(62, info.kind == "D" and "death" or "kill")
+	row.info = info
+	local deed = deedText(info)
+	if info.kind == "D" then
+		row.label:SetText("|cffffffff" .. info.who .. "|r  |cff9aa3b8" .. deed .. "|r")
+	else
+		row.label:SetText("|cffffffff" .. info.who .. "|r  |cffff8a4a" .. deed .. "!|r")
+	end
+	kudos.addChips(row, function(id) send(row, info, id) end)
 	layout()
 	expireAfter(row, SHOW_FOR, true)
 	return row
