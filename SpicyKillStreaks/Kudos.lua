@@ -442,6 +442,7 @@ local function send(row, info, id)
 	row.sent = true
 	local faction = myFaction()
 	local words = REACTIONS[id] and REACTIONS[id].chat or "?"
+	if not info.preview then core().special.feat("kudosGiven", { kind = info.kind }) end
 	if not info.preview then
 		local sync = core().db().profile.sync
 		local channel
@@ -619,6 +620,8 @@ kudos.playKudosSound = playKudosSound
 -- One kudos we got: "Bob <emoji> your Rampage +3". sound: { kind, race, sex } or nil
 function kudos.showGot(who, words, deed, count, sound, forced)
 	playKudosSound(sound, count, forced)
+	-- (a real one: previews have no sound info, or are forced)
+	if sound and not forced then core().special.feat("kudosGot", { count = count, deed = deed }) end
 	local row = newRow(32, "got")
 	row.label:SetText("|cffffd04d" .. who .. "|r  " .. words .. "  |cff8a8079your " .. deed .. "|r")
 	setBadge(row, count)

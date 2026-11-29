@@ -391,6 +391,8 @@ function war.onKill(victim, guid)
 		war.play("tier")
 		core().chat("You've reached |cffff8a4a" .. newTier.name .. "|r in the war against " .. w.name .. "!")
 	end
+	w.myPoints = (w.myPoints or 0) + points
+	core().special.feat("warKill", { guild = w.name, points = points })
 	send("K", w.name, guid or "")
 	war.checkEnds()
 	if war.onChange then pcall(war.onChange) end

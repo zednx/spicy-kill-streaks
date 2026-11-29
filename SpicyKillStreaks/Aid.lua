@@ -201,6 +201,7 @@ end
 local function sendOnMyWay(row, req)
 	if row.answered then return end
 	row.answered = true
+	if not req.preview then core().special.feat("help") end
 	if not req.preview and req.guid then
 		replyTo(req, table.concat({ "W", core().VERSION, req.guid, core().playerGUID() or "" }, "\t"))
 	end

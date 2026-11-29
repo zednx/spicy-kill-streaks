@@ -31,7 +31,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	aid = { 1, 0.4, 0.3 }, stats = { 1, 0.82, 0.3 },
+	aid = { 1, 0.4, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -427,6 +427,11 @@ local function layoutCard(frame, card, width, look)
 		local t = text(frame, 15, COLORS.gold)
 		t:SetPoint("TOPLEFT", x, -CARD_PAD + 2)
 		t:SetText(card.title)
+		if card.note then
+			local n = text(frame, 11, COLORS.muted)
+			n:SetPoint("TOPRIGHT", -CARD_PAD, -CARD_PAD + 1)
+			n:SetText(card.note)
+		end
 		if look then
 			local line = frame:CreateTexture(nil, "ARTWORK")
 			line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6)
@@ -1763,6 +1768,131 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	return cards
 end }
 
+-- Records (Records.lua): all-time bests for this character. Big tiles for the main ones, then
+-- rivals and moments side by side. A best beaten since the page was last seen is gold.
+local function bangers() return core().fonts and core().fonts.bangers and core().fonts.bangers.path end
+local function when(at) return type(at) == "number" and date("%b %d", at) or "" end
+local function recordTile(value, label, sub, color, fresh)
+	local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+	if fresh then
+		f:SetBackdropColor(0.14, 0.11, 0.06, 1)
+		f:SetBackdropBorderColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 1)
+	else
+		f:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
+		f:SetBackdropBorderColor(0.18, 0.15, 0.13, 1)
+	end
+	local top = 10
+	if fresh then
+		local tag = CreateFrame("Frame", nil, f, "BackdropTemplate")
+		tag:SetBackdrop({ bgFile = WHITE })
+		tag:SetBackdropColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 1)
+		local t = text(tag, 9, { 0.12, 0.08, 0.04 })
+		t:SetPoint("CENTER")
+		t:SetText("NEW RECORD")
+		tag:SetSize(78, 15)
+		tag:SetPoint("TOPLEFT", 12, -10)
+		top = 30
+	end
+	local v = f:CreateFontString(nil, "OVERLAY")
+	font(v, 38, "OUTLINE", bangers())
+	v:SetPoint("TOPLEFT", 12, -top)
+	v:SetText(value)
+	local c = color or { 1, 1, 1 }
+	v:SetTextColor(c[1], c[2], c[3])
+	local l = text(f, 12, COLORS.muted)
+	l:SetPoint("TOPLEFT", v, "BOTTOMLEFT", 0, -4)
+	l:SetText(label)
+	local w = text(f, 10, { 0.49, 0.44, 0.40 })
+	w:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
+	w:SetText(sub or "")
+	return { frame = f, label = label, height = top + 80 }
+end
+-- A row: what (and a line under it), the number, and who or when on the right
+local function recordRow(label, sub, value, right, color)
+	local f = CreateFrame("Frame", nil, UIParent)
+	local l = text(f, 13)
+	l:SetPoint("TOPLEFT", 0, -2)
+	l:SetText(label)
+	local u
+	if sub then
+		u = text(f, 11, { 0.49, 0.44, 0.40 })
+		u:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -2)
+		u:SetText(sub)
+	end
+	local r = text(f, 11, { 0.49, 0.44, 0.40 })
+	r:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+	r:SetJustifyH("RIGHT")
+	r:SetText(right or "")
+	local v = f:CreateFontString(nil, "OVERLAY")
+	font(v, 20, "OUTLINE", bangers())
+	v:SetPoint("RIGHT", f, "RIGHT", -96, 0)
+	v:SetText(value)
+	local c = color or { 1, 1, 1 }
+	v:SetTextColor(c[1], c[2], c[3])
+	local line = f:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.45)
+	line:SetHeight(1)
+	line:SetPoint("BOTTOMLEFT")
+	line:SetPoint("BOTTOMRIGHT")
+	return { frame = f, label = label, height = sub and 38 or 28 }
+end
+
+sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true, build = function()
+	local R = ns.records
+	local r = R and R.mine()
+	local cards = {}
+	if not r then
+		local c = newCard("Your bests")
+		c:add(para("Your records start with your next kill.", 13, COLORS.muted), 1)
+		return { c }
+	end
+	local fresh = r.fresh or {}
+	local function v(key) return r[key] and r[key].v or 0 end
+	local function dash(n) return n > 0 and tostring(n) or "-" end
+	local c = newCard("Your bests")
+	c.note = (S().myFullName() or UnitName("player") or "") .. "  -  since " .. when(r.since)
+	local function place(key) local e = r[key] return e and (when(e.at) .. (e.where and ("  -  " .. e.where) or "")) or "" end
+	c:add(recordTile(dash(v("streak")), "Best kill streak", place("streak"), COLORS.gold, fresh.streak), 0.25)
+	c:add(recordTile(dash(v("dayKills")), "Most kills in a day", when(r.dayKills and r.dayKills.at), { 1, 0.6, 0.15 }, fresh.dayKills), 0.25)
+	local multi = v("multi")
+	local multiName = multi > 0 and (core().multiTexts[multi] or ""):match("^([%a ]-) ?K") or "-"
+	if multi >= #core().multiTexts then multiName = "HOLY SHIT" end
+	c:add(recordTile(multiName, "Biggest multikill", place("multi"), { 0.37, 0.71, 1 }, fresh.multi), 0.25)
+	local m = S().myMonth()
+	local kills, deaths = m.monthKills or 0, m.monthDeaths or 0
+	local kd = deaths > 0 and string.format("%.1f", kills / deaths) or (kills > 0 and tostring(kills) or "-")
+	c:add(recordTile(kd, "Kills per death (this month)", kills .. " kills  -  " .. deaths .. " deaths"), 0.25)
+	cards[#cards + 1] = c
+
+	c = newCard("Rivals")
+	c.half = true
+	local prey, preyN = R.top(r.victims)
+	local killer, killerN = R.top(r.killers)
+	c:add(recordRow("Most killed", "your favourite target", dash(preyN), prey or ""), 1)
+	c:add(recordRow("Killed you most", "your nemesis", dash(killerN), killer or "", { 1, 0.3, 0.3 }), 1)
+	c:add(recordRow("Nemeses slain", nil, dash(v("nemeses")), r.nemeses and ("last " .. when(r.nemeses.at)) or ""), 1)
+	c:add(recordRow("Grudges settled", nil, dash(v("grudges")), "KOS list"), 1)
+	cards[#cards + 1] = c
+
+	c = newCard("Moments")
+	c.half = true
+	c:add(recordRow("Big Game Hunter", "highest level taken down", dash(v("bigGame")),
+		r.bigGame and r.bigGame.mine and ("at level " .. r.bigGame.mine) or ""), 1)
+	c:add(recordRow("Most kudos on one kill", nil, v("kudosOne") > 0 and ("+" .. v("kudosOne")) or "-",
+		r.kudosOne and r.kudosOne.deed or "", COLORS.gold), 1)
+	c:add(recordRow("Friends avenged", nil, dash(v("avenged")), "Request help"), 1)
+	c:add(recordRow("Longest death streak", "the one you'd rather forget", dash(v("deathStreak")), when(r.deathStreak and r.deathStreak.at),
+		COLORS.muted), 1)
+	cards[#cards + 1] = c
+	-- seen: the gold goes next time
+	R.seen()
+	return cards
+end }
+function ui.refreshRecords()
+	if win and win:IsShown() and current == "records" then ui.show("records", true, true) end
+end
+
 -- Stats: your streaks, who you kill most and who kills you most, and the last kills
 local resetArmed = false
 sections[#sections + 1] = { id = "stats", label = "Stats", hint = "Your streaks and rivals", icon = "board", dynamic = true,
@@ -2048,12 +2178,12 @@ local NAV_GROUPS = {
 	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
 	{ "PVP", { "kos", "war" } },
-	{ "MORE", { "stats", "extras", "soundboard", "about" } },
+	{ "MORE", { "records", "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
 local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
-	{ "MORE", { "stats", "soundboard", "about" } },
+	{ "MORE", { "records", "stats", "soundboard", "about" } },
 }
 local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 
@@ -2117,10 +2247,17 @@ local function buildPage(section)
 			for _, child in ipairs({ f:GetChildren() }) do pcall(child.HookScript, child, "OnEnter", enter) end
 		end
 	end
-	for _, card in ipairs(cards) do
+	-- (two "half" cards in a row sit side by side)
+	local pairedH, pairedX = nil, 0
+	for i, card in ipairs(cards) do
+		local w, x = width, 0
+		if card.half and (pairedH or (cards[i + 1] and cards[i + 1].half)) then
+			w = math.floor((width - 12) / 2)
+			x = pairedH and (w + 12) or 0
+		end
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		paint(f, COLORS.panel, 1)
-		f:SetPoint("TOPLEFT", 0, -y)
+		f:SetPoint("TOPLEFT", x, -y)
 		local strip = f:CreateTexture(nil, "ARTWORK")
 		strip:SetColorTexture(tint[1], tint[2], tint[3], 0.85)
 		strip:SetPoint("TOPLEFT", 1, -1)
@@ -2132,10 +2269,22 @@ local function buildPage(section)
 			wash:SetPoint("BOTTOMRIGHT", -1, 1)
 			wash:SetColorTexture(tint[1], tint[2], tint[3], 0.07)
 		end
-		local h = layoutCard(f, card, width, look)
-		f:SetSize(width, h)
-		y = y + h + 14
+		local h = layoutCard(f, card, w, look)
+		f:SetSize(w, h)
+		if w < width and not pairedH then
+			pairedH, pairedX = h, f -- (the left one: wait for its partner)
+		elseif pairedH then
+			-- the pair: both as tall as the taller
+			local tall = math.max(pairedH, h)
+			pairedX:SetHeight(tall)
+			f:SetHeight(tall)
+			y = y + tall + 14
+			pairedH = nil
+		else
+			y = y + h + 14
+		end
 	end
+	if pairedH then y = y + pairedH + 14 end
 	content:SetHeight(math.max(y, 10))
 	return content
 end

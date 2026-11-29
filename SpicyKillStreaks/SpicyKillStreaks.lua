@@ -1705,6 +1705,10 @@ local function registerKill(victim, isDuel, notGank)
 
 	if testing then return end
 
+	SPECIAL.feat(isDuel and "duel" or "kill", { victim = victim, streak = streak, multi = multi, bigGame = bigGame or nil,
+		grudge = grudge and (grudge.nemesis and "nemesis" or "grudge") or nil, avenged = avenged and true or nil,
+		retribution = retribution or nil, pvp = (inBG or inArena) or nil, guid = SPECIAL.lastVictimGUID, myLevel = Levels.player() })
+
 	-- A member of a guild we're at war with: reputation and the war's kill count (War.lua)
 	if not isDuel and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onKill, victim, SPECIAL.lastVictimGUID) end
 
@@ -1752,6 +1756,9 @@ local function registerDeath(killer, isDuel, killerGUID)
 	local profile = db.profile
 	resetStreakOnDeath()
 	deathstreak = deathstreak + 1
+	if not testing then
+		SPECIAL.feat(isDuel and "duelLoss" or "death", { streak = deathstreak, killer = usableString(killer) and killer or nil })
+	end
 	-- No killer in the Death Recap: almost always falling, drowning or lava
 	local pancake = not isDuel and not usableString(killer) and profile.dopancake
 	killer = usableString(killer) and killer or SPECIAL.UNKNOWN_KILLER
@@ -1818,6 +1825,7 @@ function SPECIAL.registerGank(victim)
 		SPECIAL.playGank()
 	end
 	syncSendKill("K", victim, streak, 0, 0, true)
+	if not testing then SPECIAL.feat("gank", { victim = victim, pvp = (inBG or inArena) or nil }) end
 	local times = count(profile.kills, victim)
 	if profile.dochat then chat("You have ganked " .. victim .. " " .. times .. " times. " .. flair) end
 	-- (a gank is a kill too: "Every kill" screenshots it)
@@ -1984,6 +1992,17 @@ end
 function SPECIAL.ownEvent(kind, what)
 	local kudos = SPECIAL.ns.kudos
 	if kudos then kudos.ownEvent(kind, what) end
+end
+-- Our own moments, for the records (Records.lua) and the challenges (Challenges.lua):
+-- "kill", "gank", "duel", "death", "duelLoss", "flag", "kudosGot", "kudosGiven", "help", "warKill"
+function SPECIAL.feat(name, data)
+	for _, key in ipairs({ "records", "challenges" }) do
+		local m = SPECIAL.ns[key]
+		if m and m.on then
+			local ok, err = pcall(m.on, name, data or {})
+			if not ok then debugPrint("feat:", key, name, tostring(err)) end
+		end
+	end
 end
 function SPECIAL.allyEvent(info)
 	local kudos = SPECIAL.ns.kudos
@@ -3723,6 +3742,7 @@ function SPECIAL.bgSystem(message)
 	if match then match.caps = (match.caps or 0) + 1 end
 	debugPrint("flag capture: ours")
 	announce("FLAG CAPTURED!", "rank", 5)
+	SPECIAL.feat("flag")
 	if db.profile.doscreen then celebrate("rank", 5) end
 end
 
@@ -4678,6 +4698,7 @@ SPECIAL.ns.core = {
 	playerGUID = function() return playerGUID end,
 	inPvP = function() return inBG or inArena end,
 	rankNames = RANK_NAMES,
+	multiTexts = MULTI_TEXTS,
 	finishSetup = function(skipped)
 		db.global.setupDone, db.global.sharingShown, db.global.setup1Done = true, true, true
 		setAnchorUnlocked(false)

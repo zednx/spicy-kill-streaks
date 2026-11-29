@@ -194,7 +194,7 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
@@ -814,7 +814,7 @@ step("sound board plays", function() for _, e in ipairs(ns.core.special.soundBoa
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -1829,6 +1829,40 @@ step("guild board: two of our characters with the same first name each keep thei
   UnitGUID, UnitName = savedGUID, savedName
   GetNumGuildMembers, GetGuildRosterInfo = nil, nil
   login("Player-1-0001")
+end)
+step("records: bests per character, a NEW RECORD callout once, the page shows them", function()
+  local sp, R = ns.core.special, ns.records
+  ns.core.db().global.records = {}
+  local P = ns.core.db().profile
+  P.doscreen = true
+  local said = {}
+  local oldShow = ns.core.showText
+  ns.core.showText = function(t) said[#said + 1] = t end
+  -- a first streak of 4 sets the best quietly
+  for i = 1, 4 do sp.feat("kill", { victim = "Orcbro", streak = i }) end
+  assert(R.mine().streak.v == 4 and #said == 0, "the first best shouldn't be announced")
+  -- a new streak of 6: one callout, at 5
+  for i = 1, 6 do sp.feat("kill", { victim = i % 2 == 0 and "Orcbro" or "Grim", streak = i, multi = i == 6 and 2 or 0 }) end
+  local n = 0
+  for _, t in ipairs(said) do if t:find("NEW RECORD: best kill streak") then n = n + 1 end end
+  assert(n == 1, "expected one streak callout, got " .. n .. ": " .. table.concat(said, " | "))
+  sp.feat("kill", { victim = "Tauren", streak = 7, bigGame = 60, myLevel = 52, grudge = "nemesis" })
+  sp.feat("kudosGot", { count = 8, deed = "Rampage" })
+  sp.feat("death", { streak = 2, killer = "Grim" })
+  ns.core.showText = oldShow
+  local r = R.mine()
+  assert(r.streak.v == 7 and r.multi.v == 2 and r.bigGame.v == 60 and r.bigGame.mine == 52, "bests not kept")
+  assert(r.nemeses.v == 1 and r.grudges.v == 1 and r.kudosOne.v == 8 and r.deathStreak.v == 2, "counts not kept")
+  assert(R.top(r.victims) == "Orcbro" and R.top(r.killers) == "Grim", "rivals wrong")
+  -- the page: tiles and rows, the fresh one gold
+  clearShown()
+  ns.ui.open("records")
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  for _, want in ipairs({ "Best kill streak", "7", "TRIPLE", "NEW RECORD", "Most killed", "Orcbro", "+8", "at level 52", "Grim" }) do
+    assert(shown[want], "Records page lacks " .. want)
+  end
+  assert(next(R.mine().fresh) == nil, "opening the page should clear the gold")
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

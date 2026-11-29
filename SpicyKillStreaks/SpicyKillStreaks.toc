@@ -22,4 +22,5 @@ Friends.lua
 Kos.lua
 War.lua
 Preview.lua
+Records.lua
 PatchNotes.lua
