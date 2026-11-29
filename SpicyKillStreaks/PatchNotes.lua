@@ -12,7 +12,7 @@ ns.patchNotes = {
 			{ "Settings", "Search: find any setting from the box at the top of the menu" },
 			{ "Settings", "Voices as cards: hover one to see how complete it is" },
 			{ "Setup", "Classic or Modern: just the announcer, or everything. Pick in the setup, switch any time" },
-			{ "Setup", "A new setup, with a step for the extras (Kudos, KOS list, At War and more)" },
+			{ "Setup", "A shorter setup: Classic or Modern, voice, effects and who sees your kills" },
 			{ "Settings", "A new menu: an icon for every page, grouped under Kill streaks, Social, PvP and More" },
 			{ "Settings", "Request help has its own page" },
 			{ "Settings", "Each page's cards in its own colour, with its icon by each heading" },

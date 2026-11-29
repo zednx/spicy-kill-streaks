@@ -2605,8 +2605,8 @@ local SETUP_W, SETUP_H = 920, 660
 local BANNER_H = 150
 local PAGE_TOP = BANNER_H + 96 -- below the banner, step line, title and subtitle
 local PAGE_W = SETUP_W - 60
-local SHARING_STEP = 5
-local setup, setupStep
+local SHARING_STEP = 4 -- (in the Modern flow)
+local setup, setupStep, finish
 local STEPS = {}
 
 -- A card: title, a line of description, an optional sample line on top, a tick when selected
@@ -2794,8 +2794,8 @@ STEPS[3] = {
 	primary = "Next",
 	hint = "Drag the text somewhere else later with /sks unlock.",
 	build = function(page)
-		local presets = core().presets
-		local presetCards = cardRow(page, #presets, 0, 90, 200)
+		local levels = BUNDLES.effects.options
+		local levelCards = cardRow(page, #levels, 0, 90, 170)
 		-- Two rows of fonts (Expressway only when Daylight UI is installed)
 		local fontKeys, fontCards = {}, {}
 		for r, row in ipairs(FONT_ROWS) do
@@ -2811,17 +2811,13 @@ STEPS[3] = {
 		end
 		return function()
 			local p = P()
-			for i, b in ipairs(presetCards) do
-				local preset = presets[i]
-				local match = (p.doscreen and true or false) == preset.screen
-				for key, value in pairs(preset.fx) do
-					if (p.fx[key] and true or false) ~= value then match = false end
-				end
-				setCard(b, { title = preset.name, desc = preset.desc }, match)
+			local picked = BUNDLES.effects.get()
+			for i, b in ipairs(levelCards) do
+				local key, name = levels[i][1], levels[i][2]
+				setCard(b, { title = name, desc = BUNDLES.effects.notes[key] }, picked == key)
 				b:SetScript("OnClick", function()
-					for key, value in pairs(preset.fx) do p.fx[key] = value end
-					p.doscreen = preset.screen
-					core().preview("rank")
+					BUNDLES.effects.set(key)
+					if key ~= "off" then core().preview(key == "max" and "big" or "rank") end
 					setup.refresh()
 				end)
 			end
@@ -2842,102 +2838,24 @@ STEPS[3] = {
 	end,
 }
 
-local CALLOUTS = {
-	{ key = "doheadshot", title = "Headshot", desc = "Your first kill of a streak (First Blood once a day)" },
-	{ key = "doretribution", title = "Retribution", desc = "Kill someone who killed you in the last hour" },
-	{ key = "docomeback", title = "Comeback", desc = "It's a surprise." },
-	{ key = "dogank", title = "Shame ganks", desc = "You kill a grey-level player" },
-	{ key = "doganked", title = "Got ganked", desc = "A player 10+ levels above you kills you" },
-	{ key = "dopancake", title = "Pancake", desc = "Falling or drowning, yours or a friend's" },
-}
-local CLASSIC_CALLOUTS = {
-	{ key = "doheadshot", title = "Headshot", desc = "Your first kill of a streak (First Blood once a day)" },
-	{ key = "doretribution", title = "Retribution", desc = "Kill someone who killed you in the last hour" },
-	{ key = "dopancake", title = "Pancake", desc = "Falling or drowning" },
-}
-local QUIET = {
-	{ key = "mutebg", title = "Battlegrounds" }, { key = "mutedungeon", title = "Dungeons" }, { key = "muteraid", title = "Raids" },
-}
-STEPS[4] = {
-	title = "Callouts",
-	subtitle = "All on by default. Click any you'd rather switch off.",
-	primary = "Next",
-	hint = "Quiet in: no sounds there (text and effects still show).",
-	build = function(page)
-		local top = cardRow(page, 3, 0, 96, 270)
-		local bottom = cardRow(page, 3, 108, 96, 270)
-		local quiet = cardRow(page, 3, 232, 56, 200)
-		local label = pageText(page, "|cffa89c90Keep quiet in|r", 212, "GameFontNormalSmall")
-		label:SetPoint("TOP", page, "TOP", 0, -214)
-		return function()
-			local p = P()
-			local list = ui.mode() == "classic" and CLASSIC_CALLOUTS or CALLOUTS
-			for i, b in ipairs({ top[1], top[2], top[3], bottom[1], bottom[2], bottom[3] }) do
-				local c = list[i]
-				b:SetShown(c ~= nil)
-				if c then
-					setCard(b, { title = c.title, desc = c.desc, badge = p[c.key] and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, p[c.key])
-					b:SetScript("OnClick", function() p[c.key] = not p[c.key] setup.refresh() end)
-				end
-			end
-			for i, b in ipairs(quiet) do
-				local q = QUIET[i]
-				setCard(b, { title = q.title }, p[q.key])
-				b.title:SetPoint("TOP", b, "TOP", 0, -18)
-				b:SetScript("OnClick", function() p[q.key] = not p[q.key] setup.refresh() end)
-			end
-		end
-	end,
-}
-
 STEPS[5] = {
-	title = "Better with friends",
-	subtitle = "When a party member, guildmate or friend with the addon goes on a spree, your screen lights up too.",
+	title = "Who sees your kills?",
+	subtitle = "Party members, guildmates and friends with the addon light up when you go on a spree, and you see theirs.",
 	primary = "Next",
-	hint = "Only players running Spicy Kill Streaks see anything. Switch them all off to share nothing.",
+	hint = "Only players running Spicy Kill Streaks see anything. Just me shares nothing.",
 	build = function(page)
-		local cards = cardRow(page, 3, 10, 170, 260)
-		local info = {
-			{ key = "shareparty", title = "Share with my party", desc = "Also raids, battlegrounds and arenas" },
-			{ key = "shareguild", title = "Share with my guild", desc = "And join this month's guild board of top killers" },
-			{ key = "sharefriends", title = "Share with my friends", desc = "Friends list, and Battle.net friends on your realm" },
-		}
+		local options = BUNDLES.who.options
+		local cards = cardRow(page, #options, 10, 150, 210)
 		return function()
-			local sync = P().sync
+			local picked = BUNDLES.who.get()
 			for i, b in ipairs(cards) do
-				local c = info[i]
-				setCard(b, { title = c.title, desc = c.desc, sample = sync[c.key] and "ON" or "OFF", sampleSize = 26,
-					sampleColor = sync[c.key] and { 0.35, 1, 0.48 } or { 0.66, 0.61, 0.56 } }, sync[c.key])
-				b:SetScript("OnClick", function() sync[c.key] = not sync[c.key] setup.refresh() end)
-			end
-		end
-	end,
-}
-
--- Modern only: the newer features, all on to start with
-local EXTRAS = {
-	{ path = { "kudos", "give" }, title = "Kudos", desc = "React to friends' kills with emoji, and get reactions to yours" },
-	{ path = { "kos", "enabled" }, title = "KOS list", desc = "Players who keep killing you, nemeses and payback" },
-	{ path = { "war", "enabled" }, title = "At War", desc = "Guild wars declared by your officers, with Scoville" },
-	{ path = { "aid", "enabled" }, title = "Request help", desc = "\"Need help!\" for your guild when a player kills you" },
-	{ path = { nil, "dobiggame" }, title = "Big Game Hunter", desc = "Kill a player 10+ levels above you" },
-	{ path = { nil, "dobgsummary" }, title = "Match summary", desc = "Your killing blows and best streak after a battleground" },
-}
-STEPS[7] = {
-	title = "The extras",
-	subtitle = "All on. Click any you'd rather switch off.",
-	primary = "Next",
-	hint = "Each one has its own page in /sks.",
-	build = function(page)
-		local cards = cardRow(page, 3, 0, 110, 270)
-		for _, b in ipairs(cardRow(page, 3, 124, 110, 270)) do cards[#cards + 1] = b end
-		return function()
-			for i, b in ipairs(cards) do
-				local e = EXTRAS[i]
-				local t = e.path[1] and P()[e.path[1]] or P()
-				local on = t[e.path[2]] and true or false
-				setCard(b, { title = e.title, desc = e.desc, badge = on and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, on)
-				b:SetScript("OnClick", function() t[e.path[2]] = not on setup.refresh() end)
+				local key, name = options[i][1], options[i][2]
+				setCard(b, { title = name, desc = BUNDLES.who.notes[key], badge = key == "guild" and "|cffffd100Recommended|r" or nil },
+					picked == key)
+				b:SetScript("OnClick", function()
+					BUNDLES.who.set(key)
+					setup.refresh()
+				end)
 			end
 		end
 	end,
@@ -2949,8 +2867,26 @@ STEPS[6] = {
 	primary = "Done",
 	hint = "Made by Spicy Bubbletea (Horde, WoW Forever PvP). Ideas or bugs? Send me a message in game.",
 	build = function(page)
-		local cards = cardRow(page, 3, 10, 170, 260)
+		local cards = cardRow(page, 3, 0, 150, 260)
+		-- Modern: the callouts and extras are all on; a way to change them
+		local note = pageText(page, "", 168, "GameFontHighlight")
+		note:SetTextColor(0.85, 0.80, 0.75)
+		local function goTo(id)
+			finish(false)
+			ui.open(id)
+		end
+		local links = {
+			makeButton(page, "Callouts", function() goTo("announcer") end, "secondary", 150, 30),
+			makeButton(page, "Kudos", function() goTo("kudos") end, "secondary", 150, 30),
+			makeButton(page, "KOS list", function() goTo("kos") end, "secondary", 150, 30),
+			makeButton(page, "At War", function() goTo("war") end, "secondary", 150, 30),
+		}
+		for i, b in ipairs(links) do b:SetPoint("TOP", page, "TOP", (i - 2.5) * 162, -200) end
 		return function()
+			local modern = ui.mode() ~= "classic"
+			note:SetText(modern and "Every callout and extra is on: Kudos, the KOS list, At War, Request help and more. Change any of them here or in /sks."
+				or "")
+			for _, b in ipairs(links) do b:SetShown(modern) end
 			local info = ui.mode() == "classic" and {
 				{ title = "Settings", desc = "All of the announcer's settings, on one page", sample = "/sks", sampleColor = COLORS.gold },
 				{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
@@ -2971,12 +2907,12 @@ STEPS[6] = {
 
 -- The steps for each mode (numbers in STEPS)
 local FLOWS = {
-	modern = { 1, 2, 3, 4, 5, 7, 6 },  -- mode, voice, flair, callouts, sharing, extras, ready
-	classic = { 1, 2, 3, 4, 6 },       -- mode, voice, flair, callouts, ready
+	modern = { 1, 2, 3, 5, 6 },  -- mode, voice, flair, who sees my kills, ready
+	classic = { 1, 2, 3, 6 },    -- mode, voice, flair, ready
 }
 local function flow() return FLOWS[ui.mode()] end
 
-local function finish(skipped)
+finish = function(skipped)
 	setup:Hide()
 	core().finishSetup(skipped)
 end

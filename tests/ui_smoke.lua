@@ -775,6 +775,32 @@ step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboya
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
 for n = 1, 6 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
 step("setup at sharing", function() ns.ui.openSetup(true) end)
+step("the setup: four steps then done; who sees my kills sets sharing; done links to the pages", function()
+  local P = ns.core.db().profile
+  local function shown(text)
+    for i = #FONTSTRINGS, 1, -1 do if FONTSTRINGS[i].__text == text then return FONTSTRINGS[i] end end
+  end
+  ns.ui.setMode("modern")
+  ns.ui.openSetup()
+  ns.ui.setupStep(4)
+  assert(shown("Who sees your kills?"), "step 4 isn't Who sees your kills")
+  local party = shown("Party")
+  assert(party and party.__parent.__scripts.OnClick, "no Party card")
+  party.__parent.__scripts.OnClick(party.__parent)
+  assert(P.sync.shareparty and not P.sync.shareguild, "Party didn't set sharing")
+  local guild = shown("Party & guild")
+  guild.__parent.__scripts.OnClick(guild.__parent)
+  assert(P.sync.shareguild, "Party & guild didn't set sharing")
+  ns.ui.setupStep(9)
+  assert(shown("S T E P   5   O F   5"), "Modern should have 5 steps")
+  local kos = shown("KOS list")
+  for i = #FONTSTRINGS, 1, -1 do
+    local fs = FONTSTRINGS[i]
+    if fs.__text == "KOS list" and fs.__parent and fs.__parent.__scripts.OnClick then kos = fs.__parent break end
+  end
+  kos.__scripts.OnClick(kos)
+  assert(ns.ui.current == "kos", "Done's KOS list link didn't open the page")
+end)
 local mini = rawget(_G, "SpicyKillStreaksMinimapButton")
 step("minimap left click", function() mini.__scripts.OnClick(mini, "LeftButton") end)
 step("minimap right click menu", function() mini.__scripts.OnClick(mini, "RightButton"); assert(rawget(_G, "SpicyKillStreaksMinimapMenu").__shown) end)
