@@ -1177,8 +1177,8 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	local cards = {}
 	local W = ns.war
 	local c = newCard(nil)
-	c:add(para("Take your guild to war with another guild. Every kill of one of their members earns you "
-		.. "|cffff8a4aScoville|r and counts for your guild.", 14), 1)
+	c:add(para("Pick a fight with another guild. Every one of theirs you kill earns you |cffff8a4aScoville|r "
+		.. "and a point for your guild.", 14), 1)
 	cards[#cards + 1] = c
 	if not W then return cards end
 
@@ -1191,27 +1191,26 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	end
 	c = newCard("How it works")
 	rows(c, {
-		{ "Declaring", "Officers (the Guild Master and the rank below) declare war on a guild: target one of its "
-			.. "members, or type the guild's name. A war can have a |cffffd100kill target|r (\"first to 100\") and a "
-			.. "|cffffd100length|r (1 to 14 days)." },
-		{ "Ending", "Whichever comes first: the kill target, the end time, or an officer ending it. The result "
-			.. "(|cff66d973VICTORY|r, defeat or a draw) goes to chat, and the war to Past wars." },
-		{ "Your kills", "Each kill of one of their members earns you Scoville (below) and adds one to your guild's "
-			.. "kills in that war. Their kills of your guild count for them." },
-		{ "Alerts", "Meet one of them (your target, mouseover or a nameplate) and you're warned, with a sound: "
-			.. "|cffff5544AT WAR: Grim of Bad Company nearby!|r Their tooltip says so too." },
-		{ "What it needs", "\"Share with my guild\" on (Friends page). Guildmates need Spicy Kill Streaks 1.15.0 or "
-			.. "newer to take part. Nothing is shared from battlegrounds or arenas." },
+		{ "Starting one", "Your GM or an officer declares war on a guild. Target one of their members, "
+			.. "or just type the guild name. They can set a kill goal, a time limit, or both." },
+		{ "Winning", "First to the kill goal wins. If time runs out, the most kills wins. "
+			.. "Officers can also call it off. Old wars are kept under Past wars." },
+		{ "Kills", "Every kill on them gives you Scoville and adds to your guild's score. "
+			.. "Every time they kill one of you, that's a point for them." },
+		{ "Alerts", "Spot one of them nearby and you'll get a warning and a sound: "
+			.. "|cffff5544AT WAR: Grim of Bad Company nearby!|r You'll see it on their tooltip too." },
+		{ "Setup", "Turn on \"Share with my guild\" on the Friends page. Your guildmates need "
+			.. "Spicy Kill Streaks 1.15.0 or newer. Battlegrounds don't count." },
 	})
 	cards[#cards + 1] = c
 
 	c = newCard("Scoville per kill")
 	rows(c, {
-		{ "|cffff8a4a+10|r", "Every kill of a member of a guild you're at war with" },
-		{ "|cffff8a4a+5|r", "More if they're on your KOS list" },
-		{ "|cffff8a4a+10|r", "More if they're 10+ levels above you" },
-		{ "|cffff8a4a+2|r", "Only this for the same player again within 10 minutes" },
-		{ "|cff9a8f86 0|r", "Grey-level players (ganks) earn nothing" },
+		{ "|cffff8a4a+10|r", "for every kill" },
+		{ "|cffff8a4a+5|r", "bonus if they're on your KOS list" },
+		{ "|cffff8a4a+10|r", "bonus if they're 10+ levels above you" },
+		{ "|cffff8a4a+2|r", "if you kill the same player again within 10 minutes" },
+		{ "|cff9a8f86 0|r", "for greys. Ganking gets you nothing" },
 	})
 	cards[#cards + 1] = c
 
@@ -1230,14 +1229,14 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		name:SetText("|cff" .. tier[3] .. tier[1] .. "|r")
 		c:add({ frame = f, height = 62, fit = function(w) name:SetWidth(w - 4) return 62 end }, 0.2)
 	end
-	c:add(para("Your Scoville is your own (this character), one total per war. Each new tier gets a callout.", 12, COLORS.muted), 1)
+	c:add(para("Scoville is per character and per war. You get a callout every time you hit a new tier.", 12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 	if not S().guildName() then
 		c:add(para("Join a guild to go to war.", 12, COLORS.muted), 1)
 		return cards
 	end
 	if not P().sync.shareguild then
-		c:add(para("|cffff8a4aWars need \"Share with my guild\" on (Friends page)|r, to hear about them and share your kills.", 12), 1)
+		c:add(para("|cffff8a4aTurn on \"Share with my guild\" (Friends page) to take part in wars.|r", 12), 1)
 	end
 
 	local function wtoggle(key, label, desc)
@@ -1245,7 +1244,7 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	end
 	c = newCard("Settings")
 	c:add(wtoggle("enabled", "At War", "Wars, Scoville and alerts"), 0.5)
-	c:add(wtoggle("sightings", "Sighting alerts", "When you meet a member of a guild you're at war with"), 0.5)
+	c:add(wtoggle("sightings", "Sighting alerts", "When one of them is nearby"), 0.5)
 	c:add(wtoggle("resting", "Alerts in cities and inns", nil), 0.5)
 	if ns.kos then
 		local list, order = { none = "None" }, { "none" }
@@ -1263,8 +1262,8 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	c = newCard("Declare war")
 	if W.iAmOfficer() then
 		local name, target = W.targetGuild() or "", ""
-		c:add(edit("Guild (or target one of its members)", function() return name end, function(v) name = v or "" end), 0.5)
-		c:add(edit("Kill target (blank: none)", function() return target end, function(v) target = v or "" end), 0.25)
+		c:add(edit("Guild name (or target one of them)", function() return name end, function(v) name = v or "" end), 0.5)
+		c:add(edit("Kill goal (optional)", function() return target end, function(v) target = v or "" end), 0.25)
 		local days = { ["0"] = "Until ended", ["1"] = "1 day", ["3"] = "3 days", ["7"] = "7 days", ["14"] = "14 days" }
 		c:add(dropdown("Lasts", days, { "0", "1", "3", "7", "14" }, function() return tostring(warDays) end,
 			function(v) warDays = tonumber(v) or 0 end), 0.25)
@@ -1273,17 +1272,17 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 			if not ok then core().chat("Not declared: " .. tostring(why) .. ".") end
 			C_Timer.After(0, function() ui.show("war", true, true) end)
 		end, "primary"), 0.33)
-		c:add(para("The war ends when an officer ends it, or at its kill target or end time (whichever comes first).",
+		c:add(para("Leave the kill goal empty and pick \"Until ended\" for a war that runs until you call it off.",
 			12, COLORS.muted), 1)
 	else
-		c:add(para("Only officers (the Guild Master and the rank below) can declare or end a war.", 12, COLORS.muted), 1)
+		c:add(para("Only your GM and officers can start or end a war.", 12, COLORS.muted), 1)
 	end
 	cards[#cards + 1] = c
 
 	local wars = W.sortedActive()
 	if #wars == 0 then
 		c = newCard("Wars")
-		c:add(para("No wars right now. Peace... for now.", 12, COLORS.muted), 1)
+		c:add(para("No wars right now. Enjoy the peace while it lasts.", 12, COLORS.muted), 1)
 		cards[#cards + 1] = c
 	end
 	for _, item in ipairs(wars) do
@@ -1291,11 +1290,11 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 		c = newCard("At war with " .. w.name)
 		c:add(para("|cff66d973Us " .. (w.ours or 0) .. "|r  -  |cffff5544Them " .. (w.theirs or 0) .. "|r", 18), 0.5)
 		local terms = {}
-		if (tonumber(w.target) or 0) > 0 then terms[#terms + 1] = "first to " .. w.target end
+		if (tonumber(w.target) or 0) > 0 then terms[#terms + 1] = "First to " .. w.target end
 		if (tonumber(w.untilTime) or 0) > 0 then
-			terms[#terms + 1] = "ends " .. date("%d/%m %H:%M", w.untilTime)
+			terms[#terms + 1] = "Ends " .. date("%d/%m %H:%M", w.untilTime)
 		end
-		c:add(para(#terms > 0 and ("Ends at " .. table.concat(terms, " or ")) or "Until an officer ends it", 12, COLORS.muted), 0.5)
+		c:add(para(#terms > 0 and table.concat(terms, "  ·  ") or "No end date", 12, COLORS.muted), 0.5)
 		local mine = W.rep()[item.key] or 0
 		local tier, nextTier = W.tierOf(mine)
 		c:add(para("Your Scoville: |cffff8a4a" .. mine .. "|r  ·  |cffffd100" .. tier.name .. "|r"
