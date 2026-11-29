@@ -31,6 +31,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
+	announce = { 0.91, 0.33, 0.16 }, social = { 0.37, 0.71, 1 }, pvp = { 1, 0.29, 0.29 }, sounds = { 0.73, 0.55, 1 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -608,6 +609,209 @@ local function voicePicker(onPick)
 	}
 end
 
+-- A segmented choice (a bundle): one row of buttons, the picked one lit, a line under it saying
+-- what it does. get() returns the picked key, or nil when the settings are a mix of their own
+-- ("Custom"); note(key) returns the line.
+local function segmented(label, options, get, set, note)
+	local f = CreateFrame("Frame", nil, UIParent)
+	local top = 0
+	if label then
+		fieldLabel(f, label)
+		top = 16
+	end
+	local buttons = {}
+	local line = note and text(f, 12, COLORS.muted) or nil
+	local function refresh()
+		local picked = get()
+		for _, b in ipairs(buttons) do
+			local on = b.key == picked
+			if on then
+				b:SetBackdropColor(0.23, 0.10, 0.06, 1)
+				b.text:SetTextColor(1, 1, 1)
+			else
+				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
+				b.text:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+			end
+			b.under:SetShown(on)
+		end
+		if line then line:SetText(note(picked)) end
+	end
+	for i, o in ipairs(options) do
+		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
+		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+		b.key = o[1]
+		b.text = text(b, 13)
+		b.text:SetPoint("CENTER")
+		b.text:SetJustifyH("CENTER")
+		b.text:SetText(o[2])
+		b.under = b:CreateTexture(nil, "OVERLAY")
+		b.under:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		b.under:SetPoint("BOTTOMLEFT", 1, 1)
+		b.under:SetPoint("BOTTOMRIGHT", -1, 1)
+		b.under:SetHeight(2)
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.05)
+		b:SetScript("OnClick", function()
+			set(o[1])
+			refresh()
+			changed()
+		end)
+		buttons[i] = b
+	end
+	refresh()
+	return {
+		frame = f, refresh = refresh, label = label, desc = note and note(get()) or nil,
+		fit = function(width)
+			local w = (width - (#buttons - 1) * -1) / #buttons
+			for i, b in ipairs(buttons) do
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", f, "TOPLEFT", math.floor((i - 1) * (w - 1)), -top)
+				b:SetSize(math.floor(w), 30)
+			end
+			local h = top + 30
+			if line then
+				line:ClearAllPoints()
+				line:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(h + 8))
+				line:SetWidth(width)
+				h = h + 8 + math.max(14, line:GetStringHeight() or 14)
+			end
+			return h
+		end,
+	}
+end
+
+-- The bundles: one choice that sets a group of switches. A mix that matches none shows as Custom.
+local BUNDLES = {}
+BUNDLES.effects = {
+	options = { { "off", "Off" }, { "plain", "Plain" }, { "text", "Text" }, { "spicy", "Spicy" }, { "max", "Max" } },
+	levels = {
+		off = { screen = false }, plain = { screen = true, fancytext = false, sparkles = false, flash = false },
+		text = { screen = true, fancytext = true, sparkles = false, flash = false },
+		spicy = { screen = true, fancytext = true, sparkles = true, flash = false },
+		max = { screen = true, fancytext = true, sparkles = true, flash = true },
+	},
+	notes = {
+		off = "Nothing on screen. Sounds only.", plain = "Plain red lines, like the original announcer addons.",
+		text = "Animated callouts in your font, no sparkles or flash.", spicy = "Animated callouts and a sparkle burst.",
+		max = "Everything: animated callouts, a sparkle burst and the screen-edge flash.",
+	},
+}
+function BUNDLES.effects.get()
+	local p = P()
+	if not p.doscreen then return "off" end
+	for key, l in pairs(BUNDLES.effects.levels) do
+		if l.screen and (p.fx.fancytext and true or false) == l.fancytext and (p.fx.sparkles and true or false) == l.sparkles
+			and (p.fx.flash and true or false) == l.flash then return key end
+	end
+	return nil
+end
+function BUNDLES.effects.set(key)
+	local l, p = BUNDLES.effects.levels[key], P()
+	p.doscreen = l.screen
+	if l.screen then p.fx.fancytext, p.fx.sparkles, p.fx.flash = l.fancytext, l.sparkles, l.flash end
+	if key ~= "off" then core().preview(key == "max" and "big" or "rank") end
+end
+
+BUNDLES.who = {
+	options = { { "me", "Just me" }, { "party", "Party" }, { "guild", "Party & guild" }, { "all", "+ friends" } },
+	levels = { me = { false, false, false }, party = { true, false, false }, guild = { true, true, false }, all = { true, true, true } },
+	notes = {
+		me = "Nobody sees your kills, and you don't see anyone's.", party = "Your party sees your kills.",
+		guild = "Your party and guild see your kills, and you're on this month's guild board.",
+		all = "Your party, guild and friends on your realm see your kills.",
+	},
+}
+function BUNDLES.who.get()
+	local s = P().sync
+	for key, l in pairs(BUNDLES.who.levels) do
+		if (s.shareparty and true or false) == l[1] and (s.shareguild and true or false) == l[2]
+			and (s.sharefriends and true or false) == l[3] then return key end
+	end
+	return nil
+end
+function BUNDLES.who.set(key)
+	local l, s = BUNDLES.who.levels[key], P().sync
+	s.shareparty, s.shareguild, s.sharefriends = l[1], l[2], l[3]
+end
+
+-- Their kills on my screen: { feed, text, sound, deaths } for party / guild, and for friends
+BUNDLES.theirs = {
+	options = { { "chat", "Chat only" }, { "normal", "Normal" }, { "loud", "Loud" } },
+	levels = {
+		chat = { group = { true, false, false, true }, friends = { true, false, false, true } },
+		normal = { group = { true, true, false, true }, friends = { true, false, false, true } },
+		loud = { group = { true, true, true, true }, friends = { true, false, true, true } },
+	},
+	notes = {
+		chat = "Their kills and deaths show as a line in chat.",
+		normal = "Their kills and deaths show in chat and as combat text (friends': chat only).",
+		loud = "In chat, as combat text and with their sounds (friends': chat and sounds).",
+	},
+}
+local SOURCE_KEYS = { "feed", "text", "sound", "deaths" }
+function BUNDLES.theirs.get()
+	local s = P().sync
+	for key, l in pairs(BUNDLES.theirs.levels) do
+		local match = true
+		for _, who in ipairs({ "party", "guild", "friends" }) do
+			local want = who == "friends" and l.friends or l.group
+			for i, k in ipairs(SOURCE_KEYS) do
+				if (s[who][k] and true or false) ~= want[i] then match = false end
+			end
+		end
+		if match then return key end
+	end
+	return nil
+end
+function BUNDLES.theirs.set(key)
+	local l, s = BUNDLES.theirs.levels[key], P().sync
+	for _, who in ipairs({ "party", "guild", "friends" }) do
+		local want = who == "friends" and l.friends or l.group
+		for i, k in ipairs(SOURCE_KEYS) do s[who][k] = want[i] end
+	end
+end
+
+BUNDLES.callouts = {
+	options = { { "classic", "Classic" }, { "all", "All the spice" }, { "custom", "Custom" } },
+	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
+	extra = { "dobiggame", "docomeback", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" },
+	notes = {
+		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
+		all = "Everything: also Big Game Hunter, ganks, comebacks, flag sounds and the match summary.",
+		custom = "Your own mix: pick each one under More options.",
+	},
+}
+function BUNDLES.callouts.get()
+	local p, allOn, extraOff = P(), true, true
+	for _, k in ipairs(BUNDLES.callouts.classic) do if not p[k] then allOn = false end end
+	for _, k in ipairs(BUNDLES.callouts.extra) do if p[k] then extraOff = false else allOn = false end end
+	local classicOn = true
+	for _, k in ipairs(BUNDLES.callouts.classic) do if not p[k] then classicOn = false end end
+	if allOn then return "all" end
+	if classicOn and extraOff then return "classic" end
+	return "custom"
+end
+function BUNDLES.callouts.set(key)
+	local p = P()
+	if key == "custom" then
+		foldOpen[foldKey("announcer", "Callouts")] = true
+		C_Timer.After(0, function() ui.show("announcer", true, true) end)
+		return
+	end
+	for _, k in ipairs(BUNDLES.callouts.classic) do p[k] = true end
+	for _, k in ipairs(BUNDLES.callouts.extra) do p[k] = (key == "all") end
+end
+
+-- A bundle as a control
+local function bundle(name, label)
+	local b = BUNDLES[name]
+	return segmented(label, b.options, b.get, b.set, function(key)
+		return key and b.notes[key] or "Custom: your own mix, under More options."
+	end)
+end
+
 local function sortedKeys(list, first)
 	local keys = {}
 	for key in pairs(list) do if key ~= first then keys[#keys + 1] = key end end
@@ -926,7 +1130,7 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	cards[#cards + 1] = c
 
 	c = newCard("Go to")
-	for _, go in ipairs({ { "announcer", "Callouts" }, { "sound", "Sound" }, { "screen", "Screen" }, { "friends", "Friends" },
+	for _, go in ipairs({ { "sound", "Voice" }, { "announcer", "Callouts" }, { "screen", "Look" }, { "friends", "Sharing" },
 		{ "kudos", "Kudos" }, { "kos", "KOS list" }, { "war", "At War" }, { "board", "Guild board" } }) do
 		c:add(button(go[2], function() ui.show(go[1]) end), 0.25)
 	end
@@ -946,23 +1150,22 @@ sections[#sections + 1] = { id = "announcer", label = "Announcer", hint = "Callo
 	end
 	cards[#cards + 1] = c
 
+	-- Callouts: one choice (a bundle), each switch under More options
 	c = newCard("Callouts")
-	c:add(ptoggle("doheadshot", "Headshot", "Your first kill of a streak"), 0.5)
-	c:add(ptoggle("dofirstblood", "First Blood", "Your first kill of the day"), 0.5)
-	c:add(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
-	c:add(ptoggle("dobiggame", "Big Game Hunter", "Killing a player 10+ levels above you"), 0.5)
+	c:add(bundle("callouts", nil), 1)
+	c:more(para("|cffffd100KILLS|r", 11), 1)
+	c:more(ptoggle("doheadshot", "Headshot", "Your first kill of a streak"), 0.5)
+	c:more(ptoggle("dofirstblood", "First Blood", "Your first kill of the day"), 0.5)
+	c:more(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
+	c:more(ptoggle("dobiggame", "Big Game Hunter", "Killing a player 10+ levels above you"), 0.5)
 	c:more(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
 	c:more(ptoggle("docomeback", "Comeback", "A surprise"), 0.5)
-	cards[#cards + 1] = c
-
-	c = newCard("Ganks")
-	c:add(ptoggle("dogank", "Shame ganks", "Killing a grey-level player (worth no honor)"), 0.5)
-	c:add(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
-	cards[#cards + 1] = c
-
-	c = newCard("Battlegrounds")
-	c:add(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
-	c:add(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
+	c:more(para("|cffffd100GANKS|r", 11), 1)
+	c:more(ptoggle("dogank", "Shame ganks", "Killing a grey-level player (worth no honor)"), 0.5)
+	c:more(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
+	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
+	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
+	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
@@ -1041,18 +1244,20 @@ sections[#sections + 1] = { id = "screen", label = "Screen", hint = "Text, effec
 		function(v) P().kstext = v end), 1)
 	cards[#cards + 1] = c
 
+	-- Effects: one choice (a bundle); the font and size stay out, the rest under More options
 	c = newCard("Effects")
-	c:add(fxtoggle("fancytext", "Animated text", "Off: simple red lines, like the original addon"), 1)
+	c:add(bundle("effects", nil), 1)
 	local choices = S().fontChoices()
 	c:add(dropdown("Font", choices, sortedKeys(choices, "impact"), function() return P().fx.font end,
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
-	c:add(fxtoggle("sparkles", "Sparkle burst", "Bigger for new ranks and multikills"), 1)
+	c:more(fxtoggle("fancytext", "Animated text", "Off: simple red lines, like the original addon"), 1)
+	c:more(fxtoggle("sparkles", "Sparkle burst", "Bigger for new ranks and multikills"), 1)
 	c:more(dropdown("Sparkles", SPARKLES, SPARKLE_ORDER, function() return P().fx.sparklestyle end,
 		function(v) P().fx.sparklestyle = v end), 0.5)
 	c:more(slider("How many", 5, 80, 1, function() return P().fx.sparklecount end,
 		function(v) P().fx.sparklecount = v end), 0.5)
-	c:add(fxtoggle("flash", "Screen-edge flash", "On multikills and big streaks"), 1)
+	c:more(fxtoggle("flash", "Screen-edge flash", "On multikills and big streaks"), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Position")
@@ -1138,25 +1343,29 @@ end }
 
 sections[#sections + 1] = { id = "friends", label = "Friends", hint = "Party, guild and friends", build = function()
 	local cards = {}
-	local c = newCard("Share my kills and deaths with")
-	c:add(synctoggle({ "shareparty" }, "My party", "Also raids, battlegrounds and arenas"), 0.5)
-	c:add(synctoggle({ "shareguild" }, "My guild", "And join this month's guild board"), 0.5)
-	c:add(synctoggle({ "sharefriends" }, "My friends",
-		"Friends list, and Battle.net friends on your realm and faction"), 1)
-	c:add(para("Only players running Spicy Kill Streaks see anything. Switch them all off to share nothing. "
-		.. "Battlegrounds and arenas are just for you: nothing is shared from them (Kudos included), "
-		.. "and they don't count on the guild board.", 12, COLORS.muted), 1)
-	cards[#cards + 1] = c
-
-	for _, who in ipairs({ { "party", "Party members' kills" }, { "guild", "Guild members' kills" },
-		{ "friends", "Friends' kills" } }) do
-		c = newCard(who[2])
-		c:add(synctoggle({ who[1], "feed" }, "Chat feed", nil), 0.25)
-		c:add(synctoggle({ who[1], "text" }, "Combat text", nil), 0.25)
-		c:add(synctoggle({ who[1], "sound" }, "Sounds", nil), 0.25)
-		c:add(synctoggle({ who[1], "deaths" }, "Their deaths", nil), 0.25)
-		cards[#cards + 1] = c
+	-- Sharing: two choices (bundles); every switch under More options
+	local c = newCard("Sharing")
+	c:add(segmented("Who sees my kills", BUNDLES.who.options, BUNDLES.who.get, BUNDLES.who.set), 1)
+	c:add(segmented("Their kills on my screen", BUNDLES.theirs.options, BUNDLES.theirs.get, BUNDLES.theirs.set,
+		function()
+			local who, theirs = BUNDLES.who.get(), BUNDLES.theirs.get()
+			local first = who and BUNDLES.who.notes[who] or "You share your own mix."
+			if who == "me" then return first end
+			return first .. " " .. (theirs and BUNDLES.theirs.notes[theirs] or "Their kills show your own mix.")
+		end), 1)
+	c:add(para("Only players running Spicy Kill Streaks see anything.", 12, COLORS.muted), 1)
+	c:more(para("|cffffd100SHARE WITH|r", 11), 1)
+	c:more(synctoggle({ "shareparty" }, "My party", "Also raids"), 0.34)
+	c:more(synctoggle({ "shareguild" }, "My guild", "And the guild board"), 0.33)
+	c:more(synctoggle({ "sharefriends" }, "My friends", "On your realm and faction"), 0.33)
+	for _, who in ipairs({ { "party", "PARTY MEMBERS' KILLS" }, { "guild", "GUILD MEMBERS' KILLS" }, { "friends", "FRIENDS' KILLS" } }) do
+		c:more(para("|cffffd100" .. who[2] .. "|r", 11), 1)
+		c:more(synctoggle({ who[1], "feed" }, "Chat feed", nil), 0.25)
+		c:more(synctoggle({ who[1], "text" }, "Combat text", nil), 0.25)
+		c:more(synctoggle({ who[1], "sound" }, "Sounds", nil), 0.25)
+		c:more(synctoggle({ who[1], "deaths" }, "Their deaths", nil), 0.25)
 	end
+	cards[#cards + 1] = c
 
 	c = newCard("Request help")
 	local function atoggle(key, label, desc)
@@ -1785,20 +1994,41 @@ end }
 -- ---------------------------------------------------------------------------------------------
 -- Window
 -- ---------------------------------------------------------------------------------------------
+-- The menu's pages that hold others as tabs. A tab is still its own page (ui.show("kos") opens
+-- PvP on its KOS list tab), so everything that opens a page keeps working.
+local TAB_GROUPS = {
+	{ id = "announce", label = "Announcer", icon = "announcer", tabs = { { "sound", "Voice" }, { "announcer", "Callouts" }, { "screen", "Look" } } },
+	{ id = "social", label = "Social", icon = "friends", tabs = { { "friends", "Sharing" }, { "kudos", "Kudos" }, { "board", "Board" } } },
+	{ id = "pvp", label = "PvP", icon = "war", tabs = { { "kos", "KOS list" }, { "war", "At War" } } },
+	{ id = "sounds", label = "Sounds", icon = "soundboard", tabs = { { "soundboard", "Sound board" }, { "extras", "Extras" } } },
+}
+local sectionById = {}
+for _, s in ipairs(sections) do sectionById[s.id] = s end
+for _, g in ipairs(TAB_GROUPS) do
+	g.parent = true
+	g.tabIds = {}
+	for _, t in ipairs(g.tabs) do
+		local child = sectionById[t[1]]
+		if child then
+			child.tabOf, child.tabLabel = g.id, t[2]
+			g.tabIds[#g.tabIds + 1] = t[1]
+		end
+	end
+	sections[#sections + 1] = g
+	sectionById[g.id] = g
+end
+local lastTab = {} -- group id -> the tab it was last on
+
 local pages = {} -- section id -> content frame (built once; "dynamic" sections are rebuilt)
 
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
 local NAV_GROUPS = {
-	{ nil, { "home" } },
-	{ "ANNOUNCER", { "announcer", "sound", "screen" } },
-	{ "SOCIAL", { "friends", "kudos", "board" } },
-	{ "PVP", { "kos", "war" } },
-	{ "MORE", { "extras", "soundboard", "about" } },
+	{ nil, { "home", "announce", "social", "pvp", "sounds", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
 local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
-	{ "MORE", { "soundboard", "about" } },
+	{ "MORE", { "sounds", "about" } },
 }
 local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 
@@ -1849,6 +2079,42 @@ local function buildPage(section)
 	-- The page's colour: a strip down each card, its icon by each title, a wash on the intro card
 	local tint = NAV_TINT[section.id] or COLORS.muted
 	content.labels = {}
+	-- A tab: the row of its group's tabs on top
+	if section.tabOf then
+		local group = sectionById[section.tabOf]
+		local x = 0
+		for _, tabId in ipairs(group.tabIds) do
+			local child = sectionById[tabId]
+			local tab = CreateFrame("Button", nil, content, "BackdropTemplate")
+			tab:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+			local on = tabId == section.id
+			tab.text = text(tab, 14, on and { 1, 1, 1 } or COLORS.muted)
+			tab.text:SetPoint("CENTER")
+			tab.text:SetText(child.tabLabel)
+			local w = math.max(110, (tab.text:GetStringWidth() or 60) + 40)
+			tab:SetSize(w, 34)
+			tab:SetPoint("TOPLEFT", x, 0)
+			if on then
+				tab:SetBackdropColor(COLORS.panel[1], COLORS.panel[2], COLORS.panel[3], 1)
+				tab:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+				local under = tab:CreateTexture(nil, "OVERLAY")
+				local tint = NAV_TINT[tabId] or COLORS.accent
+				under:SetColorTexture(tint[1], tint[2], tint[3], 1)
+				under:SetPoint("BOTTOMLEFT", 1, 1)
+				under:SetPoint("BOTTOMRIGHT", -1, 1)
+				under:SetHeight(2)
+			else
+				tab:SetBackdropColor(0, 0, 0, 0)
+				tab:SetBackdropBorderColor(0, 0, 0, 0)
+				local hl = tab:CreateTexture(nil, "HIGHLIGHT")
+				hl:SetAllPoints()
+				hl:SetColorTexture(1, 1, 1, 0.05)
+				tab:SetScript("OnClick", function() ui.show(tabId) end)
+			end
+			x = x + w + 4
+		end
+		y = y + 34 + 12
+	end
 	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id), page = section.id,
 		labels = content.labels }
 	for _, card in ipairs(cards) do
@@ -1892,11 +2158,17 @@ function ui.refreshWar()
 end
 
 function ui.show(id, rebuild, keepScroll)
+	-- A page of tabs opens on the tab it was last on (or its first)
+	local group = sectionById[id]
+	if group and group.parent then id = lastTab[group.id] or group.tabIds[1] end
+	local s = sectionById[id]
+	if s and s.tabOf then lastTab[s.tabOf] = id end
 	local scrolled = keepScroll and scroll and scroll:GetVerticalScroll() or 0
 	current = id
 	ui.current = id
 	closePopup()
-	for _, b in ipairs(navButtons) do styleNav(b, b.id == id) end
+	local navId = s and s.tabOf or id
+	for _, b in ipairs(navButtons) do styleNav(b, b.id == navId) end
 	setPreviewFor(id)
 	for _, page in pairs(pages) do page:Hide() end
 	for _, s in ipairs(sections) do
@@ -2022,6 +2294,7 @@ local function buildWindow()
 		local function place(s)
 			navButton(menu, s):SetPoint("TOPLEFT", 8, -y)
 			placed[s.id], menu.pages[s.id] = true, true
+			for _, tabId in ipairs(s.tabIds or {}) do menu.pages[tabId] = true end
 			y = y + NAV_STEP
 		end
 		for _, group in ipairs(groups) do
@@ -2038,7 +2311,7 @@ local function buildWindow()
 				menu.bottom = navButton(menu, s)
 				menu.bottom:SetPoint("BOTTOMLEFT", 8, 12)
 				menu.pages[s.id] = true
-			elseif extras and not placed[s.id] and not s.classicOnly then
+			elseif extras and not placed[s.id] and not s.classicOnly and not s.tabOf and not s.parent then
 				place(s) -- (a page not in a group yet: at the end of the list)
 			end
 		end
@@ -2118,7 +2391,7 @@ function ui.searchIndex()
 	searchIndex = {}
 	local menu = win and win.menus and win.menus[ui.mode()]
 	for _, s in ipairs(sections) do
-		if s.id ~= "news" and (not menu or menu.pages[s.id]) then
+		if s.id ~= "news" and s.build and (not menu or menu.pages[s.id]) then
 			local ok, cards = pcall(s.build)
 			if ok and type(cards) == "table" then
 				for _, card in ipairs(cards) do
@@ -2127,7 +2400,8 @@ function ui.searchIndex()
 						local label = plain(item.label)
 						-- (short buttons like "Play" or "Lock" only add noise)
 						if label ~= "" and not (item.button and #label < 8) then
-							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = s.label, label = item.label,
+							local where = s.tabOf and (sectionById[s.tabOf].label .. ": " .. s.tabLabel) or s.label
+							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = where, label = item.label,
 								text = label, desc = plain(item.desc), card = card.title, more = item.more }
 						end
 					end

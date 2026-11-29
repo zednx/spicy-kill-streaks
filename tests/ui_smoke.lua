@@ -178,12 +178,22 @@ end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
-step("the menu: groups with headings, every page in it", function()
+step("the menu: seven pages, the bigger ones with tabs", function()
   local shown = {}
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
-  for _, label in ipairs({ "ANNOUNCER", "SOCIAL", "PVP", "MORE", "Home", "At War", "KOS list", "Guild board", "Patch notes" }) do
+  for _, label in ipairs({ "Home", "Announcer", "Social", "PvP", "Sounds", "About", "Patch notes" }) do
     assert(shown[label], "missing from the menu: " .. label)
   end
+  -- a page of tabs opens on its first tab, and a tab opens its page
+  ns.ui.show("pvp")
+  assert(ns.ui.current == "kos", "PvP opened " .. tostring(ns.ui.current))
+  ns.ui.show("war")
+  shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["KOS list"] and shown["At War"], "PvP's tabs aren't showing")
+  ns.ui.show("pvp")
+  assert(ns.ui.current == "war", "PvP should reopen on the tab it was last on")
+  ns.ui.show("home")
 end)
 for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "kudos", "kos", "war", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
@@ -676,6 +686,48 @@ step("voice cards: click one to pick it", function()
   zealot.__scripts.OnClick(zealot)
   assert(P.soundpack == "zealot")
   P.soundpack = saved
+end)
+step("bundles: the defaults match one, picking one sets its switches, a mix is Custom", function()
+  local P = ns.core.db().profile
+  local function button(label) -- (the newest: the page just built, not a menu button with the same name)
+    for i = #FONTSTRINGS, 1, -1 do
+      local fs = FONTSTRINGS[i]
+      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+    end
+  end
+  local function noteSays(text)
+    for _, fs in ipairs(FONTSTRINGS) do if fs.__text and fs.__text:find(text, 1, true) then return true end end
+  end
+  local saved = { P.doscreen, P.fx.fancytext, P.fx.sparkles, P.fx.flash, P.sync.shareparty, P.sync.shareguild, P.sync.sharefriends,
+    P.sync.party.sound, P.sync.guild.text, P.dogank, P.dobiggame }
+  -- Look: effects
+  ns.ui.show("screen", true)
+  local plain = button("Plain")
+  assert(plain, "no effects bundle on Look")
+  plain.__scripts.OnClick(plain)
+  assert(P.doscreen and not P.fx.fancytext and not P.fx.sparkles and not P.fx.flash, "Plain didn't set the effects")
+  button("Max").__scripts.OnClick(button("Max"))
+  assert(P.fx.fancytext and P.fx.sparkles and P.fx.flash)
+  -- Sharing: who and how loud
+  ns.ui.show("friends", true)
+  button("Party").__scripts.OnClick(button("Party"))
+  assert(P.sync.shareparty and not P.sync.shareguild and not P.sync.sharefriends, "Party didn't set sharing")
+  button("Chat only").__scripts.OnClick(button("Chat only"))
+  assert(P.sync.party.feed and not P.sync.party.text and not P.sync.guild.sound, "Chat only didn't set their kills")
+  -- a switch of your own: Custom
+  P.sync.party.sound = true
+  ns.ui.show("friends", true)
+  assert(noteSays("your own mix"), "a mix should say Custom")
+  button("Party & guild").__scripts.OnClick(button("Party & guild"))
+  button("Loud").__scripts.OnClick(button("Loud"))
+  -- Callouts
+  ns.ui.show("announcer", true)
+  button("Classic").__scripts.OnClick(button("Classic"))
+  assert(P.doheadshot and P.doretribution and not P.dogank and not P.dobiggame, "Classic callouts")
+  button("All the spice").__scripts.OnClick(button("All the spice"))
+  assert(P.dogank and P.dobiggame and P.doflagsounds, "All the spice")
+  P.doscreen, P.fx.fancytext, P.fx.sparkles, P.fx.flash, P.sync.shareparty, P.sync.shareguild, P.sync.sharefriends,
+    P.sync.party.sound, P.sync.guild.text, P.dogank, P.dobiggame = unpack(saved)
 end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)

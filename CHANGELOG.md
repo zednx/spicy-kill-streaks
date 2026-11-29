@@ -2,6 +2,12 @@
 
 ## v1.16.0
 
+- **Fewer, simpler settings pages:** the menu is down to Home, Announcer, Social, PvP, Sounds and About (and Patch notes), with tabs inside the bigger ones: Announcer has Voice, Callouts and Look; Social has Sharing, Kudos and Board; PvP has the KOS list and At War; Sounds has the Sound board and Extras.
+- **One choice instead of a pile of switches:**
+  - **Effects** (Look): Off, Plain, Text, Spicy or Max.
+  - **Sharing**: who sees your kills (Just me, Party, Party & guild, + friends) and how their kills show on your screen (Chat only, Normal, Loud).
+  - **Callouts**: Classic, All the spice, or Custom.
+  - Every switch is still there under More options; if yours don't match a choice, it shows Custom.
 - **Search the settings:** a search box at the top of the menu finds any setting by its name or what it does (everyday words work too: "loud", "quiet", "move"). Click a result and it opens that page, scrolls to the setting and highlights it.
 - **Less to read:** the settings few people change fold under **More options** on their card (Humiliation voice and sound channel, sparkle style, flag sounds, KOS and At War extras...). One click opens them.
 - **Voices as cards:** pick the announcer by clicking a card (it plays a sample) on Home, Sound and Classic. Each card says whether the pack has every line.
