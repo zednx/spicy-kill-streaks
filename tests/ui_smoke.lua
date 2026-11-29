@@ -670,7 +670,7 @@ step("voice cards: click one to pick it", function()
   ns.ui.show("sound", true)
   local zealot
   for _, fs in ipairs(FONTSTRINGS) do
-    if fs.__text == "Zealot" and fs.__parent and fs.__parent.__scripts.OnClick then zealot = fs.__parent end
+    if fs.__text == "ZEALOT" and fs.__parent and fs.__parent.__scripts.OnClick then zealot = fs.__parent end
   end
   assert(zealot, "no Zealot card on the Sound page")
   zealot.__scripts.OnClick(zealot)

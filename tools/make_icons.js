@@ -15,7 +15,8 @@ board:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3
 extras:'<path d="M4 20 14.5 9.5"/><path d="M15 3.5l1.1 2.4 2.4 1.1-2.4 1.1L15 10.5l-1.1-2.4-2.4-1.1 2.4-1.1z"/><path d="M19.5 12l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>',
 soundboard:'<path d="M9 18V6l11-2.5v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/>',
 about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.6v.2"/>',
-news:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7"/>'};
+news:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const out = path.join(__dirname, '..', 'SpicyKillStreaks', 'Media', 'Icons');

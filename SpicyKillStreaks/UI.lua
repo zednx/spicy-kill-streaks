@@ -516,23 +516,31 @@ local SPARKLES = { mix = "Mix", star = "Stars", chilli = "Chillies", confetti = 
 local SPARKLE_ORDER = { "mix", "star", "chilli", "confetti" }
 local STYLES = { dota = "On every kill (DotA style)", ut = "First kill, then every few kills (Unreal style)" }
 
--- Voice packs as cards to click (and hear), each saying how complete it is
+-- Voice packs as cards to click (and hear): the name in the logo's font, a sample of what it says,
+-- and how complete it is
 local VOICE_NOTE = {
-	female = "A few special lines use its normal sounds", sexy = "A few special lines use its normal sounds",
-	baby = "A few special lines use its normal sounds", zealot = "Multikills use the Male voice",
+	female = "Some lines use its normal sounds", sexy = "Some lines use its normal sounds",
+	baby = "Some lines use its normal sounds", zealot = "Multikills: Male voice",
+}
+local VOICE_SAMPLE = {
+	male = "KILLING SPREE!", female = "KILLING SPREE!", sexy = "KILLING SPREE!", baby = "KILLING SPREE!",
+	flamboyant = "HOMICIDAL!", zealot = "INSTRUMENT OF DEATH!", trailer = "THE BODY COUNT RISES!",
 }
 local function voicePicker(onPick)
 	local f = CreateFrame("Frame", nil, UIParent)
 	local cards = {}
+	local logo = core().fonts and core().fonts.bangers and core().fonts.bangers.path
 	local function refresh()
 		for _, b in ipairs(cards) do
 			local on = P().soundpack == b.key
 			if on then
 				b:SetBackdropColor(0.17, 0.11, 0.09, 1)
 				b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+				b.play:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
 			else
 				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+				b.play:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 			end
 		end
 	end
@@ -540,14 +548,36 @@ local function voicePicker(onPick)
 		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
 		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
 		b.key = key
-		b.name = text(b, 14, { 1, 1, 1 })
-		b.name:SetPoint("TOPLEFT", 10, -9)
-		b.name:SetText(PACKS[key])
+		b.name = b:CreateFontString(nil, "OVERLAY")
+		font(b.name, 20, "OUTLINE", logo)
+		b.name:SetTextColor(1, 1, 1)
+		b.name:SetPoint("TOPLEFT", 10, -8)
+		b.name:SetText(strupper(PACKS[key]))
+		b.sample = b:CreateFontString(nil, "OVERLAY")
+		font(b.sample, 13, "OUTLINE", logo)
+		b.sample:SetTextColor(1, 0.6, 0.15)
+		b.sample:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3)
+		b.sample:SetPoint("RIGHT", -8, 0)
+		b.sample:SetJustifyH("LEFT")
+		b.sample:SetWordWrap(false)
+		b.sample:SetText(key == "flamboyant" and S().rainbow(VOICE_SAMPLE[key]) or VOICE_SAMPLE[key])
+		-- how complete it is: a dot and a few words
 		local note = VOICE_NOTE[key]
-		b.note = text(b, 11, note and { 1, 0.70, 0.36 } or { 0.35, 1, 0.48 })
-		b.note:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -5)
+		local tint = note and { 1, 0.70, 0.36 } or { 0.35, 1, 0.48 }
+		local dot = b:CreateTexture(nil, "OVERLAY")
+		dot:SetSize(6, 6)
+		dot:SetColorTexture(tint[1], tint[2], tint[3], 1)
+		dot:SetPoint("BOTTOMLEFT", 10, 12)
+		b.note = text(b, 11, tint)
+		b.note:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 		b.note:SetPoint("RIGHT", -8, 0)
+		b.note:SetWordWrap(false)
 		b.note:SetText(note or "Every line")
+		-- a speaker: click to hear it
+		b.play = b:CreateTexture(nil, "OVERLAY")
+		b.play:SetSize(14, 14)
+		b.play:SetPoint("TOPRIGHT", -8, -9)
+		b.play:SetTexture(core().MEDIA .. "Icons\\sound")
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetColorTexture(1, 1, 1, 0.05)
@@ -564,7 +594,7 @@ local function voicePicker(onPick)
 	return {
 		frame = f, refresh = refresh, label = "Voice pack", desc = "Pick the announcer: click one to hear it",
 		fit = function(width)
-			local per, gapX, h = 4, 8, 56
+			local per, gapX, h = 4, 8, 82
 			local w = math.floor((width - gapX * (per - 1)) / per)
 			for i, b in ipairs(cards) do
 				local col, row = (i - 1) % per, math.floor((i - 1) / per)
@@ -2190,9 +2220,16 @@ function ui.buildSearch(nav)
 	box:SetAutoFocus(false)
 	font(box, 13)
 	box:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
-	box:SetTextInsets(10, 8, 0, 0)
+	box:SetTextInsets(30, 8, 0, 0)
+	local glass = box:CreateTexture(nil, "OVERLAY")
+	glass:SetSize(14, 14)
+	glass:SetPoint("LEFT", 9, 0)
+	glass:SetTexture(core().MEDIA .. "Icons\\search")
+	glass:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+	box:SetScript("OnEditFocusGained", function() box:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1) end)
+	box:SetScript("OnEditFocusLost", function() box:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end)
 	local hint = text(box, 13, COLORS.muted)
-	hint:SetPoint("LEFT", 10, 0)
+	hint:SetPoint("LEFT", 30, 0)
 	hint:SetText("Search settings")
 	win.search = box
 
