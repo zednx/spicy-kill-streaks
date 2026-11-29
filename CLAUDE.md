@@ -35,6 +35,7 @@ The game's `Interface/AddOns/SpicyKillStreaks` is installed and updated by WowUp
 - **No personal details** (character names, account names) in code, comments or commits. One exception the user chose: the author credit **Spicy Bubbletea** (their public in-game name) in the About section and docs.
 - The GitHub owner is **zednx** (repo: `zednx/spicy-kill-streaks`).
 - Pin GitHub Actions to commit SHAs.
+- **Build what the approved design shows.** When the user approved a mockup, list every element it has before coding (fonts such as Bangers for headings, icons, sample lines, badges, status dots, spacing) and build all of them, not a simpler version. Before saying it's done, compare the built page with the mockup element by element and name anything that differs. (The first in-game voice cards and search box shipped without the mockup's logo font, samples, icons and magnifier.)
 
 ## Versioning and releases
 
