@@ -402,17 +402,12 @@ local function newCard(title)
 		self.items[#self.items + 1] = item
 		return item
 	end
-	-- The settings few people change: folded under "More options" until opened
+	-- The switches a bundle sets, under it (all shown for now; to review which to keep)
 	function card:more(item, width)
-		item.more = true
 		return self:add(item, width)
 	end
 	return card
 end
-
--- Which cards have "More options" open, by page and card title (for this session)
-local foldOpen = {}
-local function foldKey(page, title) return tostring(page) .. "|" .. tostring(title) end
 
 -- Place a card's items inside `frame` at `width`; returns the card's height
 -- look: the page's { tint, icon } for the title's icon and the divider under it (or nil)
@@ -442,31 +437,7 @@ local function layoutCard(frame, card, width, look)
 		end
 		y = y + 28
 	end
-	-- "More options": the folded items after a row that opens and closes them
-	local items, extra = {}, 0
-	for _, item in ipairs(card.items) do
-		if item.more then extra = extra + 1 else items[#items + 1] = item end
-	end
-	if extra > 0 then
-		local key = foldKey(look and look.page, card.title)
-		local open = foldOpen[key]
-		local fold = CreateFrame("Button", nil, UIParent)
-		local label = text(fold, 12, COLORS.gold)
-		label:SetPoint("LEFT", 0, 0)
-		label:SetText(open and ("-  Fewer options") or ("+  More options (" .. extra .. ")"))
-		fold:SetScript("OnEnter", function() label:SetTextColor(1, 1, 1) end)
-		fold:SetScript("OnLeave", function() label:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3]) end)
-		fold:SetScript("OnClick", function()
-			foldOpen[key] = not open
-			if look and look.page then ui.show(look.page, true, true) end
-		end)
-		items[#items + 1] = { frame = fold, height = 20, width = 1, label = open and "Fewer options" or "More options" }
-		for _, item in ipairs(card.items) do
-			if item.more then
-				if open then items[#items + 1] = item else item.frame:Hide() end
-			end
-		end
-	end
+	local items = card.items
 	local x, rowHeight, used = 0, 0, 0
 	-- A button in a row with a labelled field (dropdown, text box) lines up with the field's box,
 	-- below its label: which rows have one
@@ -518,11 +489,21 @@ local SPARKLE_ORDER = { "mix", "star", "chilli", "confetti" }
 local STYLES = { dota = "On every kill (DotA style)", ut = "First kill, then every few kills (Unreal style)" }
 
 -- Voice packs as cards to click (and hear): the name in the logo's font, a sample of what it says,
--- and how complete it is
+-- and how complete it is (Complete or Incomplete, with what's missing in the tooltip)
 local VOICE_NOTE = {
-	female = "Some lines use its normal sounds", sexy = "Some lines use its normal sounds",
-	baby = "Some lines use its normal sounds", zealot = "Multikills: Male voice",
+	female = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill, which uses "
+		.. "the default announcer. Headshot, First Blood, ganks and other bonus lines play its normal kill sounds.",
+	sexy = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill, which uses "
+		.. "the default announcer. Headshot, ganks and other bonus lines play its normal kill sounds.",
+	baby = "Killing blows are voiced by this pack. Multikills are too, apart from Triple Kill and Monster Kill, "
+		.. "which use the default announcer. Headshot, First Blood, ganks and other bonus lines play its normal kill sounds.",
+	flamboyant = "Killing blows and multikills are voiced by this pack. Big Game Hunter and the KOS list's "
+		.. "lines use the default announcer.",
+	zealot = "Killing blows and bonus lines are voiced by this pack. Multikills use the default announcer.",
+	trailer = "Killing blows and multikills are voiced by this pack. Big Game Hunter and the KOS list's "
+		.. "lines use the default announcer.",
 }
+local VOICE_COMPLETE = "All features are fully voiced by this pack."
 local VOICE_SAMPLE = {
 	male = "KILLING SPREE!", female = "KILLING SPREE!", sexy = "KILLING SPREE!", baby = "KILLING SPREE!",
 	flamboyant = "HOMICIDAL!", zealot = "INSTRUMENT OF DEATH!", trailer = "THE BODY COUNT RISES!",
@@ -562,9 +543,9 @@ local function voicePicker(onPick)
 		b.sample:SetJustifyH("LEFT")
 		b.sample:SetWordWrap(false)
 		b.sample:SetText(key == "flamboyant" and S().rainbow(VOICE_SAMPLE[key]) or VOICE_SAMPLE[key])
-		-- how complete it is: a dot and a few words
+		-- how complete it is: a dot and one word, the details on hover
 		local note = VOICE_NOTE[key]
-		local tint = note and { 1, 0.70, 0.36 } or { 0.35, 1, 0.48 }
+		local tint = note and { 1, 0.82, 0.25 } or { 0.35, 1, 0.48 }
 		local dot = b:CreateTexture(nil, "OVERLAY")
 		dot:SetSize(6, 6)
 		dot:SetColorTexture(tint[1], tint[2], tint[3], 1)
@@ -573,7 +554,15 @@ local function voicePicker(onPick)
 		b.note:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 		b.note:SetPoint("RIGHT", -8, 0)
 		b.note:SetWordWrap(false)
-		b.note:SetText(note or "Every line")
+		b.note:SetText(note and "Incomplete" or "Complete")
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(PACKS[key])
+			GameTooltip:AddLine(note and "Incomplete" or "Complete", tint[1], tint[2], tint[3])
+			GameTooltip:AddLine(note or VOICE_COMPLETE, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		-- a speaker: click to hear it
 		b.play = b:CreateTexture(nil, "OVERLAY")
 		b.play:SetSize(14, 14)
@@ -780,7 +769,7 @@ BUNDLES.callouts = {
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
 		all = "Everything: also Big Game Hunter, ganks, comebacks, flag sounds and the match summary.",
-		custom = "Your own mix: pick each one under More options.",
+		custom = "Your own mix: pick each one below.",
 	},
 }
 function BUNDLES.callouts.get()
@@ -796,8 +785,6 @@ end
 function BUNDLES.callouts.set(key)
 	local p = P()
 	if key == "custom" then
-		foldOpen[foldKey("announcer", "Callouts")] = true
-		C_Timer.After(0, function() ui.show("announcer", true, true) end)
 		return
 	end
 	for _, k in ipairs(BUNDLES.callouts.classic) do p[k] = true end
@@ -808,7 +795,7 @@ end
 local function bundle(name, label)
 	local b = BUNDLES[name]
 	return segmented(label, b.options, b.get, b.set, function(key)
-		return key and b.notes[key] or "Custom: your own mix, under More options."
+		return key and b.notes[key] or "Custom: your own mix, picked below."
 	end)
 end
 
@@ -1150,7 +1137,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	end
 	cards[#cards + 1] = c
 
-	-- Callouts: one choice (a bundle), each switch under More options
+	-- Callouts: one choice (a bundle), then each switch
 	c = newCard("Callouts")
 	c:add(bundle("callouts", nil), 1)
 	c:more(para("|cffffd100KILLS|r", 11), 1)
@@ -1244,7 +1231,7 @@ sections[#sections + 1] = { id = "screen", label = "Look", hint = "Text, effects
 		function(v) P().kstext = v end), 1)
 	cards[#cards + 1] = c
 
-	-- Effects: one choice (a bundle); the font and size stay out, the rest under More options
+	-- Effects: one choice (a bundle), the font and size, then each switch
 	c = newCard("Effects")
 	c:add(bundle("effects", nil), 1)
 	local choices = S().fontChoices()
@@ -1343,7 +1330,7 @@ end }
 
 sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, guild and friends", build = function()
 	local cards = {}
-	-- Sharing: two choices (bundles); every switch under More options
+	-- Sharing: two choices (bundles), then each switch
 	local c = newCard("Sharing")
 	c:add(segmented("Who sees my kills", BUNDLES.who.options, BUNDLES.who.get, BUNDLES.who.set), 1)
 	c:add(segmented("Their kills on my screen", BUNDLES.theirs.options, BUNDLES.theirs.get, BUNDLES.theirs.set,
@@ -2317,8 +2304,8 @@ end
 
 -- ---------------------------------------------------------------------------------------------
 -- Search: the box at the top of the menu. The index is every page's controls (their labels and
--- descriptions), built the first time it's needed; a result opens its page, unfolds its card's
--- "More options" if it's in there, scrolls to it and flashes it.
+-- descriptions), built the first time it's needed; a result opens its page, scrolls to it and
+-- flashes it.
 -- ---------------------------------------------------------------------------------------------
 -- Everyday words for what the labels call something else
 local SEARCH_WORDS = {
@@ -2346,7 +2333,7 @@ function ui.searchIndex()
 						-- (short buttons like "Play" or "Lock" only add noise)
 						if label ~= "" and not (item.button and #label < 8) then
 							searchIndex[#searchIndex + 1] = { page = s.id, pageLabel = s.label, label = item.label,
-								text = label, desc = plain(item.desc), card = card.title, more = item.more }
+								text = label, desc = plain(item.desc), card = card.title }
 						end
 					end
 				end
@@ -2408,9 +2395,8 @@ function ui.flash(f)
 	end)
 end
 
--- Open a result: its page, its card's "More options" if it's folded in there, and the control itself
+-- Open a result: its page, and the control itself
 function ui.jumpTo(e)
-	if e.more then foldOpen[foldKey(e.page, e.card)] = true end
 	ui.show(e.page, true)
 	C_Timer.After(0, function()
 		local page = pages[e.page]

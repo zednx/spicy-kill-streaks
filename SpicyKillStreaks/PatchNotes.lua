@@ -10,7 +10,7 @@ ns.patchNotes = {
 			{ "Settings", "Fewer pages, with tabs: Announcer, Social, PvP, Sounds" },
 			{ "Settings", "One choice for effects, sharing and callouts instead of many switches" },
 			{ "Settings", "Search: find any setting from the box at the top of the menu" },
-			{ "Settings", "Voices as cards, and rarely used settings folded under More options" },
+			{ "Settings", "Voices as cards: hover one to see how complete it is" },
 			{ "Setup", "Classic or Modern: just the announcer, or everything. Pick in the setup, switch any time" },
 			{ "Setup", "A new setup, with a step for the extras (Kudos, KOS list, At War and more)" },
 			{ "Settings", "A new menu: an icon for every page, grouped under Kill streaks, Social, PvP and More" },

@@ -639,34 +639,24 @@ step("Female, Sexy and Baby play their own sounds for lines they don't have", fu
   assert(played[4]:find("sexy\\firstblood%.ogg$"), "sexy keeps its own First Blood: " .. all)
   assert(played[5]:find("sounds\\headshot%.ogg$", 1), "male unchanged: " .. all)
 end)
-step("search: every page's settings, folded ones too; a result opens its page and unfolds it", function()
+step("search: every page's settings; a result opens its page", function()
   local ui = ns.ui
   ui.open(); ui.forgetSearch()
   local function find(results, label)
     for _, e in ipairs(results) do if e.text == label then return e end end
   end
   local sparkles = find(ui.search("sparkle"), "Sparkles")
-  assert(sparkles and sparkles.page == "screen" and sparkles.more, "Sparkles not found (folded on Screen)")
+  assert(sparkles and sparkles.page == "screen", "Sparkles not found on Look")
   assert(find(ui.search("loud"), "Play sounds"), "everyday words: 'loud' should find Play sounds")
   assert(#ui.search("zzzzqq") == 0)
   assert(find(ui.search("voice"), "Voice pack"), "the voice cards are searchable")
-  -- open it: Screen, its More options open, the control there
-  clearShown()
   ui.jumpTo(sparkles)
   runTimers()
   assert(ui.current == "screen", "jumped to " .. tostring(ui.current))
+  -- nothing is folded away any more
   local shown = {}
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
-  assert(shown["-  Fewer options"], "the card's More options didn't open")
-  -- close it again with its row
-  local fold
-  for _, fs in ipairs(FONTSTRINGS) do
-    if fs.__text == "-  Fewer options" and fs.__parent and fs.__parent.__scripts.OnClick then fold = fs.__parent end
-  end
-  fold.__scripts.OnClick(fold)
-  shown = {}
-  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
-  assert(shown["+  More options (2)"], "the fold didn't close")
+  assert(shown["Sparkles"] and not shown["+  More options (2)"], "Look's switches should all show")
 end)
 step("voice cards: click one to pick it", function()
   local P = ns.core.db().profile
@@ -680,6 +670,16 @@ step("voice cards: click one to pick it", function()
   zealot.__scripts.OnClick(zealot)
   assert(P.soundpack == "zealot")
   P.soundpack = saved
+  -- a status on each card (Male is Complete, Zealot isn't), the details on hover
+  local status = {}
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__parent == zealot and (fs.__text == "Complete" or fs.__text == "Incomplete") then status.zealot = fs.__text end
+    if fs.__text == "Complete" then status.any = true end
+  end
+  assert(status.zealot == "Incomplete" and status.any, "voice card statuses wrong")
+  assert(zealot.__scripts.OnEnter, "no tooltip on the voice cards")
+  zealot.__scripts.OnEnter(zealot)
+  zealot.__scripts.OnLeave(zealot)
 end)
 step("bundles: the defaults match one, picking one sets its switches, a mix is Custom", function()
   local P = ns.core.db().profile
