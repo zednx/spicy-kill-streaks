@@ -1177,10 +1177,61 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 	local cards = {}
 	local W = ns.war
 	local c = newCard(nil)
-	c:add(para("Your guild's officers declare war on another guild. Killing its members earns you |cffff8a4aScoville|r "
-		.. "(from Bell Pepper to Carolina Reaper) and counts towards your guild's kills in that war. Meeting one alerts you.", 13), 1)
+	c:add(para("Take your guild to war with another guild. Every kill of one of their members earns you "
+		.. "|cffff8a4aScoville|r and counts for your guild.", 14), 1)
 	cards[#cards + 1] = c
 	if not W then return cards end
+
+	-- How it works: a label on the left, a line or two on the right
+	local function rows(card, list)
+		for _, row in ipairs(list) do
+			card:add(para("|cffffd100" .. row[1] .. "|r", 13), 0.2)
+			card:add(para(row[2], 13), 0.8)
+		end
+	end
+	c = newCard("How it works")
+	rows(c, {
+		{ "Declaring", "Officers (the Guild Master and the rank below) declare war on a guild: target one of its "
+			.. "members, or type the guild's name. A war can have a |cffffd100kill target|r (\"first to 100\") and a "
+			.. "|cffffd100length|r (1 to 14 days)." },
+		{ "Ending", "Whichever comes first: the kill target, the end time, or an officer ending it. The result "
+			.. "(|cff66d973VICTORY|r, defeat or a draw) goes to chat, and the war to Past wars." },
+		{ "Your kills", "Each kill of one of their members earns you Scoville (below) and adds one to your guild's "
+			.. "kills in that war. Their kills of your guild count for them." },
+		{ "Alerts", "Meet one of them (your target, mouseover or a nameplate) and you're warned, with a sound: "
+			.. "|cffff5544AT WAR: Grim of Bad Company nearby!|r Their tooltip says so too." },
+		{ "What it needs", "\"Share with my guild\" on (Friends page). Guildmates need Spicy Kill Streaks 1.15.0 or "
+			.. "newer to take part. Nothing is shared from battlegrounds or arenas." },
+	})
+	cards[#cards + 1] = c
+
+	c = newCard("Scoville per kill")
+	rows(c, {
+		{ "|cffff8a4a+10|r", "Every kill of a member of a guild you're at war with" },
+		{ "|cffff8a4a+5|r", "More if they're on your KOS list" },
+		{ "|cffff8a4a+10|r", "More if they're 10+ levels above you" },
+		{ "|cffff8a4a+2|r", "Only this for the same player again within 10 minutes" },
+		{ "|cff9a8f86 0|r", "Grey-level players (ganks) earn nothing" },
+	})
+	cards[#cards + 1] = c
+
+	c = newCard("Scoville tiers")
+	for _, tier in ipairs({ { "Bell Pepper", "0", "7fd35b" }, { "Jalape\195\177o", "100", "3fae49" },
+		{ "Habanero", "400", "ff9a26" }, { "Ghost Pepper", "1,000", "ff5a3a" }, { "Carolina Reaper", "2,500", "e0203f" } }) do
+		local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+		paint(f, COLORS.field, 1)
+		local count = text(f, 20, { 1, 1, 1 })
+		count:SetPoint("TOP", 0, -10)
+		count:SetJustifyH("CENTER")
+		count:SetText(tier[2])
+		local name = text(f, 12)
+		name:SetPoint("BOTTOM", 0, 8)
+		name:SetJustifyH("CENTER")
+		name:SetText("|cff" .. tier[3] .. tier[1] .. "|r")
+		c:add({ frame = f, height = 62, fit = function(w) name:SetWidth(w - 4) return 62 end }, 0.2)
+	end
+	c:add(para("Your Scoville is your own (this character), one total per war. Each new tier gets a callout.", 12, COLORS.muted), 1)
+	cards[#cards + 1] = c
 	if not S().guildName() then
 		c:add(para("Join a guild to go to war.", 12, COLORS.muted), 1)
 		return cards
