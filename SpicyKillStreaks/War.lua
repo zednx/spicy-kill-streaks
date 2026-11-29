@@ -101,10 +101,23 @@ local function store()
 end
 war.store = store
 
+-- Our Scoville per enemy guild, for this character: by GUID in db.global.warRep (db.char is
+-- shared by characters with the same first name). The first character to log in after 2.0.0
+-- takes over what was in db.char.
 local function rep()
+	local guid = core().playerGUID()
 	local c = core().db().char
-	c.warRep = c.warRep or {}
-	return c.warRep
+	if type(guid) ~= "string" or guid == "" then
+		c.warRep = c.warRep or {}
+		return c.warRep
+	end
+	local g = core().db().global
+	g.warRep = g.warRep or {}
+	if not g.warRep[guid] then
+		g.warRep[guid] = (not c.warRepOwner and c.warRep) or {}
+		c.warRepOwner = guid
+	end
+	return g.warRep[guid]
 end
 war.rep = rep
 
@@ -213,6 +226,21 @@ function war.topLine(w, count)
 	return table.concat(parts, ", ")
 end
 
+-- How long a war ran, in words ("4 days", "1 day", "5 hours")
+function war.lasted(h)
+	local secs = math.max(0, (h.ended or 0) - (h.at or 0))
+	local days = math.floor(secs / 86400 + 0.5)
+	if days >= 1 then return days .. (days == 1 and " day" or " days") end
+	local hours = math.max(1, math.floor(secs / 3600 + 0.5))
+	return hours .. (hours == 1 and " hour" or " hours")
+end
+
+-- The line Post to guild sends
+function war.recapLine(h)
+	return "{skull} War with " .. h.name .. " is over: " .. (h.ours or 0) .. " kills in " .. war.lasted(h) .. "!"
+		.. ((h.top and h.top ~= "") and (" Top: " .. h.top) or "")
+end
+
 -- The war is over: into the history, and say so. Officers get a card to post it in guild chat
 -- (the game only lets a chat message go out from a click).
 local function endWar(key, why)
@@ -221,7 +249,18 @@ local function endWar(key, why)
 	if not w then return end
 	s.active[key] = nil
 	local kills, top = w.ours or 0, war.topLine(w, 3)
-	table.insert(s.history, 1, { name = w.name, at = w.at, ended = time(), ours = kills, why = why, top = top })
+	-- the recap: the top ten, our share, our Scoville from this war and where it stands now
+	local list = {}
+	for who, n in pairs(w.members or {}) do list[#list + 1] = { who = who, n = n } end
+	table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.who < b.who end)
+	local me, myPlace = war.myMemberKey(), nil
+	for i, e in ipairs(list) do if e.who == me then myPlace = i end end
+	local members = {}
+	for i = 1, math.min(10, #list) do members[i] = list[i] end
+	local entry = { name = w.name, at = w.at, ended = time(), ours = kills, why = why, top = top,
+		target = tonumber(w.target) or 0, members = members, people = #list, me = me, myPlace = myPlace,
+		myKills = (w.members or {})[me] or 0, myPoints = w.myPoints or 0, myScoville = rep()[key] or 0 }
+	table.insert(s.history, 1, entry)
 	while #s.history > HISTORY_MAX do table.remove(s.history) end
 	core().chat("The war with " .. w.name .. " is over (" .. why .. "): " .. kills .. " kills."
 		.. (top ~= "" and (" Top: " .. top .. ".") or ""))
@@ -232,12 +271,8 @@ local function endWar(key, why)
 	else
 		war.play("ended")
 	end
-	if war.iAmOfficer() and ns.kos and ns.kos.card then
-		local line = "War with " .. w.name .. " is over: " .. kills .. " kills!" .. (top ~= "" and (" Top: " .. top) or "")
-		ns.kos.card("kill", "|cffffffffWar with " .. w.name .. " is over|r", kills .. " kills" .. (top ~= "" and (". Top: " .. top) or ""), {
-			{ "Post to guild", function() pcall(SendChatMessage, line, "GUILD") end, "primary" },
-		}, 60)
-	end
+	-- the recap, for everyone (with Post to guild: the game only lets a chat line go out from a click)
+	if ns.ui and ns.ui.warRecap then pcall(ns.ui.warRecap, entry) end
 	if war.onChange then pcall(war.onChange) end
 end
 war.endWar = endWar
@@ -354,11 +389,28 @@ end
 -- ---------------------------------------------------------------------------------------------
 local lastKilled = {} -- victim GUID -> time() we last got reputation for them
 
+-- A member's name in a war's tally: the full name ("Cora Nado"), without the realm
+local function memberKey(who)
+	if not usable(who) then return "?" end
+	return strtrim(strmatch(who, "^([^%-]+)") or who)
+end
+local function myMemberKey()
+	return memberKey(core().special.myFullName() or UnitName("player"))
+end
+war.myMemberKey = myMemberKey
+
 local function addKill(w, who)
 	w.ours = (w.ours or 0) + 1
 	w.members = w.members or {}
-	-- (the first name: our own UnitName and a sender's name may differ by the family name)
-	local key = usable(who) and strmatch(who, "^([^%s%-]+)") or "?"
+	local key = memberKey(who)
+	-- (a first name alone joins the one full name it can mean, as on the guild board)
+	if not strfind(key, " ", 1, true) then
+		local found, n = nil, 0
+		for k in pairs(w.members) do
+			if strmatch(k, "^([^%s]+)") == key and k ~= key then found, n = k, n + 1 end
+		end
+		if n == 1 then key = found end
+	end
 	w.members[key] = (w.members[key] or 0) + 1
 end
 
@@ -380,7 +432,7 @@ function war.onKill(victim, guid)
 	local r = rep()
 	local before = r[key] or 0
 	r[key] = before + points
-	addKill(w, UnitName("player"))
+	addKill(w, myMemberKey())
 	core().showText("+" .. points .. " Scoville (" .. w.name .. ")", "kudos", 2)
 	war.play("kill")
 	local oldTier = war.tierOf(before)

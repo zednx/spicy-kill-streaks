@@ -584,6 +584,10 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   local h = W.store().history[1]
   assert(h and h.name == "Bad Company" and h.why == "kill goal reached" and h.ours == 2, "history")
   assert(h.top:find("Tester 1", 1, true) and h.top:find("Peon 1", 1, true), "top killers: " .. tostring(h.top))
+  -- the recap keeps the podium, our share and Scoville
+  assert(#h.members == 2 and h.people == 2 and h.myKills == 1 and h.myPoints == 10 and h.myScoville == 10,
+    "recap data: " .. tostring(h.myKills) .. " " .. tostring(h.myPoints))
+  assert(SpicyKillStreaksWarRecap and SpicyKillStreaksWarRecap.__shown, "the recap didn't open")
   -- an officer of ours can declare (and end) a war
   myRank = 1
   sent = {}
@@ -596,13 +600,14 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   for _, fs in ipairs(FONTSTRINGS) do
     if fs.__text == "Post to guild" and fs.__parent and fs.__parent.__scripts.OnClick then post = fs.__parent end
   end
-  assert(post, "no Post to guild button for the officer")
+  assert(post, "no Post to guild button on the recap")
   local posted
   local oldChat = SendChatMessage
   SendChatMessage = function(m, channel) posted = channel .. ": " .. m end
   post.__scripts.OnClick(post)
   SendChatMessage = oldChat
-  assert(posted and posted:find("^GUILD: War with Rival Crew is over: 0 kills!"), tostring(posted))
+  assert(posted and posted:find("^GUILD: {skull} War with Rival Crew is over: 0 kills in 1 hour!"), tostring(posted))
+  assert(rawget(_G, "SpicyKillStreaksWarRecap") and SpicyKillStreaksWarRecap.__shown, "no war recap for everyone")
   C_ChatInfo.SendAddonMessage, print = oldSend, oldPrint
   GetGuildInfo, GetNumGuildMembers, GetGuildRosterInfo, UnitExists, UnitIsPlayer, UnitGUID, UnitName,
     UnitCanAttack, GetPlayerInfoByGUID, IsInInstance, UnitLevel = unpack(saved)

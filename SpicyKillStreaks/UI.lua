@@ -1761,17 +1761,137 @@ sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and
 			local h = history[i]
 			c:add(para(h.name .. "  |cffff8a4a" .. (h.ours or 0) .. " kills|r"
 				.. ((h.top and h.top ~= "") and ("  ·  top: " .. h.top) or "")
-				.. "  |cff9a8f86" .. date("%d/%m", h.ended or 0) .. "|r", 12), 1)
+				.. "  |cff9a8f86" .. date("%d/%m", h.ended or 0) .. "|r", 12), 0.8)
+			c:add(button("Recap", function() ui.warRecap(h) end), 0.2)
 		end
 		cards[#cards + 1] = c
 	end
 	return cards
 end }
 
--- Records (Records.lua): all-time bests for this character. Big tiles for the main ones, then
--- rivals and moments side by side. A best beaten since the page was last seen is gold.
 local function bangers() return core().fonts and core().fonts.bangers and core().fonts.bangers.path end
 local function when(at) return type(at) == "number" and date("%b %d", at) or "" end
+
+-- The At War recap: when a war ends (War.lua's endWar), for everyone in the guild; again from
+-- Past wars. h: a history entry.
+local recap
+function ui.warRecap(h)
+	if not h then return end
+	if recap then recap:Hide() end
+	local f = CreateFrame("Frame", "SpicyKillStreaksWarRecap", UIParent, "BackdropTemplate")
+	recap = f
+	f:SetSize(600, 372)
+	f:SetPoint("CENTER", 0, 120)
+	f:SetFrameStrata("DIALOG")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+	f:SetBackdropColor(0.105, 0.075, 0.063, 0.97)
+	f:SetBackdropBorderColor(0.42, 0.16, 0.10, 1)
+	local wash = f:CreateTexture(nil, "BORDER")
+	wash:SetPoint("TOPLEFT", 1, -1)
+	wash:SetPoint("TOPRIGHT", -1, -1)
+	wash:SetHeight(120)
+	gradient(wash, 0.10, 0.07, 0.06, 0.17, 0.07, 0.05)
+	tinsert(UISpecialFrames, "SpicyKillStreaksWarRecap")
+	local close = makeClose(f, function() f:Hide() end)
+	close:SetPoint("TOPRIGHT", -6, -6)
+
+	local W = ns.war
+	local title = f:CreateFontString(nil, "OVERLAY")
+	font(title, 30, "OUTLINE", bangers())
+	title:SetPoint("TOPLEFT", 18, -16)
+	title:SetPoint("RIGHT", -40, 0)
+	title:SetJustifyH("LEFT")
+	title:SetWordWrap(false)
+	title:SetText("WAR WITH " .. strupper(h.name or "?") .. " IS OVER")
+	local sub = text(f, 11, COLORS.muted)
+	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+	local why = h.why and (h.why:sub(1, 1):upper() .. h.why:sub(2)) or "Ended"
+	sub:SetText(why .. "  -  " .. W.lasted(h) .. "  -  " .. date("%b %d", h.at or 0) .. " to " .. date("%b %d", h.ended or 0))
+
+	-- four numbers
+	local stats = {
+		{ tostring(h.ours or 0), (h.target or 0) > 0 and ("guild kills (goal " .. h.target .. ")") or "guild kills", { 1, 0.6, 0.15 } },
+		{ tostring(h.people or #(h.members or {})), "members took part" },
+		{ tostring(h.myKills or 0), (h.myPlace and h.myKills and h.myKills > 0) and ("your kills, " .. h.myPlace
+			.. ((h.myPlace == 1 and "st") or (h.myPlace == 2 and "nd") or (h.myPlace == 3 and "rd") or "th") .. " place")
+			or "your kills", COLORS.gold },
+		{ "+" .. (h.myPoints or 0), "your Scoville", { 1, 0.48, 0.18 } },
+	}
+	local sw = (600 - 36 - 3 * 10) / 4
+	for i, st in ipairs(stats) do
+		local b = CreateFrame("Frame", nil, f, "BackdropTemplate")
+		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		b:SetBackdropColor(0, 0, 0, 0.25)
+		b:SetBackdropBorderColor(0.29, 0.16, 0.13, 1)
+		b:SetSize(sw, 62)
+		b:SetPoint("TOPLEFT", 18 + (i - 1) * (sw + 10), -84)
+		local v = b:CreateFontString(nil, "OVERLAY")
+		font(v, 28, "OUTLINE", bangers())
+		v:SetPoint("TOPLEFT", 10, -8)
+		v:SetText(st[1])
+		local c = st[3] or { 1, 1, 1 }
+		v:SetTextColor(c[1], c[2], c[3])
+		local k = text(b, 11, COLORS.muted)
+		k:SetPoint("TOPLEFT", v, "BOTTOMLEFT", 0, -3)
+		k:SetText(st[2])
+	end
+
+	-- the podium: 2nd, 1st (taller), 3rd
+	local members = h.members or {}
+	local medal = { { 1, 0.82, 0.3 }, { 0.75, 0.75, 0.75 }, { 0.8, 0.5, 0.2 } }
+	local pw = (600 - 36 - 2 * 8) / 3
+	for slot, place in ipairs({ 2, 1, 3 }) do
+		local e = members[place]
+		local b = CreateFrame("Frame", nil, f, "BackdropTemplate")
+		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		b:SetBackdropColor(0, 0, 0, 0.25)
+		local m = medal[place]
+		if place == 1 then b:SetBackdropBorderColor(m[1], m[2], m[3], 1) else b:SetBackdropBorderColor(0.29, 0.16, 0.13, 1) end
+		local hgt = place == 1 and 84 or 70
+		b:SetSize(pw, hgt)
+		b:SetPoint("TOPLEFT", 18 + (slot - 1) * (pw + 8), -(158 + (84 - hgt)))
+		local n = b:CreateFontString(nil, "OVERLAY")
+		font(n, 24, "OUTLINE", bangers())
+		n:SetPoint("TOP", 0, -8)
+		n:SetText(tostring(place))
+		n:SetTextColor(m[1], m[2], m[3])
+		local who = text(b, 13)
+		who:SetPoint("TOP", n, "BOTTOM", 0, -2)
+		who:SetWidth(pw - 12)
+		who:SetJustifyH("CENTER")
+		who:SetWordWrap(false)
+		who:SetText(e and e.who or "-")
+		local k = text(b, 11, COLORS.muted)
+		k:SetPoint("TOP", who, "BOTTOM", 0, -3)
+		k:SetText(e and (e.n .. (e.n == 1 and " kill" or " kills")) or "")
+	end
+
+	-- our Scoville tier now
+	local tier, nextTier = W.tierOf(h.myScoville or 0)
+	local me = text(f, 13)
+	me:SetPoint("TOPLEFT", 18, -256)
+	me:SetPoint("RIGHT", -18, 0)
+	me:SetJustifyH("LEFT")
+	me:SetText("Your Scoville from this war: |cffffffff+" .. (h.myPoints or 0) .. "|r   now |cffff7a2e" .. strupper(tier.name) .. "|r"
+		.. (nextTier and ("   |cffa89c90" .. (nextTier.at - (h.myScoville or 0)) .. " to " .. nextTier.name .. "|r") or "   |cffa89c90the top!|r"))
+
+	local post = makeButton(f, "Post to guild", function() pcall(SendChatMessage, W.recapLine(h), "GUILD") end, "primary", 150, 30)
+	post:SetPoint("BOTTOMLEFT", 18, 18)
+	local shut = makeButton(f, "Close", function() f:Hide() end, "secondary", 100, 30)
+	shut:SetPoint("LEFT", post, "RIGHT", 8, 0)
+	f:Show()
+	return f
+end
+
+-- Records (Records.lua): all-time bests for this character. Big tiles for the main ones, then
+-- rivals and moments side by side. A best beaten since the page was last seen is gold.
 local function recordTile(value, label, sub, color, fresh)
 	local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
