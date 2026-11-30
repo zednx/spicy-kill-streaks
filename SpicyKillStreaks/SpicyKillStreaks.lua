@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.0.0"
+local VERSION = "2.0.1"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3031,6 +3031,7 @@ local kbBaseline            -- our killing blows at the last scoreboard read, ni
 local enemyDeaths = {}      -- enemy name -> deaths at the last scoreboard read
 local scoreRecheckPending = false
 local testScore             -- a made-up scoreboard reading while the kill test runs
+SPECIAL.SCORE_JUMP_MAX = 2  -- more killing blows than this in one scoreboard read: a catch-up
 
 local function requestScoreData()
 	if type(RequestBattlefieldScoreData) == "function" then pcall(RequestBattlefieldScoreData) end
@@ -3431,6 +3432,15 @@ function events.UPDATE_BATTLEFIELD_SCORE()
 	-- First read (the baseline) or a lower count (new match): nothing to announce
 	if previous == nil or kb <= previous then return end
 	local gained = kb - previous
+	-- The match is over, or many at once: the scoreboard catching up (WoW Forever hides killing
+	-- blows during a match and shows them all on the final scoreboard), not new kills. Announcing
+	-- them would chain a multikill all the way to Holy Shit.
+	local okWinner, winner = pcall(GetBattlefieldWinner)
+	local over = okWinner and winner ~= nil and not isSecret(winner)
+	if over or gained > SPECIAL.SCORE_JUMP_MAX then
+		debugPrint("scoreboard:", gained, "killing blows at once", over and "(the match is over)" or "", "- a catch-up, not announced")
+		return
+	end
 
 	-- If exactly as many enemies died as we got killing blows, it was them. Otherwise fall back
 	-- on our dead target, and failing that on a placeholder.

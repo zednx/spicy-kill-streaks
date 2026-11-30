@@ -1977,6 +1977,24 @@ step("multikills in a voice of their own: the sound and the line under the callo
   assert(seen and sp.multiPack() == "zealot", "the multikill voice's line didn't show")
   P.soundpack, P.multivoice = saved[1], saved[2]
 end)
+step("the end of a battleground: the final scoreboard's killing blows aren't announced (no Holy Shit)", function()
+  local saved = { GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, UnitName }
+  local kb, winner = 0, nil
+  UnitName = function(u) if u == "player" then return "Tester" end return saved[4](u) end
+  GetNumBattlefieldScores = function() return 1 end
+  C_PvP.GetScoreInfo = function() return { name = "Tester", killingBlows = kb, deaths = 0 } end
+  GetBattlefieldWinner = function() return winner end
+  local before = ns.core.streak()
+  fire("UPDATE_BATTLEFIELD_SCORE")           -- the baseline: 0
+  kb = 8; fire("UPDATE_BATTLEFIELD_SCORE")   -- the hidden ones all at once
+  assert(ns.core.streak() == before, "a jump of 8 was announced as kills")
+  kb = 9; winner = 1; fire("UPDATE_BATTLEFIELD_SCORE")
+  assert(ns.core.streak() == before, "a kill after the match ended was announced")
+  -- during a match, one new killing blow still counts
+  winner = nil; kb = 10; fire("UPDATE_BATTLEFIELD_SCORE")
+  assert(ns.core.streak() == before + 1, "a single new killing blow should count")
+  GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, UnitName = unpack(saved)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
