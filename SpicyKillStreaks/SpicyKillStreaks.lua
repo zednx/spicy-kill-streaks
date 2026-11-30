@@ -2021,10 +2021,9 @@ function SPECIAL.ownEvent(kind, what)
 end
 -- Our own moments, for the records (Records.lua) and the challenges (Challenges.lua):
 -- "kill", "gank", "duel", "death", "duelLoss", "flag", "kudosGot", "kudosGiven", "help", "warKill"
--- "once", "twice", "5 times"
+-- "1 time", "5 times" (numbers: quicker to read at a glance)
 function SPECIAL.times(n)
-	if n == 1 then return "once" elseif n == 2 then return "twice" end
-	return tostring(n) .. " times"
+	return tostring(n) .. (n == 1 and " time" or " times")
 end
 
 function SPECIAL.feat(name, data)

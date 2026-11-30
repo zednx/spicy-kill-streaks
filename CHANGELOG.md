@@ -2,7 +2,7 @@
 
 ## v2.0.2
 
-- **Tidier chat lines:** a gank's shaming line ("Bully!") shows once, not again on the "You have ganked" line, and the counts say "once" or "twice" instead of "1 times".
+- **Tidier chat lines:** a gank's shaming line ("Bully!") shows once, not again on the "You have ganked" line.
 
 ## v2.0.1
 
