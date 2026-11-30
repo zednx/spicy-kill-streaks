@@ -588,7 +588,7 @@ end
 SPECIAL.soundMuted = soundMuted
 
 function playSound(file, pack)
-	if not file then return end
+	if not file or SPECIAL.noSound then return end -- (noSound: an effect shown without its sound)
 	-- (The sound board plays even with sounds off, muted or snoozed)
 	if not SPECIAL.forceSound and (not db.profile.dosound or soundMuted()) then return end
 	-- A number is one of the game's own sound files, by file ID

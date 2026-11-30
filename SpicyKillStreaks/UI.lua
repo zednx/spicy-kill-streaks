@@ -3280,6 +3280,14 @@ STEPS[3] = {
 	hint = "Drag the text somewhere else later with /sks unlock.",
 	build = function(page)
 		local levels = BUNDLES.effects.options
+		-- only the first click plays the sound; after that, just the effects
+		local heard = false
+		local function show(what)
+			S().noSound = heard
+			pcall(core().preview, what)
+			S().noSound = false
+			heard = true
+		end
 		local levelCards = cardRow(page, #levels, 0, 104, 170)
 		-- Two rows of fonts (Expressway only when Daylight UI is installed)
 		local fontKeys, fontCards = {}, {}
@@ -3305,7 +3313,7 @@ STEPS[3] = {
 				b.preview.refresh()
 				b:SetScript("OnClick", function()
 					BUNDLES.effects.set(key)
-					if key ~= "off" then core().preview(key == "max" and "big" or "rank") end
+					if key ~= "off" then show(key == "max" and "big" or "rank") end
 					setup.refresh()
 				end)
 			end
@@ -3318,7 +3326,7 @@ STEPS[3] = {
 				b.sample:SetPoint("TOP", 0, -18)
 				b:SetScript("OnClick", function()
 					p.fx.font = key
-					core().preview("big")
+					show("big")
 					setup.refresh()
 				end)
 			end
