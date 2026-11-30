@@ -264,13 +264,24 @@ step("an update says where the patch notes are, once", function()
   local said = {}
   local oldPrint = print
   print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  -- from 1.x to 2.x: the What's new window instead of the chat lines, once
   g.notesSeen = "1.8.3"
   fire("PLAYER_ENTERING_WORLD", false, false); fire("PLAYER_ENTERING_WORLD", false, false)
-  print = oldPrint
+  runTimers()
   local n = 0
   for _, line in ipairs(said) do if line:find("/sks news", 1, true) then n = n + 1 end end
-  assert(n == 1, "expected one patch notes line, got " .. n)
+  assert(n == 0, "1.x to 2.0 should open the window, not chat")
+  local w = rawget(_G, "SpicyKillStreaksWhatsNew")
+  assert(w and w.__shown, "no What's new window")
   assert(g.notesSeen == ns.core.VERSION)
+  -- a card opens its page
+  local card
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "CHALLENGES" and fs.__parent and fs.__parent.__scripts.OnClick then card = fs.__parent end
+  end
+  card.__scripts.OnClick(card)
+  assert(not w.__shown and ns.ui.current == "challenges", "the Challenges card didn't open its page")
+  print = oldPrint
   -- the note lists new features (a few at most), and says when it was only fixes
   local sp = ns.core.special
   local lines = sp.whatsNew("1.8.3")

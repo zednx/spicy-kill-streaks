@@ -3214,6 +3214,59 @@ STEPS[2] = {
 	end,
 }
 
+-- A little picture of an effects level on its setup card: a dark slice of screen with GODLIKE!
+-- as that level shows it (nothing, plain red, animated text, + sparkles, + the edge glow)
+local function setupEffectPreview(card, key)
+	local stage = CreateFrame("Frame", nil, card)
+	stage:SetPoint("TOPLEFT", 10, -40)
+	stage:SetPoint("BOTTOMRIGHT", -10, 10)
+	local bg = stage:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.05, 0.065, 0.05, 1)
+	if key == "max" then
+		local glow = stage:CreateTexture(nil, "BORDER")
+		glow:SetAllPoints()
+		glow:SetTexture("Interface\\FullScreenTextures\\LowHealth")
+		glow:SetBlendMode("ADD")
+		glow:SetVertexColor(1, 0.45, 0.1)
+		glow:SetAlpha(0.8)
+	end
+	if key == "spicy" or key == "max" then
+		local spots = { { -48, 10, 14 }, { 50, 12, 12 }, { -36, -12, 10 }, { 40, -11, 13 }, { -6, 16, 9 }, { 8, -16, 8 } }
+		for _, sp in ipairs(spots) do
+			local star = stage:CreateTexture(nil, "ARTWORK")
+			star:SetTexture("Interface\\Cooldown\\star4")
+			star:SetBlendMode("ADD")
+			star:SetVertexColor(1, 0.75, 0.25)
+			star:SetSize(sp[3], sp[3])
+			star:SetPoint("CENTER", stage, "CENTER", sp[1], sp[2])
+		end
+	end
+	local t = stage:CreateFontString(nil, "OVERLAY")
+	t:SetPoint("CENTER", 0, 0)
+	font(t, 14, "OUTLINE")
+	return {
+		refresh = function()
+			if key == "off" then
+				font(t, 11)
+				t:SetText("sounds only")
+				t:SetTextColor(0.45, 0.42, 0.38)
+			elseif key == "plain" then
+				font(t, 14, "OUTLINE")
+				t:SetText("GODLIKE!")
+				t:SetTextColor(1, 0.2, 0.1)
+			else
+				local path = S().fontPath(P().fx.font)
+				font(t, 20, "THICKOUTLINE", path)
+				t:SetText("")
+				t:SetText("GODLIKE!")
+				local c = core().rankColors[6] or { 1, 0.8, 0.2 }
+				t:SetTextColor(c[1], c[2], c[3])
+			end
+		end,
+	}
+end
+
 local FONT_ROWS = {
 	{ "impact", "bangers", "luckiest", "anton", "russo", "bebas" },
 	{ "blackops", "expressway", "grandstander", "orbitron", "pressstart", "marker" },
@@ -3227,7 +3280,7 @@ STEPS[3] = {
 	hint = "Drag the text somewhere else later with /sks unlock.",
 	build = function(page)
 		local levels = BUNDLES.effects.options
-		local levelCards = cardRow(page, #levels, 0, 90, 170)
+		local levelCards = cardRow(page, #levels, 0, 104, 170)
 		-- Two rows of fonts (Expressway only when Daylight UI is installed)
 		local fontKeys, fontCards = {}, {}
 		for r, row in ipairs(FONT_ROWS) do
@@ -3235,7 +3288,7 @@ STEPS[3] = {
 			for _, key in ipairs(row) do
 				if core().fonts[key] and S().fontAvailable(key) then keys[#keys + 1] = key end
 			end
-			local cards = cardRow(page, #keys, 102 + (r - 1) * 100, 90, 140)
+			local cards = cardRow(page, #keys, 114 + (r - 1) * 92, 84, 140)
 			for i, b in ipairs(cards) do
 				fontKeys[#fontKeys + 1] = keys[i]
 				fontCards[#fontCards + 1] = b
@@ -3246,7 +3299,10 @@ STEPS[3] = {
 			local picked = BUNDLES.effects.get()
 			for i, b in ipairs(levelCards) do
 				local key, name = levels[i][1], levels[i][2]
-				setCard(b, { title = name, desc = BUNDLES.effects.notes[key] }, picked == key)
+				setCard(b, { title = name }, picked == key)
+				b.title:SetPoint("TOP", b, "TOP", 0, -12)
+				b.preview = b.preview or setupEffectPreview(b, key)
+				b.preview.refresh()
 				b:SetScript("OnClick", function()
 					BUNDLES.effects.set(key)
 					if key ~= "off" then core().preview(key == "max" and "big" or "rank") end
@@ -3478,6 +3534,114 @@ function ui.openSetup(atSharing)
 	if win then win:Hide() end
 	setup:Show()
 	ui.setupStep(atSharing and SHARING_STEP or 1)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- What's new in 2.0: once, for players updating from 1.x (SpicyKillStreaks.lua opens it at login
+-- instead of the chat note). The setup's banner, a card per feature that opens its page.
+-- ---------------------------------------------------------------------------------------------
+local WHATS_NEW = {
+	{ icon = "search", page = "home", title = "A new settings window", desc = "Grouped pages, search, voice cards and simple choices instead of piles of switches." },
+	{ icon = "challenges", page = "challenges", title = "Challenges", desc = "Three daily and three weekly, the same for your whole guild." },
+	{ icon = "records", page = "records", title = "Personal records", desc = "Your all-time bests, with a NEW RECORD! when you beat one." },
+	{ icon = "screen", page = "screen", title = "Live preview", desc = "Hover a setting and watch it play at the top of the page." },
+	{ icon = "war", page = "war", title = "War recaps", desc = "When a war ends, everyone gets the podium and their Scoville." },
+	{ icon = "sound", page = "sound", title = "Voices", desc = "Zealot is complete, and multikills can have a voice of their own." },
+}
+local whatsNew
+function ui.openWhatsNew()
+	if whatsNew then whatsNew:Show() return whatsNew end
+	local f = CreateFrame("Frame", "SpicyKillStreaksWhatsNew", UIParent, "BackdropTemplate")
+	whatsNew = f
+	f:SetSize(SETUP_W, 600)
+	f:SetPoint("CENTER")
+	f:SetFrameStrata("HIGH")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	paint(f, COLORS.bg, 0.98)
+	tinsert(UISpecialFrames, "SpicyKillStreaksWhatsNew")
+	-- the banner, as in the setup
+	local banner = f:CreateTexture(nil, "BORDER")
+	banner:SetPoint("TOPLEFT", 1, -1)
+	banner:SetPoint("TOPRIGHT", -1, -1)
+	banner:SetHeight(BANNER_H)
+	gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
+	local line = f:CreateTexture(nil, "ARTWORK")
+	line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
+	line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
+	line:SetHeight(2)
+	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
+	local chilli = f:CreateTexture(nil, "ARTWORK")
+	chilli:SetTexture(core().MEDIA .. "Chilli")
+	chilli:SetSize(104, 104)
+	chilli:SetPoint("TOPLEFT", 150, -24)
+	local name = f:CreateFontString(nil, "OVERLAY")
+	font(name, 58, "OUTLINE", fontInfo("bangers"))
+	name:SetPoint("LEFT", chilli, "RIGHT", 24, 10)
+	name:SetText("SPICY |cffe8552aKILL STREAKS|r 2.0")
+	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 4, -4)
+	tagline:SetTextColor(0.85, 0.80, 0.75)
+	tagline:SetText("The biggest update yet. Here's what's new.")
+	local close = makeClose(f, function() f:Hide() end)
+	close:SetPoint("TOPRIGHT", -8, -8)
+
+	-- the features: three across, two down
+	local gap, cw, ch = 14, math.floor((SETUP_W - 60 - 2 * 14) / 3), 128
+	for i, item in ipairs(WHATS_NEW) do
+		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
+		paint(b, COLORS.panel, 1)
+		b:SetSize(cw, ch)
+		b:SetPoint("TOPLEFT", 30 + col * (cw + gap), -(BANNER_H + 28 + row * (ch + gap)))
+		local tint = NAV_TINT[item.page] or COLORS.accent
+		local tile = b:CreateTexture(nil, "ARTWORK")
+		tile:SetSize(34, 34)
+		tile:SetPoint("TOPLEFT", 16, -16)
+		tile:SetColorTexture(tint[1], tint[2], tint[3], 0.22)
+		local icon = b:CreateTexture(nil, "OVERLAY")
+		icon:SetSize(20, 20)
+		icon:SetPoint("CENTER", tile, "CENTER")
+		icon:SetTexture(core().MEDIA .. "Icons\\" .. item.icon)
+		icon:SetVertexColor(tint[1], tint[2], tint[3])
+		local title = b:CreateFontString(nil, "OVERLAY")
+		font(title, 20, "OUTLINE", fontInfo("bangers"))
+		title:SetPoint("LEFT", tile, "RIGHT", 12, 0)
+		title:SetPoint("RIGHT", -12, 0)
+		title:SetJustifyH("LEFT")
+		title:SetText(strupper(item.title))
+		local desc = text(b, 13, { 0.80, 0.76, 0.72 })
+		desc:SetPoint("TOPLEFT", 16, -62)
+		desc:SetPoint("RIGHT", -16, 0)
+		desc:SetJustifyH("LEFT")
+		desc:SetText(item.desc)
+		local go = text(b, 11, COLORS.gold)
+		go:SetPoint("BOTTOMLEFT", 16, 12)
+		go:SetText("Take a look  >")
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetPoint("TOPLEFT", 1, -1)
+		hl:SetPoint("BOTTOMRIGHT", -1, 1)
+		hl:SetColorTexture(1, 1, 1, 0.04)
+		b:SetScript("OnEnter", function() b:SetBackdropBorderColor(tint[1], tint[2], tint[3], 1) end)
+		b:SetScript("OnLeave", function() b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end)
+		b:SetScript("OnClick", function()
+			f:Hide()
+			ui.open(item.page)
+		end)
+	end
+
+	-- Let's go, and the full notes
+	local primary = makeButton(f, "Let's go", function() f:Hide() end, "primary", 300, 44)
+	primary:SetPoint("BOTTOM", 0, 34)
+	local notes = makeButton(f, "All the patch notes", function() f:Hide() ui.open("news") end, "secondary", 180, 32)
+	notes:SetPoint("BOTTOMRIGHT", -24, 40)
+	f:Show()
+	return f
 end
 
 -- ---------------------------------------------------------------------------------------------

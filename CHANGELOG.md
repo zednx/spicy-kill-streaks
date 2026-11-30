@@ -2,33 +2,35 @@
 
 ## v2.0.0
 
-A new settings window, personal records, daily and weekly challenges, and war recaps.
+The biggest update yet: a new settings window, daily and weekly challenges, personal records and war recaps.
 
-- **Daily and weekly challenges:** three for today and three for the week (they reset at midnight UTC and on Tuesdays), picked by the date so your guild chases the same goals. Killing blows, streaks, multikills, Big Game Hunter, Retribution, battleground kills, flag captures, duels, kudos, answering help requests, avenging, KOS grudges and nemeses, and war kills; a challenge only comes up if its feature is on. Finishing one gives a **CHALLENGE COMPLETE!** callout, a green card and the artifact trait jingle, and your party, guild and friends (as you share kills with them) see a small blue line with a softer jingle. On their own page under More, with today's count in the menu and on Home.
-- **Personal records:** a new page with your all-time bests for each character: best kill streak, most kills in a day, biggest multikill, kills per death this month, who you kill most and who kills you most, nemeses slain, grudges settled, Big Game Hunter's highest level, most kudos on one kill, friends avenged and your longest death streak. Beat one and you get a **NEW RECORD!** callout (once, as you pass it), and its tile shows gold until you've seen it.
-- **At War recap:** when a war ends, everyone in the guild gets a recap: the guild's kills against the goal, how many took part, your kills and place, a podium of the top three and the Scoville you earned, with **Post to guild**. **Recap** under Past wars opens it again.
-- **A voice for multikills:** "Multikills in" under Voice (and on the Classic page) plays Double Kill to Holy Shit in another pack than your voice, with that pack's lines under the callout. It starts as "Same as the voice pack". Friends' multikills use it too.
-- **Zealot is complete:** every multikill has its own line now (*And he taketh away!* for a Double Kill, up to *Manufacturing God's likeness is a sin!* for a Ludicrous Kill, and a Holy Shit of its own), shown under the callout like its other taunts, and its death lines take turns through two more (*A brief moment of silence.*, *The spirit is willing...*).
-- **Trailer is now Movie Trailer.** Same voice, your pick stays.
-- **Characters with the same first name** each keep their own Scoville and war kills (as for the guild board).
+### A new settings window
+Every setting now lives in one window, rebuilt from scratch. Pages are grouped under Kill streaks, Social, PvP and More, each with its own icon and colour. A search box at the top finds any setting, even by everyday words like "loud" or "quiet". Big groups of switches became simple choices: effects from Off to Max, who sees your kills, and how loud your friends' kills are. Voices are cards you click to hear, and each one says whether the pack has every line. Stats has its own page, and WoW's AddOns list opens this window.
 
-- **One settings window:** the old options window is gone. Stats is a page in the new window (with Reset stats, which asks twice), and Spicy Kill Streaks in WoW's Options > AddOns is just a button that opens the window. `/sks` always opens it; if it ever fails to build, it's built again from scratch, and chat says why if that fails too.
-- **An animated live preview:** the box at the top of a page now plays what a setting does. Callouts punch in, sparkles burst, the edges flash, and Kudos and help cards slide in as they really look (emoji, timer and all), with the "kudos I get" card counting up and its combat text. Hover a setting (or an effects choice) to see it, even while it's off; the sample buttons play it with its sound, and **Replay** plays it again.
-- **Request help has its own page**, so Sharing isn't as crowded. The pages are named for what they hold: Voice, Callouts, Look and Sharing.
-- **One choice instead of a pile of switches:**
-  - **Effects** (Look): Off, Plain, Text, Spicy or Max.
-  - **Sharing**: who sees your kills (Just me, Party, Party & guild, + friends) and how their kills show on your screen (Chat only, Normal, Loud).
-  - **Callouts**: Classic, All the spice, or Custom.
-  - Every switch is still listed under the choice; if yours don't match one, it shows Custom.
-- **Search the settings:** a search box at the top of the menu finds any setting by its name or what it does (everyday words work too: "loud", "quiet", "move"). Click a result and it opens that page, scrolls to the setting and highlights it.
-- **Voices as cards:** pick the announcer by clicking a card (it plays a sample) on Home, Sound and Classic. Each card says whether the pack has every line.
-- **Classic or Modern:** the setup now starts by asking how you want to play. **Modern** (recommended) is everything the addon does. **Classic** is just the announcer and your kill streaks, voices and combat text, with all its settings on one page and a short menu. Switch any time: **Switch to Modern** on the Classic page, or **Classic mode** on About.
-- **A shorter setup:** after that choice, four quick steps: voice, effects and font, who sees your kills (Just me, Party, Party & guild, + friends), and done. Callouts and the extras (Kudos, KOS list, At War, Request help and more) start on, and the last step links to their pages. Classic skips the sharing step.
-- **A new look for the settings menu:** every page has its own icon in a coloured tile, and the pages are grouped under Kill streaks, Social, PvP and More, so it's quicker to find what you're after. Each page's cards pick up its colour too: a strip down the side, its icon by each heading, and a tinted intro card.
-- **Voice cards say how complete each pack is:** Complete or Incomplete, and hovering one says what plays in the default voice.
-- **Guild board: characters with the same first name** (and different family names) each keep their own row. Before, playing an alt replaced your main's row, and guildmates' numbers for your main were ignored. Your month's numbers are now kept per character, and the board goes by full names.
-- **Female, Sexy and Baby stay in their own voice:** for the lines they don't have (First Blood, Retribution, Pancake, ganks, Triple Kill, and Monster Kill on Baby) they now play one of their own sounds instead of switching to the Male voice. Without a Headshot line, the first kill of a streak is a plain kill.
-- **Fixed: one death counted twice.** The game can send "you died" twice for one death (seen on a warlock with a pet out), and both were counted: two deaths on the guild board and in your stats, and two death messages to guildmates. A death now counts once until you're alive again.
+### An animated live preview
+The box at the top of each page plays what a setting does. Callouts punch in, sparkles burst, the edges flash, and Kudos and help cards slide in as they really look. Hover a setting to see it, even while it's off.
+
+### Classic or Modern, and a shorter setup
+The setup starts by asking how you want to play. **Modern** is everything the addon does. **Classic** is just the announcer, with all its settings on one page. Then it's four quick steps: voice, effects and font, and who sees your kills. Switch modes any time.
+
+### Daily and weekly challenges
+Three challenges a day and three a week, the same for your whole guild: kill streaks, multikills, Big Game Hunter, flag captures, kudos, avenging friends, war kills and more. Complete one for a **CHALLENGE COMPLETE!** callout and a jingle, and your friends see it too.
+
+### Personal records
+Your all-time bests for each character: best streak, most kills in a day, biggest multikill, your favourite target and your nemesis, and more. Beat one and you'll hear about it.
+
+### At War recap
+When a war ends, everyone in the guild gets a recap: the guild's total, a podium of the top three, your kills and the Scoville you earned, ready to post to guild chat.
+
+### Voices
+- **Zealot is complete:** its own lines for every multikill, and more when you die.
+- **Multikills in another voice:** pick a voice just for Double Kill to Holy Shit.
+- **Female, Sexy and Baby** stay in their own voice for lines they don't have.
+- **Trailer is now Movie Trailer.**
+
+### Fixes
+- Characters with the same first name each keep their own guild board row, stats and Scoville.
+- A death counts once (with a pet out it could count twice).
 
 ## v1.15.0
 

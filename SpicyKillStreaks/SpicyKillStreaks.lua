@@ -3960,7 +3960,15 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 	-- After an update: a short note in chat with what's new (a new install doesn't need it)
 	if db.global.notesSeen ~= VERSION then
 		if db.global.setup1Done then
-			for _, line in ipairs(SPECIAL.whatsNew(db.global.notesSeen)) do chat(line) end
+			-- From 1.x to 2.0: the What's new window, once (UI.lua); otherwise a few lines in chat
+			local before = tonumber(strmatch(db.global.notesSeen or "1", "^(%d+)")) or 1
+			local now = tonumber(strmatch(VERSION, "^(%d+)")) or 1
+			local ui = SPECIAL.ns.ui
+			if before < 2 and now >= 2 and ui and ui.openWhatsNew then
+				C_Timer.After(4, function() pcall(ui.openWhatsNew) end)
+			else
+				for _, line in ipairs(SPECIAL.whatsNew(db.global.notesSeen)) do chat(line) end
+			end
 		end
 		db.global.notesSeen = VERSION
 	end
@@ -4572,6 +4580,8 @@ local function initialize()
 			preview(strmatch(command, "^preview%s+(%a+)$") or "big")
 		elseif strmatch(command, "^snooze") then
 			SPECIAL.snooze(strmatch(command, "^snooze%s+(%S+)$"))
+		elseif command == "whatsnew" or command == "new" then
+			if SPECIAL.ns.ui and SPECIAL.ns.ui.openWhatsNew then SPECIAL.ns.ui.openWhatsNew() end
 		elseif command == "classic" or command == "options" or command == "settings" or command == "config" then
 			openOptions()
 		elseif command == "minimap" then
