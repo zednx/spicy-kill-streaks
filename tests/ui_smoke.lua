@@ -1925,6 +1925,37 @@ step("challenges: picked by the date, done with a callout, jingle and card, frie
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
   assert(shown["Get 5 killing blows"] and shown["5/5"] and shown["0/1"] and shown["2/3"], "Challenges page or badge missing")
 end)
+step("multikills in a voice of their own: the sound and the line under the callout follow it", function()
+  local P = ns.core.db().profile
+  local sp = ns.core.special
+  local saved = { P.soundpack, P.multivoice }
+  P.dosound = true
+  ns.core.db().global.snoozeUntil = 0
+  local played = {}
+  local old = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  P.soundpack, P.multivoice = "male", "zealot"
+  ns.core.playSound("triplekill.ogg"); ns.core.playSound("rampage.ogg")
+  P.soundpack, P.multivoice = "zealot", "pack"
+  ns.core.playSound("triplekill.ogg")
+  P.soundpack, P.multivoice = "zealot", "male"
+  ns.core.playSound("triplekill.ogg")
+  PlaySoundFile = old
+  local all = table.concat(played, " ")
+  assert(played[1]:find("zealot\\triplekill%.ogg$"), "multivoice zealot: " .. all)
+  assert(played[2]:find("sounds\\rampage%.ogg$"), "the rank stays in the voice pack: " .. all)
+  assert(played[3]:find("zealot\\triplekill%.ogg$"), "\"same as the voice pack\": " .. all)
+  assert(played[4]:find("sounds\\triplekill%.ogg$"), "multivoice male under zealot: " .. all)
+  -- the line under the callout is the multikill voice's
+  P.soundpack, P.multivoice = "male", "zealot"
+  P.doscreen, P.fx.fancytext = true, true
+  clearShown()
+  sp.screenCallout("TRIPLE KILL!", "multi", 2)
+  local seen = false
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text == "NOW IS THE TIME TO STRIKE!" then seen = true end end
+  assert(seen and sp.multiPack() == "zealot", "the multikill voice's line didn't show")
+  P.soundpack, P.multivoice = saved[1], saved[2]
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

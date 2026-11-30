@@ -102,6 +102,7 @@ local defaults = {
 		soundchannel = "Master",
 		doprepare = false,
 		dodeathsound = true, -- "humiliation" when we die
+		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer
 		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / custom
 		-- text
 		dochat = true,
@@ -599,7 +600,8 @@ function playSound(file, pack)
 		if ok and played and not SPECIAL.soundOnce and not SPECIAL.quiet then pcall(PlaySoundFile, file, channel) end
 		return ok and played
 	end
-	pack = pack or db.profile.soundpack
+	-- (a multikill in the voice picked for them, if not the voice pack)
+	pack = pack or (SPECIAL.MULTI_FILE[file] and SPECIAL.multiPack()) or db.profile.soundpack
 	-- Packs with a few clips for one sound take them in turn
 	local turns = SPECIAL.ROTATION[pack] and SPECIAL.ROTATION[pack][file]
 	if turns then
@@ -782,6 +784,14 @@ do
 	SPECIAL.PACK_OWN.sexy["firstblood.ogg"] = nil -- (Sexy has its own First Blood)
 	for _, t in pairs(SPECIAL.PACK_OWN) do t["triplekill.ogg"] = "multikill.ogg" end
 	SPECIAL.PACK_OWN.baby["monsterkill.ogg"] = "ultrakill.ogg"
+	-- The multikills can have a voice of their own (multivoice; "pack" = the voice pack)
+	SPECIAL.MULTI_FILE = {}
+	for _, f in ipairs(MULTI_SOUNDS) do SPECIAL.MULTI_FILE[f] = true end
+	function SPECIAL.multiPack()
+		local v = db.profile.multivoice
+		if not v or v == "pack" or not PACK_FOLDER[v] then return db.profile.soundpack end
+		return v
+	end
 	-- Headshot only with a voice that has it
 	function SPECIAL.hasHeadshot(pack)
 		local own = SPECIAL.PACK_OWN[pack or db.profile.soundpack]
@@ -1342,9 +1352,10 @@ end
 -- callout with the pack's taunt under it, smaller and white (SPECIAL.PACK_TAUNTS). taunt: the words,
 -- if not the usual ones
 function SPECIAL.screenCallout(text, kind, level, taunt)
-	local packText = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TEXT[db.profile.soundpack]
+	local pack = kind == "multi" and SPECIAL.multiPack() or db.profile.soundpack
+	local packText = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TEXT[pack]
 	if packText then return showText(SPECIAL.rainbow(packText[text] or text), kind, level) end
-	local taunts = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TAUNTS[db.profile.soundpack]
+	local taunts = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TAUNTS[pack]
 	taunt = taunts and (taunt or taunts[text])
 	if taunt then
 		-- the callout first, so the taunt (pushing it up) sits under it
@@ -1359,7 +1370,8 @@ end
 -- chatText: what chat says instead, if different (a kill line with the streak added)
 local function announce(text, kind, level, taunt, chatText)
 	-- A pack with its own words says them in the log and chat too (rainbow in chat)
-	local packText = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TEXT[db.profile.soundpack]
+	local packText = (kind == "rank" or kind == "multi")
+		and SPECIAL.PACK_TEXT[kind == "multi" and SPECIAL.multiPack() or db.profile.soundpack]
 	local logged = packText and packText[text] or text
 	if not testing then
 		table.insert(db.profile.log, 1, "[" .. date("%m/%d %H:%M:%S") .. "] " .. logged)

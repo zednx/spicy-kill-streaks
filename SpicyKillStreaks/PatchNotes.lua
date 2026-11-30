@@ -11,6 +11,7 @@ ns.patchNotes = {
 			{ "Challenges", "Three daily and three weekly challenges, with a loot jingle when you finish one" },
 			{ "Records", "Your all-time bests on their own page, with a NEW RECORD! callout when you beat one" },
 			{ "At War", "A recap for everyone when a war ends: the podium, your kills and your Scoville" },
+			{ "Voices", "Multikills in another voice if you like: pick one under Voice" },
 			{ "Zealot", "Every multikill in its own voice, from Double Kill to Holy Shit, and two more lines when you die" },
 			{ "Settings", "Fewer pages, with tabs: Announcer, Social, PvP, Sounds" },
 			{ "Settings", "One choice for effects, sharing and callouts instead of many switches" },

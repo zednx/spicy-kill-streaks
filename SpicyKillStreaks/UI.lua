@@ -487,6 +487,10 @@ local HUMILIATION = {
 	humiliation = "Humiliation (classic)", pack = "Same as the voice pack", male = "Male", female = "Female",
 	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", custom = "Custom file",
 }
+-- The multikills' voice (multivoice): the voice pack's own, or another pack's
+local MULTIVOICE = { pack = "Same as the voice pack", male = "Male", female = "Female", sexy = "Sexy", baby = "Baby",
+	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer" }
+local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
 local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
 local CHANNEL_ORDER = { "Master", "SFX", "Dialog", "Music", "Ambience" }
@@ -965,6 +969,8 @@ local DEMO_FOR = {
 		["Flag captures"] = { text = "FLAG CAPTURED!", level = 5, small = "Warsong Gulch" },
 		["Kill sounds"] = SAMPLES[2],
 	},
+	sound = { ["Multikills in"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!" } },
+	classic = { ["Multikills in"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!" } },
 	friends = {
 		["Combat text"] = "partyKill", ["Chat feed"] = "partyKill", ["Sounds"] = "partyKill", ["Their deaths"] = "guildDeath",
 		["My party"] = "partyKill", ["My guild"] = "partyKill", ["My friends"] = "partyKill",
@@ -1233,6 +1239,13 @@ sections[#sections + 1] = { id = "sound", label = "Voice", hint = "Voice, muting
 	local c = newCard("Voice")
 	c:add(ptoggle("dosound", "Play sounds", nil), 1)
 	c:add(voicePicker(), 1)
+	c:add(dropdown("Multikills in", MULTIVOICE, MULTIVOICE_ORDER, function() return P().multivoice or "pack" end,
+		function(v)
+			P().multivoice = v
+			S().playForced("triplekill.ogg")
+			changed()
+		end), 0.7)
+	c:add(button("Play it", function() S().playForced("triplekill.ogg") end), 0.3)
 	c:more(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
 		function(v)
 			P().humiliationvoice = v
@@ -1315,6 +1328,9 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c:add(ptoggle("dosound", "Play sounds", nil), 0.5)
 	c:add(ptoggle("dodeathsound", "Humiliation when you die", nil), 0.5)
 	c:add(voicePicker(), 1)
+	c:add(dropdown("Multikills in", MULTIVOICE, MULTIVOICE_ORDER, function() return P().multivoice or "pack" end,
+		function(v) P().multivoice = v S().playForced("triplekill.ogg") end), 0.7)
+	c:add(button("Play it", function() S().playForced("triplekill.ogg") end), 0.3)
 	c:add(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
 		function(v) P().humiliationvoice = v S().playForced("humiliation") end), 0.7)
 	c:add(button("Play it", sample("humiliation")), 0.3)

@@ -507,8 +507,9 @@ function preview.sample(s, fx)
 		return
 	end
 	local special = S()
-	local packText = special.PACK_TEXT[p.soundpack]
 	local kind = s.multi and "multi" or (s.grey and "other" or (s.kind or "rank"))
+	local pack = s.multi and special.multiPack() or p.soundpack
+	local packText = special.PACK_TEXT[pack]
 	local level = special.LEVEL[s.level] or s.level
 	local color = s.color or (s.grey and { 0.7, 0.7, 0.7 }) or (s.multi and MULTI_COLOR)
 		or core().rankColors[level] or { 1, 1, 1 }
@@ -517,7 +518,7 @@ function preview.sample(s, fx)
 		text = special.rainbow(packText[s.text] or s.text)
 		color = { 1, 1, 1 }
 	end
-	local taunts = not s.grey and not s.kind and special.PACK_TAUNTS[p.soundpack]
+	local taunts = not s.grey and not s.kind and special.PACK_TAUNTS[pack]
 	local taunt = taunts and taunts[s.text]
 	preview.callout(text, { kind = kind, color = color, sub = taunt or s.small,
 		subColor = taunt and { 1, 1, 1 } or nil, size = s.size })
