@@ -17,7 +17,7 @@ ns.patchNotes = {
 			{ "Voices", "Zealot is complete, and multikills can have a voice of their own" },
 		},
 		fixed = {
-			{ "Alts", "Characters with the same first name each keep their own row, stats and Scoville" },
+			{ "Alts", "Characters with the same first name each keep their own guild board row and stats" },
 			{ "Deaths", "A death counts once (with a pet out it could count twice)" },
 			{ "Voices", "Female, Sexy and Baby stay in their own voice; Trailer is now Movie Trailer" },
 		},

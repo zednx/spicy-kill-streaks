@@ -3541,11 +3541,11 @@ end
 -- instead of the chat note). The setup's banner, a card per feature that opens its page.
 -- ---------------------------------------------------------------------------------------------
 local WHATS_NEW = {
-	{ icon = "search", page = "home", title = "A new settings window", desc = "Grouped pages, search, voice cards and simple choices instead of piles of switches." },
+	{ icon = "search", page = "home", title = "A new settings window", desc = "Grouped pages, search, voice cards and simple choices." },
 	{ icon = "challenges", page = "challenges", title = "Challenges", desc = "Three daily and three weekly, the same for your whole guild." },
 	{ icon = "records", page = "records", title = "Personal records", desc = "Your all-time bests, with a NEW RECORD! when you beat one." },
 	{ icon = "screen", page = "screen", title = "Live preview", desc = "Hover a setting and watch it play at the top of the page." },
-	{ icon = "war", page = "war", title = "War recaps", desc = "When a war ends, everyone gets the podium and their Scoville." },
+	{ icon = "war", page = "war", title = "War recaps", desc = "When a war ends, everyone sees the top three and how they did." },
 	{ icon = "sound", page = "sound", title = "Voices", desc = "Zealot is complete, and multikills can have a voice of their own." },
 }
 local whatsNew
