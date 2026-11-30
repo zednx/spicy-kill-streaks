@@ -11,7 +11,7 @@ Every setting now lives in one window, rebuilt from scratch. Pages are grouped u
 The box at the top of each page plays what a setting does. Callouts punch in, sparkles burst, the edges flash, and Kudos and help cards slide in as they really look. Hover a setting to see it, even while it's off.
 
 ### Classic or Modern, and a shorter setup
-The setup starts by asking how you want to play. **Modern** is everything the addon does. **Classic** is just the announcer, with all its settings on one page. Then it's four quick steps: voice, effects and font, and who sees your kills. Switch modes any time.
+The setup starts by asking how you want to play. **Modern** is everything the addon does. **Classic** is just the announcer, with all its settings on one page. Then it's quick steps: voice, effects and font, who sees your kills, and Kudos. Switch modes any time.
 
 ### Daily and weekly challenges
 Three challenges a day and three a week, the same for your whole guild: kill streaks, multikills, Big Game Hunter, flag captures, kudos, avenging friends, war kills and more. Complete one for a **CHALLENGE COMPLETE!** callout and a jingle, and your friends see it too.

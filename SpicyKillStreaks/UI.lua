@@ -3349,6 +3349,62 @@ STEPS[5] = {
 	end,
 }
 
+-- Kudos (Modern only): what it looks like, and on or off. Its other settings are on its page.
+STEPS[8] = {
+	title = "Kudos",
+	subtitle = "React to your friends' kills and deaths with one click, and see their reactions to yours.",
+	primary = "Next",
+	hint = "Size, position and sounds are on the Kudos page in /sks.",
+	build = function(page)
+		-- the previews: the real cards on a dark slice of screen
+		local stage = CreateFrame("Frame", nil, page, "BackdropTemplate")
+		stage:SetSize(560, 128)
+		stage:SetPoint("TOP", page, "TOP", 0, 0)
+		paint(stage, { 0.05, 0.065, 0.05 }, 1)
+		local K = ns.kudos
+		if K and K.drawCard then
+			local offer = K.drawCard(stage, 62, "kill", 220)
+			offer.label:SetText("|cffffffffBob|r  |cffff8a4aRampage!|r")
+			K.addChips(offer, function() end)
+			offer:SetPoint("TOPLEFT", stage, "TOPLEFT", 24, -14)
+			offer:Show()
+			local got = K.drawCard(stage, 32, "got", 240)
+			got.label:SetText("|cffffd04dMira|r  " .. K.emoji("smile") .. "  |cff8a8079your Rampage|r")
+			got.setBadge(got, 3)
+			got:SetPoint("TOPRIGHT", stage, "TOPRIGHT", -24, -14)
+			got:Show()
+			local got2 = K.drawCard(stage, 32, "got", 240)
+			got2.label:SetText("|cffffd04dBob|r  " .. K.emoji("party") .. "  |cff8a8079your Rampage|r")
+			got2:SetPoint("TOPRIGHT", got, "BOTTOMRIGHT", 0, -5)
+			got2:Show()
+		end
+		local left = text(page, 11, COLORS.muted)
+		left:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 24, -6)
+		left:SetText("A friend's kill: pick an emoji")
+		local right = text(page, 11, COLORS.muted)
+		right:SetPoint("TOPRIGHT", stage, "BOTTOMRIGHT", -24, -6)
+		right:SetText("Friends reacting to yours")
+		local cards = cardRow(page, 2, 160, 110, 270)
+		local info = {
+			{ on = true, title = "On", desc = "Cards for friends' kills and deaths, and their kudos for yours", badge = "|cffffd100Recommended|r" },
+			{ on = false, title = "Off", desc = "No cards, and no kudos shown" },
+		}
+		return function()
+			local k = P().kudos
+			local isOn = k.give and true or false
+			for i, b in ipairs(cards) do
+				local c = info[i]
+				setCard(b, { title = c.title, desc = c.desc, badge = c.badge }, isOn == c.on)
+				b:SetScript("OnClick", function()
+					k.give, k.receive = c.on, c.on
+					if c.on and ns.kudos and ns.kudos.preview then pcall(ns.kudos.preview) end
+					setup.refresh()
+				end)
+			end
+		end
+	end,
+}
+
 STEPS[6] = {
 	title = "You're ready!",
 	subtitle = "Go get some kills.",
@@ -3395,7 +3451,7 @@ STEPS[6] = {
 
 -- The steps for each mode (numbers in STEPS)
 local FLOWS = {
-	modern = { 1, 2, 3, 5, 6 },  -- mode, voice, flair, who sees my kills, ready
+	modern = { 1, 2, 3, 5, 8, 6 },  -- mode, voice, flair, who sees my kills, kudos, ready
 	classic = { 1, 2, 3, 6 },    -- mode, voice, flair, ready
 }
 local function flow() return FLOWS[ui.mode()] end

@@ -795,7 +795,7 @@ step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboya
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
 for n = 1, 6 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
 step("setup at sharing", function() ns.ui.openSetup(true) end)
-step("the setup: four steps then done; who sees my kills sets sharing; done links to the pages", function()
+step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills sets sharing; done links to the pages", function()
   local P = ns.core.db().profile
   local function shown(text)
     for i = #FONTSTRINGS, 1, -1 do if FONTSTRINGS[i].__text == text then return FONTSTRINGS[i] end end
@@ -811,8 +811,18 @@ step("the setup: four steps then done; who sees my kills sets sharing; done link
   local guild = shown("Party & guild")
   guild.__parent.__scripts.OnClick(guild.__parent)
   assert(P.sync.shareguild, "Party & guild didn't set sharing")
+  -- step 5: Kudos, on or off, with the real cards as a preview
+  ns.ui.setupStep(5)
+  assert(shown("Kudos") and shown("Friends reacting to yours"), "step 5 isn't Kudos")
+  -- (the cards by their descriptions: "On" and "Off" are on other pages too)
+  local off = shown("No cards, and no kudos shown")
+  off.__parent.__scripts.OnClick(off.__parent)
+  assert(not P.kudos.give and not P.kudos.receive, "Off didn't switch Kudos off")
+  local on = shown("Cards for friends' kills and deaths, and their kudos for yours")
+  on.__parent.__scripts.OnClick(on.__parent)
+  assert(P.kudos.give and P.kudos.receive, "On didn't switch Kudos on")
   ns.ui.setupStep(9)
-  assert(shown("S T E P   5   O F   5"), "Modern should have 5 steps")
+  assert(shown("S T E P   6   O F   6"), "Modern should have 6 steps")
   local kos = shown("KOS list")
   for i = #FONTSTRINGS, 1, -1 do
     local fs = FONTSTRINGS[i]
