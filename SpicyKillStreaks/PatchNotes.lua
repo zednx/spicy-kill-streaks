@@ -6,12 +6,12 @@ local _, ns = ...
 ns.patchNotes = {
 	{
 		version = "2.0.0", date = "2026-11-30",
-		summary = "A new settings window, daily and weekly challenges, personal records and war recaps.",
+		summary = "A new settings window, guild wars, daily and weekly challenges and personal records.",
 		new = {
 			{ "Settings", "A new settings window: grouped pages, search, voice cards and simple choices" },
 			{ "Challenges", "Three daily and three weekly challenges, the same for your whole guild" },
 			{ "Records", "Your all-time bests, with a NEW RECORD! when you beat one" },
-			{ "At War", "A recap for everyone when a war ends" },
+			{ "At War", "Guild wars: officers declare war on a guild, kills climb you from Bell Pepper to Carolina Reaper" },
 			{ "Preview", "An animated live preview: hover a setting to see it" },
 			{ "Setup", "Classic or Modern, and a shorter setup" },
 			{ "Voices", "Zealot is complete, and multikills can have a voice of their own" },

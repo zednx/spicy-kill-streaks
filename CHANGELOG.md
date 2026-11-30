@@ -2,7 +2,7 @@
 
 ## v2.0.0
 
-The biggest update yet: a new settings window, daily and weekly challenges, personal records and war recaps.
+The biggest update yet: a new settings window, guild wars, daily and weekly challenges and personal records.
 
 ### A new settings window
 Every setting now lives in one window, rebuilt from scratch. Pages are grouped under Kill streaks, Social, PvP and More, each with its own icon and colour. A search box at the top finds any setting, even by everyday words like "loud" or "quiet". Big groups of switches became simple choices: effects from Off to Max, who sees your kills, and how loud your friends' kills are. Voices are cards you click to hear, and each one says whether the pack has every line. Stats has its own page, and WoW's AddOns list opens this window.
@@ -19,8 +19,8 @@ Three challenges a day and three a week, the same for your whole guild: kill str
 ### Personal records
 Your all-time bests for each character: best streak, most kills in a day, biggest multikill, your favourite target and your nemesis, and more. Beat one and you'll hear about it.
 
-### At War recap
-When a war ends, everyone in the guild gets a recap: the guild's total, a podium of the top three, your kills and the Scoville you earned, ready to post to guild chat.
+### At War
+Guild wars. Your GM and officers declare war on another guild, with a kill goal or an end date if they like. Every kill on that guild counts for yours and earns you Scoville, climbing from Bell Pepper to Carolina Reaper. You're warned when one of them is nearby, their tooltips say you're at war, and war kills get their own sounds. When the war ends, everyone gets a recap: the guild's total, a podium of the top three and how you did, ready to post to guild chat.
 
 ### Voices
 - **Zealot is complete:** its own lines for every multikill, and more when you die.
