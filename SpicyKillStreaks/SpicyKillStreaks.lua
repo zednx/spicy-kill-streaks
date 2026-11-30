@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.0.1"
+local VERSION = "2.0.2"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -1743,7 +1743,7 @@ local function registerKill(victim, isDuel, notGank)
 
 	if victim ~= UNKNOWN_VICTIM then
 		local times = count(profile.kills, victim)
-		if profile.dochat then chat("You have " .. (isDuel and "defeated " or "killed ") .. victim .. " " .. times .. " times.") end
+		if profile.dochat then chat("You have " .. (isDuel and "defeated " or "killed ") .. victim .. " " .. SPECIAL.times(times) .. ".") end
 	end
 
 	-- Emotes
@@ -1819,7 +1819,7 @@ local function registerDeath(killer, isDuel, killerGUID)
 	end
 	if deathstreak > profile.maxdeathstreak then profile.maxdeathstreak = deathstreak end
 	local times = count(profile.deaths, killer)
-	if profile.dochat then chat(killer .. " has " .. (isDuel and "defeated" or "killed") .. " you " .. times .. " times.") end
+	if profile.dochat then chat(killer .. " has " .. (isDuel and "defeated" or "killed") .. " you " .. SPECIAL.times(times) .. ".") end
 	if isDuel then
 		if profile.duelemoteloss ~= "none" then
 			social("emote", profile.duelemoteloss, killer)
@@ -1853,7 +1853,7 @@ function SPECIAL.registerGank(victim)
 	syncSendKill("K", victim, streak, 0, 0, true)
 	if not testing then SPECIAL.feat("gank", { victim = victim, pvp = (inBG or inArena) or nil }) end
 	local times = count(profile.kills, victim)
-	if profile.dochat then chat("You have ganked " .. victim .. " " .. times .. " times. " .. flair) end
+	if profile.dochat then chat("You have ganked " .. victim .. " " .. SPECIAL.times(times) .. ".") end
 	-- (a gank is a kill too: "Every kill" screenshots it)
 	if profile.shotkill then SPECIAL.screenshotSoon() end
 end
@@ -2021,6 +2021,12 @@ function SPECIAL.ownEvent(kind, what)
 end
 -- Our own moments, for the records (Records.lua) and the challenges (Challenges.lua):
 -- "kill", "gank", "duel", "death", "duelLoss", "flag", "kudosGot", "kudosGiven", "help", "warKill"
+-- "once", "twice", "5 times"
+function SPECIAL.times(n)
+	if n == 1 then return "once" elseif n == 2 then return "twice" end
+	return tostring(n) .. " times"
+end
+
 function SPECIAL.feat(name, data)
 	for _, key in ipairs({ "records", "challenges" }) do
 		local m = SPECIAL.ns[key]

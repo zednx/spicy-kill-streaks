@@ -5,6 +5,12 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.0.2", date = "2026-11-30",
+		fixed = {
+			{ "Chat", "A gank's shaming line shows once, not twice; and \"once\" or \"twice\" instead of \"1 times\"" },
+		},
+	},
+	{
 		version = "2.0.1", date = "2026-11-30",
 		fixed = {
 			{ "Battlegrounds", "No more Holy Shit! at the end of a match: the final scoreboard's killing blows were counted again" },

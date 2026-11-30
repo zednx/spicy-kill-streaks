@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.2
+
+- **Tidier chat lines:** a gank's shaming line ("Bully!") shows once, not again on the "You have ganked" line, and the counts say "once" or "twice" instead of "1 times".
+
 ## v2.0.1
 
 - **Fixed: a loud Holy Shit! at the end of a battleground.** WoW Forever hides killing blows on the scoreboard during a match and shows them all on the final one. The addon took that jump as a burst of new kills, counting them again and chaining a multikill up to Holy Shit!. Scoreboard jumps after the match ends, or of more than two at once, are now ignored.
