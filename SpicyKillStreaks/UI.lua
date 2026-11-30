@@ -3397,7 +3397,6 @@ STEPS[8] = {
 				setCard(b, { title = c.title, desc = c.desc, badge = c.badge }, isOn == c.on)
 				b:SetScript("OnClick", function()
 					k.give, k.receive = c.on, c.on
-					if c.on and ns.kudos and ns.kudos.preview then pcall(ns.kudos.preview) end
 					setup.refresh()
 				end)
 			end
