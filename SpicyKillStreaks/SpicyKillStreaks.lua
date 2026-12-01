@@ -3337,6 +3337,7 @@ function SPECIAL.noteTargetLost()
 	end)
 	if not ok or not gone then return end
 	SPECIAL.targetLost = { name = alive.name, at = GetTime() }
+	SPECIAL.lastTargetClear = SPECIAL.targetLost
 	SPECIAL.targetAlive = nil
 	debugPrint("bg guess: our target", alive.name, "just disappeared")
 	-- A killing blow may be waiting for this
@@ -3349,7 +3350,7 @@ end
 
 -- Our target also disappears when WE die (the client clears it), and a teammate's hidden killing
 -- blow can land at that moment: so wait a moment, and if we're dead by then it wasn't our kill.
-SPECIAL.CONFIRM_WAIT = 0.7
+SPECIAL.CONFIRM_WAIT = 0.3 -- (the debug log times target clears and deaths, to check it's enough)
 function SPECIAL.hiddenKillCounts()
 	local lost = SPECIAL.targetLost
 	SPECIAL.targetLost = nil
@@ -3357,7 +3358,8 @@ function SPECIAL.hiddenKillCounts()
 	C_Timer.After(SPECIAL.CONFIRM_WAIT, function()
 		local ok, dead = pcall(UnitIsDeadOrGhost, "player")
 		if not ok or isSecret(dead) or dead then
-			debugPrint("bg guess: skipped, we died as our target", lost.name, "disappeared (it was our death, not theirs)")
+			debugPrint("bg guess: skipped, we died as our target", lost.name, "disappeared (it was our death, not theirs)",
+				string.format("- checked %d ms after the target cleared", math.floor((GetTime() - lost.at) * 1000 + 0.5)))
 			return
 		end
 		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
@@ -3679,6 +3681,13 @@ end
 function events.PLAYER_UNGHOST() SPECIAL.deathCounted = nil end
 
 function events.PLAYER_DEAD()
+	-- Timing for the battleground guess (SPECIAL.CONFIRM_WAIT): how long after our target cleared
+	-- the game said we died
+	local clear = SPECIAL.lastTargetClear
+	if clear and (inBG or inArena) and GetTime() - clear.at <= 3 then
+		debugPrint(string.format("timing: PLAYER_DEAD %d ms after our target %s cleared (the guess waits %d ms)",
+			math.floor((GetTime() - clear.at) * 1000 + 0.5), clear.name, math.floor(SPECIAL.CONFIRM_WAIT * 1000 + 0.5)))
+	end
 	-- The recap may not be filled in the instant we die: retry briefly, then give up on the name
 	if deathPending then return end
 	-- (a safety: after two minutes a new PLAYER_DEAD counts anyway, should an alive event be missed)

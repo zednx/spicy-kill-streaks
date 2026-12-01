@@ -1115,6 +1115,14 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   -- a teammate's killing blow just as we die (our target clears because we died): not ours
   clock = clock + 10; target("Bash"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); playerDead = true; runTimers()
   assert(sp.hiddenCount == 2, "counted a kill as we died")
+  -- the debug log times our death against the target clearing
+  ns.core.debugLog.setEnabled(true)
+  clock = clock + 0.12
+  fire("PLAYER_DEAD")
+  runTimers()
+  assert(ns.core.debugLog.text():find("timing: PLAYER_DEAD 12%d ms after our target Bash cleared"), "no death timing in the log")
+  ns.core.debugLog.setEnabled(false)
+  fire("PLAYER_ALIVE"); fire("PLAYER_UNGHOST")
   playerDead = false
   -- dead or out of combat: nothing
   playerDead = true
