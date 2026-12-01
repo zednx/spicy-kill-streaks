@@ -2035,6 +2035,35 @@ step("KOS list: nothing in battlegrounds (no tally, no offer, no nemesis, no ale
   IsInInstance = saved
   fire("ZONE_CHANGED_NEW_AREA")
 end)
+step("surprises: a switch for the bonus sounds, and no candle in battlegrounds", function()
+  local sp, P = ns.core.special, ns.core.db().profile
+  local saved = { P.soundpack, P.dosurprises, math.random, IsInInstance }
+  P.soundpack = "male"
+  P.dosurprises = true
+  assert(sp.secretFor(10), "secrets should be on by default")
+  P.dosurprises = false
+  assert(not sp.secretFor(10) and not sp.secretFor(20), "Surprises off should stop the secret streak sounds")
+  P.dosurprises = true
+  -- a Retribution in a battleground, with the dice always rolling the candle: still the normal line
+  math.random = function(a, b) if a then return a end return 0 end
+  IsInInstance = function() return true, "pvp" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  local played = {}
+  local old = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  sp.rememberKiller("Grim")
+  ns.core.registerKill("Grim")
+  PlaySoundFile = old
+  local candle = false
+  for _, f in ipairs(played) do if f == tostring(sp.CANDLE) then candle = true end end
+  assert(not candle, "the candle played in a battleground: " .. table.concat(played, " "))
+  local retri = false
+  for _, f in ipairs(played) do if f:find("retribution%.ogg$") then retri = true end end
+  assert(retri, "no Retribution line: " .. table.concat(played, " "))
+  assert(sp.CANDLE_CHANCE == 0.15)
+  P.soundpack, P.dosurprises, math.random, IsInInstance = saved[1], saved[2], saved[3], saved[4]
+  fire("ZONE_CHANGED_NEW_AREA")
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

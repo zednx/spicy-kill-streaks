@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.0.5"
+local VERSION = "2.1.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -84,6 +84,7 @@ local defaults = {
 		doretribution = true,    -- "Retribution" for killing someone who killed you in the last hour
 		dopancake = true,        -- "Pancake" for a death with no killer (falling, drowning)
 		docomeback = true,       -- a surprise for the first kill after 3+ deaths in a row
+		dosurprises = true,      -- bonus sounds now and then (secret streaks, gank runs, the odd Retribution)
 		dobiggame = true,        -- "BIG GAME HUNTER!" for killing a player 10+ levels above us (or ??)
 		dogank = true,           -- shame instead of a callout for killing a grey-level player (SPECIAL.greyLevel)
 		doganked = true,         -- "got ganked by" when a player 10+ levels above you kills you
@@ -669,7 +670,7 @@ SPECIAL.SECRET_PACKS = { [15] = { male = true } }
 function SPECIAL.secretFor(count)
 	local file = SPECIAL.SECRETS[count]
 	local packs = SPECIAL.SECRET_PACKS[count]
-	if not file or (packs and not packs[db.profile.soundpack]) then return nil end
+	if not file or not db.profile.dosurprises or (packs and not packs[db.profile.soundpack]) then return nil end
 	return file
 end
 -- Ganking a run of players within this many seconds: the 3rd and the 5th play a secret line
@@ -679,8 +680,9 @@ SPECIAL.GANK_RUN_WINDOW = 300
 SPECIAL.grudgeSound, SPECIAL.nemesisSound = "grudge.ogg", "nemesis.ogg"
 SPECIAL.GANK_RUN_SOUNDS = { [3] = "secretgank.ogg", [5] = "secret30.ogg" }
 SPECIAL.GANK_RUN = 5
--- Now and then Retribution is a surprise instead (a game sound, by file ID)
-SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 1 / 3
+-- Now and then Retribution is a surprise instead (a game sound, by file ID); not in battlegrounds
+-- and arenas, where nearly every kill is a Retribution
+SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 0.15
 -- The first kill after dying this many times in a row: a surprise (a game sound, by file ID)
 SPECIAL.MEAT, SPECIAL.MEAT_DEATHS = 995083, 3
 
@@ -1665,7 +1667,8 @@ local function registerKill(victim, isDuel, notGank)
 			if not playSound(grudge.nemesis and SPECIAL.nemesisSound or SPECIAL.grudgeSound) then playSound(SPECIAL.retribution) end
 		elseif avenged and playSound(SPECIAL.avengedSound) then
 			-- (a pack with its own line for avenging a friend)
-		elseif not (math.random() < SPECIAL.CANDLE_CHANCE and playSound(SPECIAL.CANDLE)) then
+		elseif not (db.profile.dosurprises and not (inBG or inArena) and math.random() < SPECIAL.CANDLE_CHANCE
+			and playSound(SPECIAL.CANDLE)) then
 			playSound(SPECIAL.retribution)
 		end
 		celebrate("rank", grudge and 5 or 4)
@@ -1843,7 +1846,7 @@ function SPECIAL.registerGank(victim)
 	end
 	recent[#recent + 1] = now
 	SPECIAL.gankRun = recent
-	local runSound = SPECIAL.GANK_RUN_SOUNDS[#recent]
+	local runSound = profile.dosurprises and SPECIAL.GANK_RUN_SOUNDS[#recent] or nil
 	if #recent >= SPECIAL.GANK_RUN then SPECIAL.gankRun = {} end
 	if runSound then
 		if not playSound(runSound) then SPECIAL.playGank() end
@@ -4797,6 +4800,7 @@ SPECIAL.ns.core = {
 	inPvP = function() return inBG or inArena end,
 	rankNames = RANK_NAMES,
 	multiTexts = MULTI_TEXTS,
+	registerKill = function(victim, isDuel) return registerKill(victim, isDuel) end, -- (for the smoke test)
 	finishSetup = function(skipped)
 		db.global.setupDone, db.global.sharingShown, db.global.setup1Done = true, true, true
 		setAnchorUnlocked(false)

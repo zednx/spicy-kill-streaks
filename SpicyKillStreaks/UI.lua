@@ -1193,6 +1193,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("dobiggame", "Big Game Hunter", "Killing a player 10+ levels above you"), 0.5)
 	c:more(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
 	c:more(ptoggle("docomeback", "Comeback", "A surprise"), 0.5)
+	c:more(ptoggle("dosurprises", "Surprises", "Certain moments have a chance to trigger a bonus effect"), 0.5)
 	c:more(para("|cffffd100GANKS|r", 11), 1)
 	c:more(ptoggle("dogank", "Shame ganks", "Killing a grey-level player (worth no honor)"), 0.5)
 	c:more(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
@@ -1350,6 +1351,7 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c:add(ptoggle("dofirstblood", "First Blood", "Your first kill of the day"), 0.5)
 	c:add(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
 	c:add(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
+	c:add(ptoggle("dosurprises", "Surprises", "Certain moments have a chance to trigger a bonus effect"), 0.5)
 	c:add(ptoggle("dozonechange", "Reset streaks when changing zone", nil), 0.5)
 	c:add(ptoggle("dopve", "Count NPC kills", "Just for you, handy for trying it out"), 0.5)
 	cards[#cards + 1] = c

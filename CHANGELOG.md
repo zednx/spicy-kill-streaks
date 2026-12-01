@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.0
+
+- **Surprises:** a new switch under Callouts (and on the Classic page). Certain moments have a chance to trigger a bonus effect; switch it off to keep to the usual sounds. It's on by default.
+- **Retribution's surprise is rarer** (15% of the time instead of a third), and never happens in battlegrounds or arenas, where nearly every kill is a Retribution.
+
 ## v2.0.5
 
 - **Fixed: a battleground kill counted as you died.** In battlegrounds the addon guesses your kills from a hidden killing blow plus your target disappearing. Your target also disappears when you die, so a teammate's kill at that moment was counted as yours, on the player who had just killed you. A guess now waits a moment and is dropped if you've died.
