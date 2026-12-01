@@ -5,6 +5,12 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.0.3", date = "2026-12-01",
+		fixed = {
+			{ "Battlegrounds", "The match summary names the battleground, not the zone you queued from" },
+		},
+	},
+	{
 		version = "2.0.2", date = "2026-11-30",
 		fixed = {
 			{ "Chat", "A gank's shaming line shows once, not twice" },

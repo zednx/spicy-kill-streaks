@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.3
+
+- **Fixed: the match summary named the zone you queued from** (Share to battleground and Share to guild said "Thunder Bluff" instead of the battleground). It now takes the battleground's or arena's own name.
+
 ## v2.0.2
 
 - **Tidier chat lines:** a gank's shaming line ("Bully!") shows once, not again on the "You have ganked" line.

@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.0.2"
+local VERSION = "2.0.3"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3830,6 +3830,14 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Zones
 -- ---------------------------------------------------------------------------------------------
+-- The battleground's or arena's name: the instance's own (GetRealZoneText can still say the
+-- zone we queued from while we zone in)
+function SPECIAL.matchName()
+	local ok, name, kind = pcall(GetInstanceInfo)
+	if ok and usableString(name) and (kind == "pvp" or kind == "arena") then return name end
+	return nil
+end
+
 local function updatePvPInstanceState()
 	local _, instanceType = IsInInstance()
 	if isSecret(instanceType) then instanceType = nil end
@@ -3838,7 +3846,11 @@ local function updatePvPInstanceState()
 	-- A battleground or arena match: start its summary, or end it when we have left
 	if (inBG or inArena) and not SPECIAL.match then
 		local zone = type(GetRealZoneText) == "function" and GetRealZoneText() or nil
-		SPECIAL.match = { zone = usableString(zone) and zone or (inArena and "Arena" or "Battleground"), kills = 0, best = 0 }
+		SPECIAL.match = { zone = SPECIAL.matchName() or (usableString(zone) and zone) or (inArena and "Arena" or "Battleground"),
+			kills = 0, best = 0 }
+	elseif (inBG or inArena) and SPECIAL.match then
+		-- (again on each zone update: on the way in, the game can still name the zone we queued from)
+		SPECIAL.match.zone = SPECIAL.matchName() or SPECIAL.match.zone
 	elseif not (inBG or inArena) and SPECIAL.match then
 		SPECIAL.matchEnd()
 		SPECIAL.match = nil

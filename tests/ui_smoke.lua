@@ -1995,6 +1995,22 @@ step("the end of a battleground: the final scoreboard's killing blows aren't ann
   assert(ns.core.streak() == before + 1, "a single new killing blow should count")
   GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, UnitName = unpack(saved)
 end)
+step("the match summary names the battleground, not the zone we queued from", function()
+  local sp = ns.core.special
+  local saved = { IsInInstance, GetInstanceInfo, GetRealZoneText }
+  sp.match = nil
+  IsInInstance = function() return true, "pvp" end
+  GetRealZoneText = function() return "Thunder Bluff" end
+  -- zoning in: the instance isn't named yet, then it is
+  GetInstanceInfo = function() return "Thunder Bluff", "none" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  GetInstanceInfo = function() return "Warsong Gulch", "pvp" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  assert(sp.match and sp.match.zone == "Warsong Gulch", "match named " .. tostring(sp.match and sp.match.zone))
+  IsInInstance = function() return false, "none" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  IsInInstance, GetInstanceInfo, GetRealZoneText = unpack(saved)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
