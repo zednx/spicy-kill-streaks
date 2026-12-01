@@ -3,6 +3,7 @@
 ## v2.0.3
 
 - **Fixed: the match summary named the zone you queued from** (Share to battleground and Share to guild said "Thunder Bluff" instead of the battleground). It now takes the battleground's or arena's own name.
+- **Quieter flag voices:** the flag taken, dropped, returned and scores lines play at 80% of their old volume.
 - **The KOS list is for world PvP only:** in battlegrounds and arenas, players who kill you aren't tallied, offered for your KOS list or made your nemesis, and there are no sighting alerts or payback callouts.
 
 ## v2.0.2

@@ -9,6 +9,7 @@ ns.patchNotes = {
 		fixed = {
 			{ "Battlegrounds", "The match summary names the battleground, not the zone you queued from" },
 			{ "KOS list", "World PvP only: battlegrounds and arenas no longer make nemeses, offer Add to KOS or sound alerts" },
+			{ "Battlegrounds", "The flag voices are a little quieter" },
 		},
 	},
 	{
