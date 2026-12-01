@@ -203,8 +203,9 @@ kos.card = card
 -- Deaths and kills (from SpicyKillStreaks.lua)
 -- ---------------------------------------------------------------------------------------------
 -- A player killed us (guid from the Death Recap; level as seen, or nil)
+-- (World PvP only: nothing in battlegrounds and arenas, where everyone kills everyone)
 function kos.onDeath(killer, guid, level)
-	if not cfg().enabled or not isPlayerGUID(guid) then return end
+	if not cfg().enabled or not isPlayerGUID(guid) or core().inPvP() then return end
 	local rival = rivalOf(guid, killer)
 	rival.killedMe = (rival.killedMe or 0) + 1
 	rival.onMe = (rival.onMe or 0) + 1
@@ -248,7 +249,7 @@ end
 
 -- We killed a player: tally it, and return their list entry for payback (or nil)
 function kos.onKill(victim, guid)
-	if not cfg().enabled or not isPlayerGUID(guid) then return nil end
+	if not cfg().enabled or not isPlayerGUID(guid) or core().inPvP() then return nil end
 	local rival = rivalOf(guid, victim)
 	rival.iKilled = (rival.iKilled or 0) + 1
 	rival.onMe = 0
@@ -293,7 +294,7 @@ end
 
 -- An enemy player we can see (target, mouseover, nameplate): on the list?
 function kos.sight(unit)
-	if not cfg().enabled or not cfg().sightings then return end
+	if not cfg().enabled or not cfg().sightings or core().inPvP() then return end
 	local ok, guid, name = pcall(function()
 		if not UnitExists(unit) or not UnitIsPlayer(unit) or not UnitCanAttack("player", unit) then return nil end
 		return UnitGUID(unit), GetUnitName(unit, true)

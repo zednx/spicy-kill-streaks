@@ -2011,6 +2011,18 @@ step("the match summary names the battleground, not the zone we queued from", fu
   fire("ZONE_CHANGED_NEW_AREA")
   IsInInstance, GetInstanceInfo, GetRealZoneText = unpack(saved)
 end)
+step("KOS list: nothing in battlegrounds (no tally, no offer, no nemesis, no alerts)", function()
+  local K = ns.kos
+  local saved = IsInInstance
+  IsInInstance = function() return true, "pvp" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  assert(ns.core.inPvP(), "not in a battleground")
+  for _ = 1, 5 do K.onDeath("Basher", "Player-1-0555", 60) end
+  assert(not K.entry("Player-1-0555"), "a battleground killer became a nemesis")
+  assert(K.onKill("Basher", "Player-1-0555") == nil, "a battleground kill counted for the KOS list")
+  IsInInstance = saved
+  fire("ZONE_CHANGED_NEW_AREA")
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
