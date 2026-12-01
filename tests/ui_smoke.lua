@@ -1324,6 +1324,7 @@ step("guild board sync: merge the highest, reply with only what's higher", funct
 end)
 step("secrets: 15 is the male voice only; five ganks in five minutes play the secret line", function()
   local sp, P = ns.core.special, ns.core.db().profile
+  P.dosurprises = true -- (the click-everything test above may have picked the Classic callouts)
   P.soundpack = "male"; assert(sp.secretFor(15) == "secret15.ogg" and sp.secretFor(25) and sp.secretFor(30) and sp.secretFor(40))
   P.soundpack = "female"; assert(sp.secretFor(15) == nil and sp.secretFor(30) == "secret30.ogg", "15 for another pack")
   P.soundpack = "male"
@@ -2061,6 +2062,15 @@ step("surprises: a switch for the bonus sounds, and no candle in battlegrounds",
   for _, f in ipairs(played) do if f:find("retribution%.ogg$") then retri = true end end
   assert(retri, "no Retribution line: " .. table.concat(played, " "))
   assert(sp.CANDLE_CHANCE == 0.15)
+  -- Classic (the mode, or the Callouts choice) means no surprises; Modern and All the spice bring them back
+  ns.ui.setMode("classic")
+  assert(not P.dosurprises, "Classic mode left Surprises on")
+  ns.ui.setMode("modern")
+  assert(P.dosurprises, "Modern should bring Surprises back")
+  ns.ui.bundles.callouts.set("classic")
+  assert(not P.dosurprises, "the Classic callouts left Surprises on")
+  ns.ui.bundles.callouts.set("all")
+  assert(P.dosurprises, "All the spice should switch Surprises on")
   P.soundpack, P.dosurprises, math.random, IsInInstance = saved[1], saved[2], saved[3], saved[4]
   fire("ZONE_CHANGED_NEW_AREA")
 end)

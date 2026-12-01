@@ -678,6 +678,7 @@ end
 
 -- The bundles: one choice that sets a group of switches. A mix that matches none shows as Custom.
 local BUNDLES = {}
+ui.bundles = BUNDLES -- (for the smoke test)
 BUNDLES.effects = {
 	options = { { "off", "Off" }, { "plain", "Plain" }, { "text", "Text" }, { "spicy", "Spicy" }, { "max", "Max" } },
 	levels = {
@@ -773,10 +774,10 @@ end
 BUNDLES.callouts = {
 	options = { { "classic", "Classic" }, { "all", "All the spice" }, { "custom", "Custom" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" },
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" },
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
-		all = "Everything: also Big Game Hunter, ganks, comebacks, flag sounds and the match summary.",
+		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, flag sounds and the match summary.",
 		custom = "Your own mix: pick each one below.",
 	},
 }
@@ -2466,7 +2467,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
 -- Modern (everything) or Classic (just the announcer and kill streaks: voices and combat text).
 -- Classic switches the newer extras off; Modern puts them back to their defaults.
 local CLASSIC_OFF = {
-	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "doflagcap" },
+	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" },
 	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },

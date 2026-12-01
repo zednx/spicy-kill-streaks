@@ -7,7 +7,7 @@ ns.patchNotes = {
 	{
 		version = "2.1.0", date = "2026-12-01",
 		new = {
-			{ "Callouts", "A Surprises switch: certain moments have a chance to trigger a bonus effect. On by default" },
+			{ "Callouts", "A Surprises switch: certain moments have a chance to trigger a bonus effect. Off in Classic" },
 		},
 		fixed = {
 			{ "Retribution", "Its surprise is rarer, and never in battlegrounds or arenas" },
