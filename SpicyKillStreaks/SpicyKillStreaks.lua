@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.0.4"
+local VERSION = "2.0.5"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3347,13 +3347,23 @@ function SPECIAL.noteTargetLost()
 	end
 end
 
+-- Our target also disappears when WE die (the client clears it), and a teammate's hidden killing
+-- blow can land at that moment: so wait a moment, and if we're dead by then it wasn't our kill.
+SPECIAL.CONFIRM_WAIT = 0.7
 function SPECIAL.hiddenKillCounts()
 	local lost = SPECIAL.targetLost
 	SPECIAL.targetLost = nil
 	if not lost then return end
-	SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
-	debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name)
-	registerKill(lost.name, false)
+	C_Timer.After(SPECIAL.CONFIRM_WAIT, function()
+		local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+		if not ok or isSecret(dead) or dead then
+			debugPrint("bg guess: skipped, we died as our target", lost.name, "disappeared (it was our death, not theirs)")
+			return
+		end
+		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
+		debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name)
+		registerKill(lost.name, false)
+	end)
 end
 
 function SPECIAL.hiddenKill()

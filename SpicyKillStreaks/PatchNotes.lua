@@ -5,6 +5,12 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.0.5", date = "2026-12-01",
+		fixed = {
+			{ "Battlegrounds", "Dying no longer counts as killing your target (a teammate's kill at the same moment did)" },
+		},
+	},
+	{
 		version = "2.0.4", date = "2026-12-01",
 		fixed = {
 			{ "Battlegrounds", "The flag voices are a little quieter" },

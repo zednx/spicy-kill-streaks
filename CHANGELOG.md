@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.5
+
+- **Fixed: a battleground kill counted as you died.** In battlegrounds the addon guesses your kills from a hidden killing blow plus your target disappearing. Your target also disappears when you die, so a teammate's kill at that moment was counted as yours, on the player who had just killed you. A guess now waits a moment and is dropped if you've died.
+
 ## v2.0.4
 
 - **Quieter flag voices:** the flag taken, dropped, returned and scores lines play at 80% of their old volume.

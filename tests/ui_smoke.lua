@@ -1098,10 +1098,10 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   local function target(name) hasTarget, targetName = name ~= nil, name; fire("PLAYER_TARGET_CHANGED") end
   local function kb() fire("PARTY_KILL", nil, nil) end
   -- killing blow, then the client clears our dead target: ours, and named
-  target("Victim"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil)
+  target("Victim"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 1, "expected 1, got " .. tostring(sp.hiddenCount))
   -- target cleared first, killing blow just after: ours
-  clock = clock + 10; target("Second"); clock = clock + 0.5; target(nil); clock = clock + 0.2; kb()
+  clock = clock + 10; target("Second"); clock = clock + 0.5; target(nil); clock = clock + 0.2; kb(); runTimers()
   assert(sp.hiddenCount == 2, "expected 2, got " .. tostring(sp.hiddenCount))
   -- a party member's kill while our target lives on: not ours
   clock = clock + 10; target("Third"); clock = clock + 0.5; kb(); clock = clock + 1; runTimers()
@@ -1112,12 +1112,16 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   -- switching to another enemy at the moment of a kill: not ours
   clock = clock + 10; target("Fifth"); clock = clock + 0.5; kb(); target("Sixth"); runTimers()
   assert(sp.hiddenCount == 2, "counted a target switch")
+  -- a teammate's killing blow just as we die (our target clears because we died): not ours
+  clock = clock + 10; target("Bash"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); playerDead = true; runTimers()
+  assert(sp.hiddenCount == 2, "counted a kill as we died")
+  playerDead = false
   -- dead or out of combat: nothing
   playerDead = true
   clock = clock + 10; target("Seventh"); clock = clock + 0.5; kb(); target(nil)
   playerDead = false
   UnitAffectingCombat = function() return false end
-  clock = clock + 10; target("Eighth"); clock = clock + 0.5; kb(); target(nil)
+  clock = clock + 10; target("Eighth"); clock = clock + 0.5; kb(); target(nil); runTimers()
   assert(sp.hiddenCount == 2, "counted while dead or out of combat")
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
