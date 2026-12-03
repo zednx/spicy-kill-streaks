@@ -15,6 +15,7 @@ ns.patchNotes = {
 			{ "Sharing", "Allies' kills are just a chat line in dungeons and raids: switch each on under Sharing > Instances" },
 		},
 		fixed = {
+			{ "Voices", "The voice cards' Complete / Incomplete line no longer sits on top of the sample" },
 			{ "Snooze", "Snoozing quiets everything but chat: text, effects, Kudos cards and friends' kills too" },
 			{ "Challenges", "A friend's challenge shows once, not once for party and once for guild" },
 			{ "Kudos", "The popup starts small, just above your chat window" },

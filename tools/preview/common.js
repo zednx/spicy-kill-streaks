@@ -294,7 +294,7 @@ function layout() {
     if (o.name === 'CreateFontString') {
       if (w == null && o.wset && o.w > 0) w = o.w * s;
       const m = measure(o, w);
-      if (w == null) w = m.w;
+      if (w == null) { w = m.w + 1; o._natural = true; } // (its own width: drawn without wrapping)
       if (h == null) h = (o.hset && o.h > 0) ? o.h * s : m.h;
     }
     if (w == null) w = o.wset ? o.w * s : 0;
@@ -388,6 +388,7 @@ function layout() {
       el.style.justifyContent = o.jv === 'TOP' ? 'flex-start' : o.jv === 'BOTTOM' ? 'flex-end' : 'center';
       el.style.textAlign = (o.jh || 'CENTER').toLowerCase();
       if (o.ww === false) { el.style.whiteSpace = 'pre'; el.style.overflow = 'hidden'; el.style.textOverflow = 'ellipsis'; }
+      else if (o._natural) el.style.whiteSpace = 'pre';
       const inner = document.createElement('div');
       inner.innerHTML = textHtml(o.text, f.size);
       if (o.ww === false) { inner.style.overflow = 'hidden'; inner.style.textOverflow = 'ellipsis'; }
