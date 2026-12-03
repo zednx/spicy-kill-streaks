@@ -1246,6 +1246,16 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   UnitAffectingCombat = function() return false end
   clock = clock + 10; target("Eighth"); clock = clock + 0.5; kb(); target(nil); runTimers()
   assert(sp.hiddenCount == 2, "counted while dead or out of combat")
+  -- the attacker's unit token: none = a teammate's killing blow on our target (not ours); one = ours
+  UnitAffectingCombat = function() return true end
+  local attackerToken = nil
+  UnitTokenFromGUID = function() return attackerToken end
+  clock = clock + 10; target("Ninth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 2, "counted a teammate's kill (no attacker token)")
+  attackerToken = "player"
+  clock = clock + 10; target("Tenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 3, "our kill (with a token) not counted")
+  UnitTokenFromGUID = nil
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
   fire("PLAYER_ENTERING_WORLD", false, false)

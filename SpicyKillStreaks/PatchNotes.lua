@@ -13,6 +13,7 @@ ns.patchNotes = {
 			{ "Battlegrounds", "Share the summary to your own party too" },
 		},
 		fixed = {
+			{ "Battlegrounds", "A teammate finishing your target no longer counts as your killing blow" },
 			{ "Battlegrounds", "The flag voices are quieter again" },
 		},
 	},

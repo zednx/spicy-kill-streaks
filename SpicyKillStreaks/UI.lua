@@ -4253,7 +4253,10 @@ function ui.matchSummary(match)
 	if row.damageDone ~= nil then board[#board + 1] = { "Damage done", row.damageDone, short = true } end
 	if row.healingDone ~= nil then board[#board + 1] = { "Healing done", row.healingDone, short = true } end
 	for _, stat in ipairs(type(row.stats) == "table" and row.stats or {}) do
-		if type(stat) == "table" and type(stat.name) == "string" and stat.pvpStatValue ~= nil then
+		-- (a readable 0 is left off, as the scoreboard leaves it blank)
+		local v = type(stat) == "table" and stat.pvpStatValue
+		local zero = type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v == 0
+		if type(stat) == "table" and type(stat.name) == "string" and v ~= nil and not zero then
 			board[#board + 1] = { stat.name, stat.pvpStatValue }
 		end
 	end

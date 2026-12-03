@@ -3658,12 +3658,18 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		debugPrint("PARTY_KILL with hidden or missing GUIDs:", attackerGUID, targetGUID)
 		SPECIAL.probePartyKill(attackerGUID, targetGUID)
 		SPECIAL.probeLookup(attackerGUID)
-		-- (a lead to check against the final scoreboard: is the hidden attacker a unit the game
-		-- can name, nil vs a hidden token? Logged with each guess; nothing depends on it yet)
+		-- Ours or a teammate's? The game gives a (hidden) unit token for the attacker when it's us
+		-- and none for a teammate's killing blow: in a full Warsong Gulch, the kills with a token
+		-- were exactly our 5 on the final scoreboard, the 6 without were teammates' kills on our target.
+		-- (Only "is there one" is checked: a hidden token can't be compared.)
 		local okTok, tok = false, nil
 		if type(UnitTokenFromGUID) == "function" then okTok, tok = pcall(UnitTokenFromGUID, attackerGUID) end
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
-		SPECIAL.hiddenKill()
+		if okTok and tok == nil then
+			debugPrint("bg guess: skipped, the killing blow wasn't ours (no unit for the attacker)")
+		else
+			SPECIAL.hiddenKill()
+		end
 		-- statistics may update a moment after the event
 		C_Timer.After(1, function() SPECIAL.probeStats("1s after PARTY_KILL:") end)
 		return
