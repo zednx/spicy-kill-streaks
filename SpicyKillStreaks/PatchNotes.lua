@@ -11,6 +11,7 @@ ns.patchNotes = {
 			{ "Minimap", "Some peace for one session: Just me, Party only or Guild only, from the chilli's menu" },
 			{ "Setup", "The Kudos step shows what Kudos does with the same live preview as its page" },
 			{ "Setup", "Pick whether allies' kills show on screen in dungeons and raids" },
+			{ "Look", "Bangers is the default font for callouts (if you never picked one, you'll see it now)" },
 			{ "Sharing", "Allies' kills are just a chat line in dungeons and raids: switch each on under Sharing > Instances" },
 		},
 		fixed = {

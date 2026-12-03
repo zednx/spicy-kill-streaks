@@ -127,7 +127,7 @@ local defaults = {
 		-- on-screen effects
 		fx = {
 			fancytext = true,   -- animated text (off: plain red lines)
-			font = "impact",
+			font = "bangers", -- (Bangers: the logo's font)
 			sparkles = true,
 			sparklestyle = "mix",
 			sparklecount = 30,

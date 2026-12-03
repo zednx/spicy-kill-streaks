@@ -1300,7 +1300,7 @@ sections[#sections + 1] = { id = "screen", label = "Look", hint = "Text, effects
 	c = newCard("Effects")
 	c:add(bundle("effects", nil), 1)
 	local choices = S().fontChoices()
-	c:add(dropdown("Font", choices, sortedKeys(choices, "impact"), function() return P().fx.font end,
+	c:add(dropdown("Font", choices, sortedKeys(choices, "bangers"), function() return P().fx.font end,
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
 	c:more(fxtoggle("fancytext", "Animated text", "Off: simple red lines, like the original addon"), 1)
@@ -1375,7 +1375,7 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c:add(fxtoggle("flash", "Screen-edge flash", nil), 0.5)
 	c:add(gap(1), 0.5)
 	local choices = S().fontChoices()
-	c:add(dropdown("Font", choices, sortedKeys(choices, "impact"), function() return P().fx.font end,
+	c:add(dropdown("Font", choices, sortedKeys(choices, "bangers"), function() return P().fx.font end,
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
 	c:add(button("Move the text", function() core().unlock(true) core().chat("Drag the orange box, then press Lock.") end), 0.25)
@@ -3294,7 +3294,7 @@ local function setupEffectPreview(card, key)
 end
 
 local FONT_ROWS = {
-	{ "impact", "bangers", "luckiest", "anton", "russo", "bebas" },
+	{ "bangers", "impact", "luckiest", "anton", "russo", "bebas" },
 	{ "blackops", "expressway", "grandstander", "orbitron", "pressstart", "marker" },
 }
 -- Some fonts are wider or taller than others: their sample size on the cards
