@@ -12,7 +12,7 @@ ns.patchNotes = {
 			{ "Battlegrounds", "Your favourite target and your nemesis of the match, your biggest multikill and longest life" },
 			{ "Battlegrounds", "Share the summary to your own party too" },
 			{ "Voice", "Pick a voice for Retribution and Pancake, as for multikills" },
-			{ "Callouts", "Comeback: with Surprises on, one in three is \"Meat's back on the menu!\"" },
+			{ "Callouts", "Zealot's Comeback: one time in three, \"Meat's back on the menu!\" (with Surprises on)" },
 		},
 		fixed = {
 			{ "Battlegrounds", "A teammate finishing your target no longer counts as your killing blow" },

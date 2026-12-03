@@ -2221,7 +2221,7 @@ step("KOS list: nothing in battlegrounds (no tally, no offer, no nemesis, no ale
   IsInInstance = saved
   fire("ZONE_CHANGED_NEW_AREA")
 end)
-step("comeback: one in three is Meat's back on the menu (surprises on), else the pack's line", function()
+step("comeback: Meat's back on the menu with surprises on (one in three for packs with their own line)", function()
   local sp, P, c = ns.core.special, ns.core.db().profile, ns.core.db().char
   local saved = { P.soundpack, P.dosurprises, P.docomeback, math.random, PlaySoundFile, GetTime }
   P.docomeback = true
@@ -2247,7 +2247,9 @@ step("comeback: one in three is Meat's back on the menu (surprises on), else the
   meat, own, line = comeback(0, "zealot", false)
   assert(not meat and own, "surprises off still played the meat")
   meat, own, line = comeback(0.9, "male", true)
-  assert(not meat and not own and line:find("COMEBACK!"), "male: the headshot line expected " .. line)
+  assert(meat and not own and line:find("MEAT'S BACK"), "male (no line of its own): always the meat " .. line)
+  meat, own, line = comeback(0.9, "male", false)
+  assert(not meat and not own and line:find("COMEBACK!"), "male, surprises off: the headshot line expected " .. line)
   assert(math.abs(sp.MEAT_CHANCE - 1 / 3) < 0.001)
   P.soundpack, P.dosurprises, P.docomeback, math.random, GetTime = saved[1], saved[2], saved[3], saved[4], saved[6]
 end)

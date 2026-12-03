@@ -691,8 +691,8 @@ SPECIAL.GANK_RUN = 5
 -- and arenas, where nearly every kill is a Retribution
 SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 0.15
 -- The first kill after dying this many times in a row: a surprise (a game sound, by file ID)
--- With surprises on, one comeback in three is "Meat's back on the menu!" instead of the pack's line.
--- Packs with a comeback line of their own:
+-- With surprises on, a comeback is "Meat's back on the menu!", or one time in three for packs with
+-- a comeback line of their own:
 SPECIAL.MEAT, SPECIAL.MEAT_DEATHS, SPECIAL.MEAT_CHANCE = 995083, 3, 1 / 3
 SPECIAL.COMEBACK_PACKS = { zealot = true }
 
@@ -1731,11 +1731,14 @@ local function registerKill(victim, isDuel, notGank)
 		playSound(MULTI_SOUNDS[multi])
 		celebrate("multi", multi)
 	elseif comeback then
-		if db.profile.dosurprises and math.random() < SPECIAL.MEAT_CHANCE and playSound(SPECIAL.MEAT) then
+		-- With Surprises on: "Meat's back on the menu!" for packs without a comeback line of their own,
+		-- and one time in three for packs with one
+		local ownLine = SPECIAL.COMEBACK_PACKS[db.profile.soundpack]
+		if db.profile.dosurprises and (not ownLine or math.random() < SPECIAL.MEAT_CHANCE) and playSound(SPECIAL.MEAT) then
 			announce("MEAT'S BACK ON THE MENU!", "rank", 3)
 		else
 			announce("COMEBACK!", "rank", 3)
-			if not (SPECIAL.COMEBACK_PACKS[db.profile.soundpack] and playSound(SPECIAL.comebackSound)) then
+			if not (ownLine and playSound(SPECIAL.comebackSound)) then
 				playSound(SPECIAL.headshot)
 			end
 		end
