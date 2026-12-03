@@ -4030,7 +4030,16 @@ local function summaryColumn(parent, title, icon, tint, note)
 			if not row then break end
 			local c = item[3] or { 1, 1, 1 }
 			row.value:SetTextColor(c[1], c[2], c[3])
-			if pcall(row.value.SetText, row.value, item[2]) then
+			local value = item[2]
+			-- big numbers as the scoreboard writes them ("14K"), if the game's own helper takes the
+			-- value (it may be hidden); else as they are
+			if item.short then
+				local fn = AbbreviateNumbers or AbbreviateLargeNumbers
+				local ok, short = false, nil
+				if fn then ok, short = pcall(fn, value) end
+				if ok and short ~= nil then value = short end
+			end
+			if pcall(row.value.SetText, row.value, value) then
 				n = n + 1
 				row.label:SetText(item[1])
 			end
@@ -4241,8 +4250,8 @@ function ui.matchSummary(match)
 	local board = {}
 	if match.hk then board[#board + 1] = { "Honorable kills", match.hk }
 	elseif row.honorableKills ~= nil then board[#board + 1] = { "Honorable kills", row.honorableKills } end
-	if row.damageDone ~= nil then board[#board + 1] = { "Damage done", row.damageDone } end
-	if row.healingDone ~= nil then board[#board + 1] = { "Healing done", row.healingDone } end
+	if row.damageDone ~= nil then board[#board + 1] = { "Damage done", row.damageDone, short = true } end
+	if row.healingDone ~= nil then board[#board + 1] = { "Healing done", row.healingDone, short = true } end
 	for _, stat in ipairs(type(row.stats) == "table" and row.stats or {}) do
 		if type(stat) == "table" and type(stat.name) == "string" and stat.pvpStatValue ~= nil then
 			board[#board + 1] = { stat.name, stat.pvpStatValue }
