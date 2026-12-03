@@ -35,6 +35,11 @@ function wowFonts() {
       if (WOW_FONTS[base] && !found[base]) found[base] = { family: WOW_FONTS[base], file: path.join(dir, f) };
     }
   }
+  // no Friz Quadrata of your own: Marcellus (free, SIL OFL, in fonts-free/) is the closest look-alike
+  if (!found.frizqt__) {
+    const free = path.join(__dirname, 'fonts-free', 'Marcellus-Regular.ttf');
+    if (fs.existsSync(free)) found.frizqt__ = { family: 'WowFriz', file: free, standIn: 'Marcellus' };
+  }
   return found;
 }
 

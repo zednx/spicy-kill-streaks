@@ -2,8 +2,7 @@
 
 See the addon's screens outside the game: the settings pages, the setup, What's new, the war
 recap and the Kudos cards. It runs the real addon (in the smoke test's fake WoW), so what you
-see is what the code builds. WoW's own textures are stand-ins, animations are a still frame,
-and WoW's font is used only if you have the `.ttf` (see below).
+see is what the code builds. WoW's own textures are stand-ins, and animations are a still frame.
 
 ## In your browser
 
@@ -37,4 +36,9 @@ repo, then `npx playwright install chromium`.
 The game keeps its fonts packed in its data (the `.slugo` files you see are pre-built glyphs for
 its text engine, not fonts). Export `fonts/frizqt__.ttf` (and `skurri.ttf`, `arialn.ttf`) with
 wow.export, and put them in `tools\preview\fonts\` (git ignores that folder) or in a `Fonts`
-folder in your game directory (found from `WOW_ADDONS_DIR` in `.env`). Otherwise Inter stands in.
+folder in your game directory (found from `WOW_ADDONS_DIR` in `.env`). Keep it there: Friz
+Quadrata is a commercial font, so it must not be committed.
+
+Without it, **Marcellus** stands in (`fonts-free/`, SIL Open Font License, free to share): the
+closest free look-alike, with nearly the same width, so text wraps about the same. Its numbers sit
+on the line where Friz's dip ("60" against "6o").

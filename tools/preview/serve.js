@@ -72,6 +72,8 @@ http.createServer((req, res) => {
 }).listen(port, '127.0.0.1', () => {
   console.log(`Spicy Kill Streaks preview: http://localhost:${port}  (Ctrl+C to stop)`);
   try { console.log('Lua:', C.luaCommand()); } catch (e) { console.log(e.message); }
-  const wow = Object.keys(C.wowFonts());
-  console.log(wow.length ? 'WoW fonts: ' + wow.join(', ') : "WoW's fonts not found (tools/preview/fonts, or <WoW>\\_retail_\\Fonts): Inter stands in");
+  const wow = C.wowFonts();
+  const names = Object.keys(wow).map(k => wow[k].standIn ? k + ' (' + wow[k].standIn + ', a free look-alike)' : k);
+  console.log('WoW fonts: ' + names.join(', ') + (wow.frizqt__ && wow.frizqt__.standIn
+    ? ".  Put your FRIZQT__.TTF in tools\\preview\\fonts for the real one." : ''));
 });
