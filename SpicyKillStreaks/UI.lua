@@ -4244,8 +4244,11 @@ function ui.matchSummary(match)
 	f.score:SetShown(s1 ~= nil and s2 ~= nil)
 	if s1 and s2 then
 		-- (the widgets give Alliance's first, Horde's second; faction 0 is Horde)
-		if match.faction == 0 then s1, s2 = s2, s1 end
-		f.score.value:SetText(s1 .. " - " .. s2)
+		-- Each side's score in its faction's colour (Alliance blue, Horde red)
+		local a, h = "|cff4a9eff" .. s1 .. "|r", "|cffff4d4d" .. s2 .. "|r"
+		if match.faction == 0 then a, h = h, a
+		elseif match.faction ~= 1 then a, h = tostring(s1), tostring(s2) end
+		f.score.value:SetText(a .. " - " .. h)
 	end
 	local secs = S().matchDuration and S().matchDuration(match)
 	f.time:SetShown(secs ~= nil)
