@@ -34,9 +34,25 @@ function listFiles(dir) {
     d.isDirectory() ? listFiles(path.join(dir, d.name)) : [path.join(dir, d.name)]);
 }
 
+// WoW's own fonts, if you put your copies in tools/preview/fonts/ (git ignores that folder: they
+// are Blizzard's, for local previews only). Otherwise Inter stands in.
+const WOW_FONTS = { frizqt__: 'WowFriz', skurri: 'WowSkurri', arialn: 'WowArialNarrow' };
+function wowFonts() {
+  const dir = path.join(__dirname, 'fonts');
+  if (!fs.existsSync(dir)) return {};
+  const found = {};
+  for (const f of fs.readdirSync(dir)) {
+    const base = f.toLowerCase().replace(/\.(ttf|otf)$/, '');
+    if (WOW_FONTS[base]) found[base] = { family: WOW_FONTS[base], file: path.join(dir, f) };
+  }
+  return found;
+}
+
 function page(scene) {
   const fonts = fs.readdirSync(path.join(addon, 'Media', 'Fonts')).filter(f => f.endsWith('.ttf'));
-  const faces = fonts.map(f => `@font-face{font-family:"${f.slice(0, -4)}";src:url("file://${path.join(addon, 'Media', 'Fonts', f)}")}`).join('\n');
+  const wow = wowFonts();
+  const faces = fonts.map(f => `@font-face{font-family:"${f.slice(0, -4)}";src:url("file://${path.join(addon, 'Media', 'Fonts', f)}")}`)
+    .concat(Object.values(wow).map(w => `@font-face{font-family:"${w.family}";src:url("file://${w.file}")}`)).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${faces}
 html,body{margin:0;padding:0}
@@ -46,8 +62,9 @@ body{width:${scene.width}px;height:${scene.height}px;overflow:hidden;
 .t{line-height:1.15;white-space:pre-wrap;word-wrap:break-word;display:flex;flex-direction:column}
 #measure{position:absolute;left:-9999px;top:0;visibility:hidden}
 </style></head><body><div id="measure"></div>
-<script>const SCENE=${JSON.stringify(scene)};const MEDIA="file://${path.join(cache, 'media')}/";</script>
-<script>Promise.all(${JSON.stringify(fonts.map(f => f.slice(0, -4)))}.map(f => document.fonts.load('16px "' + f + '"')))
+<script>const SCENE=${JSON.stringify(scene)};const MEDIA="file://${path.join(cache, 'media')}/";
+const WOWFONTS=${JSON.stringify(Object.fromEntries(Object.entries(wow).map(([k, v]) => [k, v.family])))};</script>
+<script>Promise.all(${JSON.stringify(fonts.map(f => f.slice(0, -4)).concat(Object.values(wow).map(w => w.family)))}.map(f => document.fonts.load('16px "' + f + '"')))
   .catch(() => {}).then(() => (${layout.toString()})());</script></body></html>`;
 }
 
@@ -75,12 +92,16 @@ function layout() {
     GameFontHighlightLarge: [16, [1, 1, 1]], GameFontNormalLarge: [16, [1, 0.82, 0]],
   };
   function fontOf(o) {
-    let size = o.fontSize, color = [1, 1, 1], family = '"Inter", sans-serif';
+    // WoW's main font (yours, if in tools/preview/fonts), else Inter
+    let size = o.fontSize, color = [1, 1, 1], family = WOWFONTS.frizqt__ ? '"WowFriz", "Inter", sans-serif' : '"Inter", sans-serif';
     const t = TEMPLATES[o.template];
     if (t && !size) { size = t[0]; color = t[1]; }
     if (o.font) {
-      const m = String(o.font).replace(/\\/g, '/').match(/media\/fonts\/([^\/]+)\.ttf$/i);
+      const p = String(o.font).replace(/\\/g, '/');
+      const m = p.match(/media\/fonts\/([^\/]+)\.ttf$/i);
+      const g = p.match(/^fonts\/([^\/]+)\.ttf$/i);
       if (m) family = '"' + m[1] + '", "Inter", sans-serif';
+      else if (g && WOWFONTS[g[1].toLowerCase()]) family = '"' + WOWFONTS[g[1].toLowerCase()] + '", "Inter", sans-serif';
     }
     if (o.tc) color = o.tc;
     return { size: (size || 12) * scaleOf(parentOf(o) || o), color, family, flags: String(o.flags || '') };
