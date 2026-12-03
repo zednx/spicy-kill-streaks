@@ -3,3 +3,4 @@ stage/
 notes.md
 luac.out
 .env
+node_modules/

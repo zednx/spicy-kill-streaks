@@ -1,0 +1,77 @@
+// tools/preview/serve.js: look at the addon's screens in your own browser, outside the game.
+//   node tools/preview/serve.js [port]        then open http://localhost:5174
+// Pick a screen from the list; each page load runs the addon afresh (Lua 5.1 in the smoke test's
+// fake WoW), so edit the Lua, save, and refresh. No packages needed: just Node and Lua 5.1.
+const http = require('http'), fs = require('fs'), path = require('path');
+const C = require('./common');
+
+const port = Number(process.argv[2]) || 5174;
+const PAGES = ['home', 'sound', 'announcer', 'screen', 'friends', 'aid', 'kudos', 'board', 'kos', 'war',
+  'challenges', 'records', 'stats', 'extras', 'soundboard', 'about', 'news', 'classic'];
+const OTHERS = [['setup:1', 'Setup 1: mode'], ['setup:2', 'Setup 2: voice'], ['setup:3', 'Setup 3: flair'],
+  ['setup:4', 'Setup 4: sharing'], ['setup:5', 'Setup 5: Kudos'], ['setup:6', 'Setup 6: done'],
+  ['whatsnew', "What's new"], ['recap', 'War recap'], ['kudos', 'Kudos cards']];
+
+function serverUrl(kind, name) {
+  if (kind === 'media') return '/media/%s.png';
+  if (kind === 'font') return '/font/' + encodeURIComponent(name);
+  if (kind === 'wowfont') return '/wowfont/' + encodeURIComponent(name);
+}
+
+const bar = (screen, tall) => `<style>
+#pv-bar{position:fixed;left:0;top:0;right:0;z-index:99999;display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+  padding:6px 10px;background:rgba(10,8,6,.92);border-bottom:1px solid #4a3d33;font:12px Inter,system-ui,sans-serif;color:#ede6de}
+#pv-bar a{color:#ede6de;text-decoration:none;padding:3px 7px;border:1px solid #4a3d33}
+#pv-bar a.on{border-color:#e8542a;background:#3a1a10}
+#pv-bar a:hover,#pv-bar a:focus-visible{border-color:#e8542a;outline:none}
+#pv-bar b{color:#e8542a;margin-right:6px}
+body{padding-top:0}
+</style>
+<script>document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('nav');b.id='pv-bar';b.innerHTML=${JSON.stringify(
+  '<b>Spicy preview</b>' + PAGES.map(p => `<a href="/screen/page:${p}${tall ? '?tall=1' : ''}" class="${screen === 'page:' + p ? 'on' : ''}">${p}</a>`).join('')
+  + OTHERS.map(([s, l]) => `<a href="/screen/${s}" class="${screen === s ? 'on' : ''}">${l}</a>`).join('')
+  + `<a href="/screen/${screen}${tall ? '' : '?tall=1'}">${tall ? 'Normal height' : 'Tall (whole page)'}</a>`
+  + '<span style="opacity:.7">Hover the bar to see it; refresh after editing the Lua.</span>')};
+  document.body.appendChild(b);b.style.opacity=.15;b.onmouseenter=()=>b.style.opacity=1;b.onmouseleave=()=>b.style.opacity=.15})</script>`;
+
+function send(res, code, type, body) {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const parts = decodeURIComponent(url.pathname).split('/').filter(Boolean);
+  try {
+    if (parts.length === 0) { res.writeHead(302, { Location: '/screen/page:home' }); return res.end(); }
+    if (parts[0] === 'screen') {
+      const screen = parts.slice(1).join('/') || 'page:home';
+      const tall = url.searchParams.get('tall') === '1';
+      const scene = C.buildScene(screen, tall);
+      return send(res, 200, 'text/html; charset=utf-8', C.pageHtml(scene, serverUrl, bar(screen, tall)));
+    }
+    if (parts[0] === 'media') {
+      const rel = parts.slice(1).join('/').replace(/\.png$/, '');
+      if (!/^[\w\/-]+$/.test(rel)) return send(res, 400, 'text/plain', 'bad path');
+      const file = C.mediaPng(rel);
+      return file ? send(res, 200, 'image/png', fs.readFileSync(file)) : send(res, 404, 'text/plain', 'not found');
+    }
+    if (parts[0] === 'font') {
+      const name = path.basename(parts[1] || '');
+      const file = path.join(C.addon, 'Media', 'Fonts', name);
+      return name.endsWith('.ttf') && fs.existsSync(file) ? send(res, 200, 'font/ttf', fs.readFileSync(file)) : send(res, 404, 'text/plain', 'not found');
+    }
+    if (parts[0] === 'wowfont') {
+      const f = C.wowFonts()[parts[1]];
+      return f ? send(res, 200, 'font/ttf', fs.readFileSync(f.file)) : send(res, 404, 'text/plain', 'not found');
+    }
+    send(res, 404, 'text/plain', 'not found');
+  } catch (e) {
+    send(res, 500, 'text/plain; charset=utf-8', 'Could not draw this screen:\n\n' + (e.stderr ? e.stderr.toString() : '') + '\n' + e.message);
+  }
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Spicy Kill Streaks preview: http://localhost:${port}  (Ctrl+C to stop)`);
+  try { console.log('Lua:', C.luaCommand()); } catch (e) { console.log(e.message); }
+  const wow = Object.keys(C.wowFonts());
+  console.log(wow.length ? 'WoW fonts: ' + wow.join(', ') : "WoW's fonts not found (tools/preview/fonts, or <WoW>\\_retail_\\Fonts): Inter stands in");
+});

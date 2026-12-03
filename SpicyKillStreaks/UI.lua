@@ -1520,7 +1520,7 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 	end
 	local sync = P().sync
 	local c = newCard(nil)
-	c:add(para("Kudos need sharing with your party or guild switched on (Friends page)."
+	c:add(para("Kudos need sharing with your party or guild switched on (Sharing page)."
 		.. ((sync.shareparty or sync.shareguild) and "" or "  |cffff7733Both are off right now.|r"), 13), 1)
 	c:add(para("Reactions only reach the friend you send them to (and anyone in chat, if you post there). "
 		.. "Kudos received so far: |cffffd100" .. (tonumber(P().kudos.got) or 0) .. "|r", 12, COLORS.muted), 1)
