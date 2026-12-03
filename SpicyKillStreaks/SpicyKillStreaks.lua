@@ -3461,7 +3461,8 @@ function SPECIAL.hiddenKillCounts()
 			return
 		end
 		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
-		debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name)
+		debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name,
+			"- attacker token:", SPECIAL.lastAttackerToken or "?")
 		registerKill(lost.name, false)
 	end)
 end
@@ -3657,6 +3658,11 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		debugPrint("PARTY_KILL with hidden or missing GUIDs:", attackerGUID, targetGUID)
 		SPECIAL.probePartyKill(attackerGUID, targetGUID)
 		SPECIAL.probeLookup(attackerGUID)
+		-- (a lead to check against the final scoreboard: is the hidden attacker a unit the game
+		-- can name, nil vs a hidden token? Logged with each guess; nothing depends on it yet)
+		local okTok, tok = false, nil
+		if type(UnitTokenFromGUID) == "function" then okTok, tok = pcall(UnitTokenFromGUID, attackerGUID) end
+		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		SPECIAL.hiddenKill()
 		-- statistics may update a moment after the event
 		C_Timer.After(1, function() SPECIAL.probeStats("1s after PARTY_KILL:") end)
