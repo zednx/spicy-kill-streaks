@@ -286,8 +286,10 @@ function layout() {
       const ax = /LEFT/.test(rp) ? rr.l : /RIGHT/.test(rp) ? rr.r : (rr.l + rr.r) / 2;
       const ay = /TOP/.test(rp) ? rr.t : /BOTTOM/.test(rp) ? rr.b : (rr.t + rr.b) / 2;
       const x = ax + (p.x || 0) * s, y = ay - (p.y || 0) * s;
-      if (/LEFT/.test(p.point)) L = x; else if (/RIGHT/.test(p.point)) R = x; else CX = x;
-      if (/TOP/.test(p.point)) T = y; else if (/BOTTOM/.test(p.point)) B = y; else CY = y;
+      // (two anchors giving the same edge or middle: the first one counts, as in WoW -- a title
+      // anchored LEFT to an icon and RIGHT to its card stays level with the icon)
+      if (/LEFT/.test(p.point)) { if (L == null) L = x; } else if (/RIGHT/.test(p.point)) { if (R == null) R = x; } else if (CX == null) CX = x;
+      if (/TOP/.test(p.point)) { if (T == null) T = y; } else if (/BOTTOM/.test(p.point)) { if (B == null) B = y; } else if (CY == null) CY = y;
     }
     if (L == null && R == null && CX == null) return null;
     let w = (L != null && R != null) ? R - L : null, h = (T != null && B != null) ? B - T : null;
