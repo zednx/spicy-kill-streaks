@@ -78,6 +78,7 @@ local function stub(name)
     if k == "AddMaskTexture" then return function(self) self.__round = true end end
     if k == "SetClipsChildren" then return function(self, v) self.__clip = v end end
     if k == "SetEnabled" then return function(self, v) self.__disabled = not v end end
+    if k == "EnableMouse" then return function(self, v) self.__nomouse = not v end end
     if k == "SetScrollChild" then return function(self, child) child.__scrollParent, self.__clip, self.__scrollChild = self, true, child end end
     if k == "SetVerticalScroll" then return function(self, v) self.__vscroll = v end end
     if PREVIEW then

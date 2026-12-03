@@ -3,7 +3,9 @@
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew,
 -- recap, kudos (the Kudos cards on screen). "tall": a taller screen, so a long page shows whole.
-local screen, out, tall = arg[1] or "page:home", arg[2] or "scene.json", arg[3] == "tall"
+-- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
+-- interactivity (the same run replayed, then those clicks: ids come out the same every time)
+local screen, out, tall, clicks = arg[1] or "page:home", arg[2] or "scene.json", arg[3] == "tall", arg[4] or ""
 
 PREVIEW = {}
 local W, H = 1366, tall and 2600 or 768
@@ -40,7 +42,7 @@ end
 local KEYS = { "__name", "__w", "__h", "__wset", "__hset", "__scale", "__alpha", "__hid", "__layer", "__sub", "__level",
 	"__strata", "__color", "__tex", "__vc", "__grad", "__blend", "__bdc", "__bdb", "__text", "__font", "__fontSize",
 	"__flags", "__template", "__tc", "__so", "__jh", "__jv", "__ww", "__round", "__clip", "__vscroll", "__isRoot",
-	"__disabled", "__gname" }
+	"__disabled", "__gname", "__nomouse" }
 
 local function dump(path)
 	local ids = {}
@@ -53,6 +55,7 @@ local function dump(path)
 			if v ~= nil then e[k:sub(3)] = v end
 		end
 		if o.__backdrop then e.backdrop = { edgeSize = o.__backdrop.edgeSize or 0 } end
+		if o.__scripts and o.__scripts.OnClick then e.click = true end
 		local points = {}
 		for _, p in ipairs(o.__points or {}) do
 			local rel = p.rel
@@ -97,6 +100,14 @@ function PREVIEW.run(env)
 		error("unknown screen: " .. tostring(screen))
 	end
 	for _ = 1, 3 do runTimers() end
+	for id in clicks:gmatch("%d+") do
+		local o = OBJECTS[tonumber(id)]
+		if o and o.__scripts.OnClick then
+			local ok, err = pcall(o.__scripts.OnClick, o, "LeftButton")
+			if not ok then io.stderr:write("click " .. id .. ": " .. tostring(err) .. "\n") end
+			for _ = 1, 3 do runTimers() end
+		end
+	end
 	if ns.preview and ns.preview.step then for _ = 1, 20 do ns.preview.step(0.05) end end -- (animations a second in)
 	dump(out)
 end

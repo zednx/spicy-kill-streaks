@@ -10,8 +10,11 @@ see is what the code builds. WoW's own textures are stand-ins, and animations ar
 node tools\preview\serve.js
 ```
 
-Then open <http://localhost:5174>. Pick a screen from the bar at the top (hover it: it fades
-out of the way). Edit the Lua, save, refresh. **Tall** shows a whole long page.
+Then open <http://localhost:5174>. Pick a screen from the bar at the top, and **click buttons in
+the window to use them**: the menu, Next and Back in the setup, switches, choices. Each click goes
+into the address and the addon runs again with it, so what happens is what the code does; your
+browser's Back button undoes a click. Edit the Lua, save, refresh. **Tall** shows a whole long page.
+Restart the server only when the preview's own `.js` files change.
 
 Needs **Node** and **Lua 5.1**:
 
@@ -36,7 +39,8 @@ repo, then `npx playwright install chromium`.
 The game keeps its fonts packed in its data (the `.slugo` files you see are pre-built glyphs for
 its text engine, not fonts). Export `fonts/frizqt__.ttf` (and `skurri.ttf`, `arialn.ttf`) with
 wow.export, and put them in `tools\preview\fonts\` (git ignores that folder) or in a `Fonts`
-folder in your game directory (found from `WOW_ADDONS_DIR` in `.env`). Keep it there: Friz
+folder in your game directory (found from `WOW_ADDONS_DIR` in `.env`). If Friz Quadrata is
+installed on your PC, the browser uses that first. Keep the file local: Friz
 Quadrata is a commercial font, so it must not be committed.
 
 Without it, **Marcellus** stands in (`fonts-free/`, SIL Open Font License, free to share): the

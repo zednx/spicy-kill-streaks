@@ -56,10 +56,11 @@ function luaCommand() {
 }
 
 // The addon run in the smoke test's fake WoW, one screen drawn: the scene as an object
-function buildScene(screen, tall) {
+function buildScene(screen, tall, clicks) {
   fs.mkdirSync(cache, { recursive: true });
   const out = path.join(cache, 'scene-' + process.pid + '.json');
-  execFileSync(luaCommand(), [path.join('tools', 'preview', 'scene.lua'), screen, out].concat(tall ? ['tall'] : []),
+  execFileSync(luaCommand(), [path.join('tools', 'preview', 'scene.lua'), screen, out, tall ? 'tall' : 'normal',
+    (clicks || []).join(',')],
     { cwd: repo, stdio: ['ignore', 'ignore', 'pipe'] });
   const scene = JSON.parse(fs.readFileSync(out, 'utf8'));
   fs.unlinkSync(out);
@@ -134,24 +135,32 @@ function mediaPng(rel) {
   return out;
 }
 
+// Friz Quadrata installed on this PC comes first (the browser looks it up by name), then the file
+const LOCAL_FRIZ = ['Friz Quadrata', 'Friz Quadrata TT', 'FrizQuadrata', 'Friz Quadrata Std', 'FrizQuadrataTT', 'Friz Quadrata Regular']
+  .map(n => `local("${n}"),`).join('');
+
 // The page for a scene. url(kind, name): where the page loads things from -- kind "media" (a
 // path like "icons/home", PNG), "font" (an addon font file name), "wowfont" (a WOW_FONTS key)
-function pageHtml(scene, url, extraHead = '') {
+// clickable: buttons get a clickable box that reloads the page with that click added (?c=1,2,3)
+function pageHtml(scene, url, extraHead = '', clickable = false) {
   const fonts = fs.readdirSync(path.join(addon, 'Media', 'Fonts')).filter(f => f.endsWith('.ttf'));
   const wow = wowFonts();
   const faces = fonts.map(f => `@font-face{font-family:"${f.slice(0, -4)}";src:url("${url('font', f)}")}`)
-    .concat(Object.entries(wow).map(([k, w]) => `@font-face{font-family:"${w.family}";src:url("${url('wowfont', k)}")}`)).join('\n');
+    .concat(Object.entries(wow).map(([k, w]) => `@font-face{font-family:"${w.family}";src:${k === 'frizqt__' ? LOCAL_FRIZ : ''}url("${url('wowfont', k)}")}`)).join('\n');
   const families = fonts.map(f => f.slice(0, -4)).concat(Object.values(wow).map(w => w.family));
   return `<!doctype html><html><head><meta charset="utf-8"><title>Spicy Kill Streaks preview: ${scene.screen}</title><style>
 ${faces}
-html,body{margin:0;padding:0}
-body{width:${scene.width}px;height:${scene.height}px;overflow:hidden;
+html,body{margin:0;padding:0;background:#141612}
+#stage{position:relative;width:${scene.width}px;height:${scene.height}px;overflow:hidden;
   background:radial-gradient(ellipse at 30% 20%,#5b4a32 0%,#2b2a22 45%,#141612 100%)}
+.hit{position:absolute;cursor:pointer;z-index:100000}
+.hit:hover{outline:1px solid rgba(255,209,0,.55);background:rgba(255,255,255,.04)}
 .o{position:absolute;box-sizing:border-box}
 .t{line-height:1.15;white-space:pre-wrap;word-wrap:break-word;display:flex;flex-direction:column}
 #measure{position:absolute;left:-9999px;top:0;visibility:hidden}
-</style>${extraHead}</head><body><div id="measure"></div>
+</style>${extraHead}</head><body><div id="stage"><div id="measure"></div></div>
 <script>const SCENE=${JSON.stringify(scene)};const MEDIA_URL=${JSON.stringify(url('media', '%s'))};
+const CLICKABLE=${JSON.stringify(!!clickable)};
 const WOWFONTS=${JSON.stringify(Object.fromEntries(Object.entries(wow).map(([k, v]) => [k, v.family])))};</script>
 <script>Promise.all(${JSON.stringify(families)}.map(f => document.fonts.load('16px "' + f + '"')))
   .catch(() => {}).then(() => (${layout.toString()})());</script></body></html>`;
@@ -160,6 +169,7 @@ const WOWFONTS=${JSON.stringify(Object.fromEntries(Object.entries(wow).map(([k, 
 // Runs in the page
 function layout() {
   const W = SCENE.width, H = SCENE.height;
+  const stage = document.getElementById('stage');
   const byId = {};
   for (const o of SCENE.objects) byId[o.id] = o;
   const isRegion = o => o.name === 'CreateTexture' || o.name === 'CreateFontString';
@@ -383,7 +393,29 @@ function layout() {
       if (o.ww === false) { inner.style.overflow = 'hidden'; inner.style.textOverflow = 'ellipsis'; }
       el.appendChild(inner);
     }
-    document.body.appendChild(el);
+    stage.appendChild(el);
+  }
+  // Buttons you can click (the local server): the click goes into the address, and the addon runs
+  // again with it, so what happens is what the code does
+  if (CLICKABLE) {
+    for (const o of SCENE.objects) {
+      if (!o.click || o.nomouse || !visible(o)) continue;
+      const r = rect(o);
+      if (!r || r.r - r.l < 4 || r.b - r.t < 4) continue;
+      const clip = clipOf(o);
+      const l = clip ? Math.max(r.l, clip.l) : r.l, t = clip ? Math.max(r.t, clip.t) : r.t;
+      const rr = clip ? Math.min(r.r, clip.r) : r.r, b = clip ? Math.min(r.b, clip.b) : r.b;
+      if (rr - l < 4 || b - t < 4) continue;
+      const a = document.createElement('a');
+      a.className = 'hit';
+      a.style.left = l + 'px'; a.style.top = t + 'px'; a.style.width = (rr - l) + 'px'; a.style.height = (b - t) + 'px';
+      a.style.zIndex = 100000 + levelOf(o) * 10 + STRATA.indexOf(strataOf(o)) * 100000;
+      const u = new URL(location.href);
+      const prev = u.searchParams.get('c');
+      u.searchParams.set('c', (prev ? prev + ',' : '') + o.id);
+      a.href = u.pathname + u.search;
+      stage.appendChild(a);
+    }
   }
   document.body.dataset.done = '1';
 }
