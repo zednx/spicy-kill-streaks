@@ -11,7 +11,7 @@ const PAGES = ['home', 'sound', 'announcer', 'screen', 'friends', 'aid', 'kudos'
   'challenges', 'records', 'stats', 'extras', 'soundboard', 'about', 'news', 'classic'];
 const OTHERS = [['setup:1', 'Setup 1: mode'], ['setup:2', 'Setup 2: voice'], ['setup:3', 'Setup 3: flair'],
   ['setup:4', 'Setup 4: sharing'], ['setup:5', 'Setup 5: Kudos'], ['setup:6', 'Setup 6: done'],
-  ['whatsnew', "What's new"], ['recap', 'War recap'], ['kudos', 'Kudos cards']];
+  ['whatsnew', "What's new"], ['recap', 'War recap'], ['match', 'BG summary'], ['kudos', 'Kudos cards']];
 
 function serverUrl(kind, name) {
   if (kind === 'media') return '/media/%s.png';

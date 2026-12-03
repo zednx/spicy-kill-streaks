@@ -5,6 +5,15 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.3.0", date = "2026-12-03",
+		summary = "A bigger battleground summary.",
+		new = {
+			{ "Battlegrounds", "The match summary shows the result, score, time, honor, deaths and the scoreboard" },
+			{ "Battlegrounds", "Your favourite target and your nemesis of the match, your biggest multikill and longest life" },
+			{ "Battlegrounds", "Share the summary to your own party too" },
+		},
+	},
+	{
 		version = "2.2.0", date = "2026-12-03",
 		new = {
 			{ "Sharing", "Your party's and guild's kills show both players in their class colours" },

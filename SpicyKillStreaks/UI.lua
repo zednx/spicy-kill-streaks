@@ -3945,39 +3945,121 @@ local function buildMinimap()
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Match summary: at the end of a battleground or arena, our killing blows and best kill streak,
--- with buttons to share it (nothing is posted unless one is clicked)
+-- Match summary: at the end of a battleground or arena, a wide card: the result, score and time
+-- in the header; killing blows, best kill streak, honor and deaths as tiles; the scoreboard (from
+-- the game) and the match's moments (counted by the addon) in two columns; buttons to share it
+-- (nothing is posted unless one is clicked)
 -- ---------------------------------------------------------------------------------------------
 local summary
 
-local SUMMARY_W = 360
+local SUMMARY_W = 640
 local SUMMARY_PAD = 18
+local SUMMARY_ROWS = 6
+local SUMMARY_ROW_H = 26
 
--- A stat tile: a coloured strip on top, a big number, a small label
-local function statBox(parent, label, accent)
+-- A stat tile: a coloured strip on top, a big number, a small label, and a line under it
+local function statBox(parent, label, accent, width)
 	local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
 	paint(box, COLORS.field, 1)
-	box:SetSize((SUMMARY_W - SUMMARY_PAD * 2 - 12) / 2, 84)
+	box:SetSize(width, 90)
 	local strip = box:CreateTexture(nil, "ARTWORK")
 	strip:SetPoint("TOPLEFT", 1, -1)
 	strip:SetPoint("TOPRIGHT", -1, -1)
 	strip:SetHeight(3)
 	strip:SetColorTexture(accent[1], accent[2], accent[3], 1)
-	box.value = text(box, 36, { 1, 1, 1 })
-	font(box.value, 36, "OUTLINE", fontInfo("bangers"))
-	box.value:SetPoint("TOP", 0, -14)
+	box.value = text(box, 34, { 1, 1, 1 })
+	font(box.value, 34, "OUTLINE", fontInfo("bangers"))
+	box.value:SetPoint("TOP", 0, -12)
 	box.value:SetJustifyH("CENTER")
 	box.label = text(box, 11, COLORS.muted)
-	box.label:SetPoint("BOTTOM", 0, 10)
+	box.label:SetPoint("TOP", 0, -54)
 	box.label:SetJustifyH("CENTER")
 	box.label:SetText(label)
+	box.extra = text(box, 10, COLORS.on)
+	box.extra:SetPoint("TOP", 0, -70)
+	box.extra:SetJustifyH("CENTER")
 	return box
 end
 
+-- A column: a heading with its icon and a note on the right, a line, then rows of label and value
+local function summaryColumn(parent, title, icon, tint, note)
+	local col = CreateFrame("Frame", nil, parent)
+	col:SetSize((SUMMARY_W - SUMMARY_PAD * 2 - 24) / 2, 40 + SUMMARY_ROWS * SUMMARY_ROW_H)
+	local ic = col:CreateTexture(nil, "ARTWORK")
+	ic:SetTexture(core().MEDIA .. "Icons\\" .. icon)
+	ic:SetVertexColor(tint[1], tint[2], tint[3])
+	ic:SetSize(14, 14)
+	ic:SetPoint("TOPLEFT", 0, -2)
+	local head = text(col, 14, COLORS.gold)
+	head:SetPoint("LEFT", ic, "RIGHT", 7, 0)
+	head:SetText(title)
+	if note then
+		local n = text(col, 10, COLORS.muted)
+		n:SetPoint("TOPRIGHT", 0, -4)
+		n:SetJustifyH("RIGHT")
+		n:SetText(note)
+	end
+	local line = col:CreateTexture(nil, "ARTWORK")
+	line:SetPoint("TOPLEFT", 0, -24)
+	line:SetPoint("TOPRIGHT", 0, -24)
+	line:SetHeight(1)
+	line:SetColorTexture(0.23, 0.19, 0.16, 1)
+	col.rows = {}
+	for i = 1, SUMMARY_ROWS do
+		local y = -24 - (i - 1) * SUMMARY_ROW_H
+		local row = {}
+		row.label = text(col, 12, COLORS.text)
+		row.label:SetPoint("TOPLEFT", 0, y - 7)
+		row.value = text(col, 12, { 1, 1, 1 })
+		row.value:SetPoint("TOPRIGHT", 0, y - 7)
+		row.value:SetJustifyH("RIGHT")
+		row.line = col:CreateTexture(nil, "ARTWORK")
+		row.line:SetPoint("TOPLEFT", 0, y - SUMMARY_ROW_H)
+		row.line:SetPoint("TOPRIGHT", 0, y - SUMMARY_ROW_H)
+		row.line:SetHeight(1)
+		row.line:SetColorTexture(0.165, 0.133, 0.114, 1)
+		col.rows[i] = row
+	end
+	col.empty = text(col, 12, COLORS.muted)
+	col.empty:SetPoint("TOPLEFT", 0, -31)
+	-- Fill with { label, value[, color] }: a value may be hidden (secret), shown but never read
+	function col:Fill(list)
+		local n = 0
+		for _, item in ipairs(list) do
+			local row = self.rows[n + 1]
+			if not row then break end
+			local c = item[3] or { 1, 1, 1 }
+			row.value:SetTextColor(c[1], c[2], c[3])
+			if pcall(row.value.SetText, row.value, item[2]) then
+				n = n + 1
+				row.label:SetText(item[1])
+			end
+		end
+		for i, row in ipairs(self.rows) do
+			local on = i <= n
+			row.label:SetShown(on)
+			row.value:SetShown(on)
+			row.line:SetShown(on and i < n)
+		end
+		self.empty:SetShown(n == 0)
+		return n
+	end
+	return col
+end
+
+-- 754 -> "12:34"; an hour or more -> "1:02:34"
+local function clockText(secs)
+	secs = math.floor(secs or 0)
+	local h, m, s = math.floor(secs / 3600), math.floor(secs % 3600 / 60), secs % 60
+	if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
+	return string.format("%d:%02d", m, s)
+end
+ui.clockText = clockText
+
 local function buildSummary()
 	local f = CreateFrame("Frame", "SpicyKillStreaksMatchSummary", UIParent, "BackdropTemplate")
-	f:SetSize(SUMMARY_W, 260)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -140)
+	f:SetSize(SUMMARY_W, 400)
+	f:SetPoint("TOP", UIParent, "TOP", 0, -120)
 	f:SetFrameStrata("DIALOG")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
@@ -3986,7 +4068,7 @@ local function buildSummary()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	paint(f, COLORS.bg, 0.97)
-	-- Header: the setup's gradient, the chilli, the map in Bangers, a subtitle
+	-- Header: the setup's gradient, the chilli, the map in Bangers, the result; score and time on the right
 	local band = f:CreateTexture(nil, "BORDER")
 	band:SetPoint("TOPLEFT", 1, -1)
 	band:SetPoint("TOPRIGHT", -1, -1)
@@ -4003,23 +4085,64 @@ local function buildSummary()
 	chilli:SetPoint("TOPLEFT", SUMMARY_PAD - 4, -14)
 	f.title = text(f, 22, COLORS.gold)
 	font(f.title, 22, "OUTLINE", fontInfo("bangers"))
-	f.title:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -10)
-	f.title:SetPoint("RIGHT", -40, 0)
+	f.title:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -9)
+	f.title:SetPoint("RIGHT", f, "RIGHT", -190, 0)
 	f.title:SetWordWrap(false)
+	-- the result: a filled badge (VICTORY green, DEFEAT red), or a plain "Match summary"
+	f.badge = CreateFrame("Frame", nil, f)
+	f.badge:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -35)
+	f.badge.bg = f.badge:CreateTexture(nil, "ARTWORK")
+	f.badge.bg:SetAllPoints()
+	f.badge.text = text(f.badge, 13, { 0.05, 0.04, 0.035 })
+	font(f.badge.text, 13, nil, fontInfo("bangers"))
+	f.badge.text:SetPoint("CENTER", 0, 0)
 	f.sub = text(f, 11, COLORS.muted)
-	f.sub:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -36)
+	f.sub:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -37)
 	local close = makeClose(f, function() f:Hide() end)
-	close:SetPoint("TOPRIGHT", -8, -14)
-	-- Stats
-	f.kills = statBox(f, "Killing blows", COLORS.accent)
-	f.kills:SetPoint("TOPLEFT", SUMMARY_PAD, -74)
-	f.best = statBox(f, "Best kill streak", COLORS.gold)
-	f.best:SetPoint("TOPRIGHT", -SUMMARY_PAD, -74)
-	f.note = text(f, 10, COLORS.muted)
-	f.note:SetPoint("TOP", 0, -168)
-	f.note:SetWidth(SUMMARY_W - SUMMARY_PAD * 2)
-	f.note:SetJustifyH("CENTER")
-	f.note:SetWordWrap(true)
+	close:SetPoint("TOPRIGHT", -8, -15)
+	local function meta(label)
+		local m = CreateFrame("Frame", nil, f)
+		m:SetSize(70, 44)
+		m.value = text(m, 22, { 1, 1, 1 })
+		font(m.value, 22, "OUTLINE", fontInfo("bangers"))
+		m.value:SetPoint("TOP", 0, -2)
+		m.value:SetJustifyH("CENTER")
+		m.label = text(m, 10, COLORS.muted)
+		m.label:SetPoint("TOP", 0, -28)
+		m.label:SetJustifyH("CENTER")
+		m.label:SetText(label)
+		return m
+	end
+	f.time = meta("Time")
+	f.time:SetPoint("TOPRIGHT", -40, -8)
+	f.score = meta("Score")
+	f.score:SetPoint("TOPRIGHT", f.time, "TOPLEFT", -12, 0)
+	-- Tiles
+	local tileW = (SUMMARY_W - SUMMARY_PAD * 2 - 30) / 4
+	f.kills = statBox(f, "Killing blows", COLORS.accent, tileW)
+	f.best = statBox(f, "Best kill streak", COLORS.gold, tileW)
+	f.honor = statBox(f, "Honor", { 0.37, 0.71, 1 }, tileW)
+	f.deaths = statBox(f, "Deaths", { 1, 0.29, 0.29 }, tileW)
+	for i, box in ipairs({ f.kills, f.best, f.honor, f.deaths }) do
+		box:SetPoint("TOPLEFT", SUMMARY_PAD + (i - 1) * (tileW + 10), -76)
+	end
+	-- where the killing blows came from, on hover
+	f.kills:EnableMouse(true)
+	f.kills:SetScript("OnEnter", function(self)
+		if not self.tip then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine("Killing blows")
+		GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.kills:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- Columns
+	f.board = summaryColumn(f, "Scoreboard", "board", COLORS.gold, "from the game")
+	f.board:SetPoint("TOPLEFT", SUMMARY_PAD, -186)
+	f.board.empty:SetText("Not on the scoreboard.")
+	f.moments = summaryColumn(f, "Moments", "announcer", COLORS.accent)
+	f.moments:SetPoint("TOPRIGHT", -SUMMARY_PAD, -186)
+	f.moments.empty:SetText("A quiet one.")
 	-- Footer: a divider, the status on the left, the share buttons on the right
 	f.divider = f:CreateTexture(nil, "ARTWORK")
 	f.divider:SetHeight(1)
@@ -4040,20 +4163,20 @@ local function buildSummary()
 	end
 	f.shareGroup = makeButton(f, "Share to battleground", function() share(f.groupChannel) end, "primary", nil, 28)
 	f.shareGuild = makeButton(f, "Share to guild", function() share("GUILD") end, "secondary", nil, 28)
+	f.shareParty = makeButton(f, "Share to party", function() share("PARTY") end, "secondary", nil, 28)
 	tinsert(UISpecialFrames, "SpicyKillStreaksMatchSummary") -- Escape closes it
 	return f
 end
 
--- Place the note, divider and buttons under the stats, and fit the card's height to them
-local function layoutSummary(f)
-	local noteH = math.max(12, f.note:GetStringHeight() or 12)
-	local footerY = 168 + noteH + 14
+-- Place the divider and buttons under the columns, and fit the card's height to them
+local function layoutSummary(f, rows)
+	local footerY = 186 + 24 + math.max(1, rows) * SUMMARY_ROW_H + 18
 	f.divider:ClearAllPoints()
-	f.divider:SetPoint("TOPLEFT", SUMMARY_PAD, -footerY)
-	f.divider:SetPoint("TOPRIGHT", -SUMMARY_PAD, -footerY)
+	f.divider:SetPoint("TOPLEFT", 1, -footerY)
+	f.divider:SetPoint("TOPRIGHT", -1, -footerY)
 	-- buttons packed from the right
 	local x = -SUMMARY_PAD
-	for _, b in ipairs({ f.shareGuild, f.shareGroup }) do
+	for _, b in ipairs({ f.shareGroup, f.shareGuild, f.shareParty }) do
 		b:ClearAllPoints()
 		if b:IsShown() then
 			b:SetPoint("TOPRIGHT", x, -(footerY + 12))
@@ -4062,32 +4185,99 @@ local function layoutSummary(f)
 	end
 	f.status:ClearAllPoints()
 	f.status:SetPoint("TOPLEFT", SUMMARY_PAD, -(footerY + 20))
-	f:SetHeight(footerY + 12 + 28 + 16)
+	f:SetHeight(footerY + 12 + 28 + 14)
+end
+
+-- "TRIPLE KILL!" -> "Triple kill"
+local function multiName(t)
+	t = tostring(t or ""):gsub("[!]", ""):gsub("%s%s+", " ")
+	if t:find("^H O L Y") then return "Holy Shit" end
+	return t:sub(1, 1):upper() .. t:sub(2):lower()
 end
 
 function ui.matchSummary(match)
 	summary = summary or buildSummary()
-	summary.match = match
-	summary.title:SetText(match.zone)
-	local caps = match.caps or 0
-	summary.sub:SetText("Match summary" .. (caps > 0 and ("  ·  " .. caps .. " flag capture" .. (caps == 1 and "" or "s")) or ""))
-	-- The scoreboard's killing blows when there are some: a hidden value can't be read, but the
-	-- game may still let it be shown. Otherwise the addon's own count.
-	local fromScoreboard = match.scoreKB ~= nil and pcall(summary.kills.value.SetText, summary.kills.value, match.scoreKB)
-	if not fromScoreboard then summary.kills.value:SetText(tostring(match.kills)) end
-	summary.note:SetText(fromScoreboard and "Killing blows from the scoreboard."
-		or "Killing blows counted by Spicy Kill Streaks: a best guess, as battlegrounds hide them.")
-	summary.best.value:SetText(tostring(match.best))
-	summary.status:SetText("")
-	-- Battleground chat only while we are still in the match's group
-	summary.groupChannel = core().groupChannel()
-	summary.shareGroup:SetShown(summary.groupChannel ~= nil)
-	summary.shareGroup:SetLabel(summary.groupChannel == "INSTANCE_CHAT" and "Share to battleground"
-		or (summary.groupChannel == "RAID" and "Share to raid" or "Share to party"))
-	summary.shareGroup:SetWidth(math.max(90, (summary.shareGroup.text:GetStringWidth() or 60) + 32))
-	summary.shareGuild:SetShown(core().inGuild())
-	layoutSummary(summary)
-	summary:Show()
+	local f = summary
+	f.match = match
+	f.title:SetText(match.zone)
+	-- Result badge, or a plain subtitle
+	local result = match.result
+	f.badge:SetShown(result == "win" or result == "loss")
+	f.sub:SetShown(not f.badge:IsShown())
+	if f.badge:IsShown() then
+		local c = result == "win" and COLORS.on or { 1, 0.29, 0.29 }
+		f.badge.bg:SetColorTexture(c[1], c[2], c[3], 1)
+		f.badge.text:SetText(result == "win" and "VICTORY" or "DEFEAT")
+		f.badge:SetSize((f.badge.text:GetStringWidth() or 50) + 14, 18)
+	else
+		f.sub:SetText(result == "draw" and "Draw" or "Match summary")
+	end
+	-- Score (ours first) and time
+	local s1, s2 = match.score1, match.score2
+	f.score:SetShown(s1 ~= nil and s2 ~= nil)
+	if s1 and s2 then
+		-- (the widgets give Alliance's first, Horde's second; faction 0 is Horde)
+		if match.faction == 0 then s1, s2 = s2, s1 end
+		f.score.value:SetText(s1 .. " - " .. s2)
+	end
+	local secs = S().matchDuration and S().matchDuration(match)
+	f.time:SetShown(secs ~= nil)
+	if secs then f.time.value:SetText(clockText(secs)) end
+	-- Tiles. Killing blows: the scoreboard's when there are some (a hidden value can't be read, but
+	-- the game may still let it be shown), otherwise the addon's own count.
+	local fromScoreboard = match.scoreKB ~= nil and pcall(f.kills.value.SetText, f.kills.value, match.scoreKB)
+	if not fromScoreboard then f.kills.value:SetText(tostring(match.kills)) end
+	f.kills.tip = fromScoreboard and "From the scoreboard."
+		or "Counted by Spicy Kill Streaks: a best guess, as battlegrounds hide them."
+	f.best.value:SetText(tostring(match.best))
+	f.best.extra:SetText((match.recordBefore and match.best > match.recordBefore and match.best >= 3) and "New record!" or "")
+	local row = match.row or {}
+	local honor = match.honor or 0
+	if honor > 0 or not (row.honorGained ~= nil and pcall(f.honor.value.SetText, f.honor.value, row.honorGained)) then
+		f.honor.value:SetText((honor > 0 and "+" or "") .. honor)
+	end
+	f.deaths.value:SetText(tostring(match.deaths or 0))
+	-- Scoreboard column: honorable kills (ours, readable, when we have them), damage, healing, objectives
+	local board = {}
+	if match.hk then board[#board + 1] = { "Honorable kills", match.hk }
+	elseif row.honorableKills ~= nil then board[#board + 1] = { "Honorable kills", row.honorableKills } end
+	if row.damageDone ~= nil then board[#board + 1] = { "Damage done", row.damageDone } end
+	if row.healingDone ~= nil then board[#board + 1] = { "Healing done", row.healingDone } end
+	for _, stat in ipairs(type(row.stats) == "table" and row.stats or {}) do
+		if type(stat) == "table" and type(stat.name) == "string" and stat.pvpStatValue ~= nil then
+			board[#board + 1] = { stat.name, stat.pvpStatValue }
+		end
+	end
+	if (match.caps or 0) > 0 and #board == 0 then board[#board + 1] = { "Flag captures", match.caps } end
+	-- Moments column
+	local moments = {}
+	if match.multiText then moments[#moments + 1] = { "Biggest multikill", multiName(match.multiText), COLORS.gold } end
+	local classes = match.classes or {}
+	local function who(name, n)
+		return S().classColored(name, classes[name]) .. "  |cffa89c8fx" .. n .. "|r"
+	end
+	local victim, v = S().topOf(match.victims)
+	if victim and v >= 2 then moments[#moments + 1] = { "Your favourite target", who(victim, v) } end
+	local killer, k = S().topOf(match.killers)
+	if killer and k >= 2 then moments[#moments + 1] = { "Your nemesis", who(killer, k) } end
+	if (match.longestLife or 0) >= 60 then moments[#moments + 1] = { "Longest life", clockText(match.longestLife) } end
+	local teams = match.teams or {}
+	if match.faction and teams[0] and teams[1] then
+		moments[#moments + 1] = { "Teams", teams[match.faction] .. " v " .. teams[1 - match.faction] }
+	end
+	local rows = math.max(f.board:Fill(board), f.moments:Fill(moments))
+	f.status:SetText("")
+	-- Battleground chat only while we are still in the match's group; party chat for our own party in it
+	f.groupChannel = core().groupChannel()
+	f.shareGroup:SetShown(f.groupChannel ~= nil)
+	f.shareGroup:SetLabel(f.groupChannel == "INSTANCE_CHAT" and "Share to battleground"
+		or (f.groupChannel == "RAID" and "Share to raid" or "Share to party"))
+	f.shareGroup:SetWidth(math.max(90, (f.shareGroup.text:GetStringWidth() or 60) + 32))
+	local okParty, inParty = pcall(IsInGroup, LE_PARTY_CATEGORY_HOME)
+	f.shareParty:SetShown(okParty and inParty == true and f.groupChannel ~= "PARTY")
+	f.shareGuild:SetShown(core().inGuild())
+	layoutSummary(f, rows)
+	f:Show()
 end
 
 function ui.updateMinimap()

@@ -1328,7 +1328,7 @@ step("match summary at the end of a battleground, shared only on a click", funct
   assert(card and card.__shown, "no summary card")
   assert(#said == 0, "posted without a click")
   card.shareGuild.__scripts.OnClick(card.shareGuild)
-  assert(said[1] == "GUILD: {skull} Warsong Gulch: 4 killing blows, best kill streak 5, 1 flag capture", tostring(said[1]))
+  assert(said[1] == "GUILD: {skull} Warsong Gulch (0:00): 4 killing blows, best kill streak 5, 1 flag capture", tostring(said[1]))
   card:Hide()
   IsInInstance = function() return false, "none" end
   fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
@@ -1336,6 +1336,56 @@ step("match summary at the end of a battleground, shared only on a click", funct
   SlashCmdList.SPICYKILLSTREAKS("summary")
   assert(card.__shown, "no sample card"); card:Hide()
   IsInInstance = oldInst
+end)
+step("match summary: honor, honorable kills, deaths, nemesis, favourite target, result, teams, party share", function()
+  local sp = ns.core.special
+  local said = {}
+  local saved = { IsInInstance, GetPVPSessionStats, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup }
+  SendChatMessage = function(msg, channel) said[#said + 1] = channel .. ": " .. msg end
+  GetRealZoneText = function() return "Warsong Gulch" end
+  ns.core.db().profile.dobgsummary = true
+  local card = rawget(_G, "SpicyKillStreaksMatchSummary"); if card then card:Hide() end
+  local hk = 100
+  GetPVPSessionStats = function() return hk, 0 end
+  IsInInstance = function() return true, "pvp" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  local m = sp.match
+  assert(m and m.hkFrom == 100, "no session HK baseline")
+  fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 12 Honor.")
+  fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Someone dies, honorable kill.")
+  fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 300 Honor.")
+  assert(m.honor == 312, "honor " .. tostring(m.honor))
+  sp.feat("kill", { victim = "Shadowstep-Realm", multi = 2 })
+  sp.feat("kill", { victim = "Shadowstep", multi = 1 })
+  sp.feat("death", { killer = "Grumbletusk" })
+  sp.feat("death", { killer = "Grumbletusk" })
+  assert(m.victims.Shadowstep == 2 and m.killers.Grumbletusk == 2 and m.deaths == 2 and m.multi == 2, "tallies")
+  hk = 123
+  GetNumBattlefieldScores = function() return 3 end
+  C_PvP.GetScoreInfo = function(i)
+    if i == 1 then return { name = "Tester", killingBlows = 7, faction = 1, classToken = "PALADIN", damageDone = 5000,
+      stats = { { name = "Flag Captures", pvpStatValue = 2 } } } end
+    return { name = i == 2 and "Grumbletusk" or "Shadowstep", killingBlows = 0, faction = 0, classToken = "WARRIOR" }
+  end
+  GetBattlefieldWinner = function() return 1 end
+  IsInGroup = function(cat) return true end
+  fire("PVP_MATCH_COMPLETE"); runTimers()
+  card = rawget(_G, "SpicyKillStreaksMatchSummary")
+  assert(card and card.__shown, "no card")
+  assert(m.hk == 23 and m.result == "win" and m.teams[1] == 1 and m.teams[0] == 2, "read: " .. tostring(m.hk) .. " " .. tostring(m.result))
+  assert(card.badge.__shown and card.badge.text.__text == "VICTORY", "no victory badge")
+  assert(card.honor.value.__text == "+312" and card.deaths.value.__text == "2", "tiles")
+  local labels = {}
+  for _, r in ipairs(card.moments.rows) do if r.label.__shown ~= false and r.label.__text then labels[#labels + 1] = r.label.__text end end
+  local all = table.concat(labels, ",")
+  assert(all:find("Your nemesis") and all:find("Your favourite target") and all:find("Biggest multikill"), all)
+  assert(card.shareParty.__shown, "no party button")
+  card.shareParty.__scripts.OnClick(card.shareParty)
+  assert(said[1] and said[1]:find("^PARTY: {skull} Warsong Gulch %(victory, %d+:%d%d%): 7 killing blows, best kill streak %d+, %+312 honor"), tostring(said[1]))
+  card:Hide()
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  IsInInstance, GetPVPSessionStats, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup = unpack(saved)
 end)
 step("request aid: offer on a player kill, send, a friend's request, on my way, avenged", function()
   local core, aid, kudos = ns.core, ns.aid, ns.kudos

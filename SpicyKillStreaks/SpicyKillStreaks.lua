@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.2.0"
+local VERSION = "2.3.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -2079,6 +2079,10 @@ function SPECIAL.times(n)
 end
 
 function SPECIAL.feat(name, data)
+	if SPECIAL.match then
+		local ok, err = pcall(SPECIAL.matchFeat, name, data or {})
+		if not ok then debugPrint("feat: match", name, tostring(err)) end
+	end
 	for _, key in ipairs({ "records", "challenges" }) do
 		local m = SPECIAL.ns[key]
 		if m and m.on then
@@ -2115,8 +2119,8 @@ function SPECIAL.classField(otherGUID)
 end
 -- A name in its class colour (a class token from a message, checked against the game's list)
 function SPECIAL.classColored(name, token)
-	local c = usableString(token) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
-	if not c then return name end
+	local c = usableString(token) and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[token]
+	if type(c) ~= "table" then return name end
 	local hex = c.colorStr or string.format("ff%02x%02x%02x", (c.r or 1) * 255, (c.g or 1) * 255, (c.b or 1) * 255)
 	return "|c" .. hex .. name .. "|r"
 end
@@ -3492,6 +3496,7 @@ end
 
 function events.CHAT_MSG_COMBAT_HONOR_GAIN(text)
 	debugPrint("CHAT_MSG_COMBAT_HONOR_GAIN", text)
+	SPECIAL.matchHonor(text)
 end
 
 function events.PLAYER_PVP_KILLS_CHANGED(unit)
@@ -3771,8 +3776,9 @@ local deathPending = false
 function events.PLAYER_ALIVE()
 	local ok, dead = pcall(UnitIsDeadOrGhost, "player")
 	if ok and not isSecret(dead) and not dead then SPECIAL.deathCounted = nil end
+	SPECIAL.matchAlive()
 end
-function events.PLAYER_UNGHOST() SPECIAL.deathCounted = nil end
+function events.PLAYER_UNGHOST() SPECIAL.deathCounted = nil; SPECIAL.matchAlive() end
 
 function events.PLAYER_DEAD()
 	-- Timing for the battleground guess (SPECIAL.CONFIRM_WAIT): how long after our target cleared
@@ -3959,8 +3965,7 @@ local function updatePvPInstanceState()
 	-- A battleground or arena match: start its summary, or end it when we have left
 	if (inBG or inArena) and not SPECIAL.match then
 		local zone = type(GetRealZoneText) == "function" and GetRealZoneText() or nil
-		SPECIAL.match = { zone = SPECIAL.matchName() or (usableString(zone) and zone) or (inArena and "Arena" or "Battleground"),
-			kills = 0, best = 0 }
+		SPECIAL.match = SPECIAL.newMatch(SPECIAL.matchName() or (usableString(zone) and zone) or (inArena and "Arena" or "Battleground"))
 	elseif (inBG or inArena) and SPECIAL.match then
 		-- (again on each zone update: on the way in, the game can still name the zone we queued from)
 		SPECIAL.match.zone = SPECIAL.matchName() or SPECIAL.match.zone
@@ -3978,6 +3983,211 @@ function SPECIAL.matchNote(streakCount)
 	if not match then return end
 	match.kills = match.kills + 1
 	if streakCount > match.best then match.best = streakCount end
+end
+
+-- The rest of the summary (2.3.0): what we can read ourselves as the match goes (honor from the
+-- chat lines, our honorable kills from the session count, deaths, who we killed and who killed us,
+-- our longest life), and the scoreboard at the end. Hidden (secret) scoreboard values are kept as
+-- they are: the card may show them, but nothing adds them up or posts them.
+function SPECIAL.newMatch(zone)
+	local okR, r = pcall(function() return SPECIAL.ns.records and SPECIAL.ns.records.mine() end)
+	local before = okR and type(r) == "table" and type(r.streak) == "table" and tonumber(r.streak.v) or 0
+	return { zone = zone, kills = 0, best = 0, start = time(), honor = 0, deaths = 0, multi = 0, victims = {},
+		killers = {}, lifeFrom = time(), longestLife = 0, hkFrom = SPECIAL.sessionHK(), recordBefore = before }
+end
+
+-- Our honorable kills this session (GetPVPSessionStats: readable in battlegrounds, seen in game)
+function SPECIAL.sessionHK()
+	if type(GetPVPSessionStats) ~= "function" then return nil end
+	local ok, hk = pcall(GetPVPSessionStats)
+	if ok and usableNumber(hk) then return hk end
+	return nil
+end
+
+-- Kills and deaths in the match, from SPECIAL.feat
+function SPECIAL.matchFeat(name, data)
+	local match = SPECIAL.match
+	if not match then return end
+	if name == "kill" then
+		if usableNumber(data.multi) and data.multi > match.multi then
+			match.multi = data.multi
+			match.multiText = MULTI_TEXTS[data.multi]
+		end
+		local victim = usableString(data.victim) and (strsplit("-", data.victim))
+		if victim and victim ~= UNKNOWN_VICTIM then match.victims[victim] = (match.victims[victim] or 0) + 1 end
+	elseif name == "death" then
+		match.deaths = match.deaths + 1
+		local killer = usableString(data.killer) and (strsplit("-", data.killer))
+		if killer and killer ~= SPECIAL.UNKNOWN_KILLER then match.killers[killer] = (match.killers[killer] or 0) + 1 end
+		SPECIAL.matchLifeEnds(match)
+	end
+end
+function SPECIAL.matchLifeEnds(match)
+	if match.lifeFrom then match.longestLife = math.max(match.longestLife, time() - match.lifeFrom) end
+	match.lifeFrom = nil
+end
+-- Alive again (back from the graveyard): a new life starts
+function SPECIAL.matchAlive()
+	local match = SPECIAL.match
+	if not match or match.lifeFrom then return end
+	local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+	if ok and not isSecret(dead) and not dead then match.lifeFrom = time() end
+end
+
+-- "You have been awarded 12 Honor." (the chat line is readable; the scoreboard's honor is not)
+function SPECIAL.matchHonor(text)
+	local match = SPECIAL.match
+	if not match or not usableString(text) then return end
+	local n = tonumber(strmatch(text, "awarded (%d+) [Hh]onor"))
+	if n then match.honor = match.honor + n end
+end
+
+-- The name the most often in a tally, and how often
+function SPECIAL.topOf(list)
+	local best, n = nil, 0
+	for name, count in pairs(list or {}) do
+		if count > n or (count == n and best and name < best) then best, n = name, count end
+	end
+	return best, n
+end
+
+-- The battleground's score from the widgets at the top of the screen ("3/3", "1500/1500"...):
+-- the first number of each of the first two that have one. Which side is whose is checked against
+-- the debug log (see probeMatch); until then the card shows them in the order the game gives them.
+function SPECIAL.readWidgetScore(report)
+	local W = C_UIWidgetManager
+	if not (W and W.GetTopCenterWidgetSetID and W.GetAllWidgetsBySetID) then
+		if report then debugPrint("probe: score widgets: no API") end
+		return nil
+	end
+	local okSet, set = pcall(W.GetTopCenterWidgetSetID)
+	local okAll, widgets = pcall(W.GetAllWidgetsBySetID, okSet and set or 0)
+	if not okAll or type(widgets) ~= "table" then return nil end
+	local getters = { "GetIconAndTextWidgetVisualizationInfo", "GetDoubleStatusBarWidgetVisualizationInfo",
+		"GetDoubleStateIconRowVisualizationInfo", "GetTextWithStateWidgetVisualizationInfo" }
+	local numbers = {}
+	for _, w in ipairs(widgets) do
+		local id = type(w) == "table" and w.widgetID
+		for _, getter in ipairs(getters) do
+			local fn = id and W[getter]
+			local ok, info = false, nil
+			if fn then ok, info = pcall(fn, id) end
+			if ok and type(info) == "table" then
+				local parts = {}
+				for _, key in ipairs({ "text", "leftBarValue", "rightBarValue", "leftBarMax", "rightBarMax", "tooltip", "state" }) do
+					if info[key] ~= nil then parts[#parts + 1] = key .. "=" .. SPECIAL.shown(info[key]) end
+				end
+				if report then debugPrint("probe: widget", id, "type", SPECIAL.shown(w.widgetType), getter:gsub("VisualizationInfo", ""), table.concat(parts, " ")) end
+				if usableNumber(info.leftBarValue) and usableNumber(info.rightBarValue) and #numbers == 0 then
+					numbers = { info.leftBarValue, info.rightBarValue }
+				elseif usableString(info.text) and #numbers < 2 then
+					local n = tonumber(strmatch(info.text:gsub("|c%x%x%x%x%x%x%x%x", ""), "(%d+)%s*/"))
+					if n then numbers[#numbers + 1] = n end
+				end
+			end
+		end
+	end
+	if #numbers >= 2 then return numbers[1], numbers[2] end
+	return nil
+end
+
+-- Read the end of the match: our scoreboard row (kept as is, hidden or not), the teams, the result,
+-- the score and the time
+function SPECIAL.matchRead(match)
+	match.over = time()
+	SPECIAL.matchLifeEnds(match)
+	local hk = SPECIAL.sessionHK()
+	if hk and match.hkFrom and hk >= match.hkFrom then match.hk = hk - match.hkFrom end
+	match.classes, match.teams = {}, {}
+	local count = type(GetNumBattlefieldScores) == "function" and GetNumBattlefieldScores() or 0
+	if usableNumber(count) and C_PvP and C_PvP.GetScoreInfo then
+		for i = 1, count do
+			local ok, info = pcall(C_PvP.GetScoreInfo, i)
+			if ok and type(info) == "table" then
+				local name = usableString(info.name) and info.name
+				if name and usableString(info.classToken) then match.classes[(strsplit("-", name))] = info.classToken end
+				if usableNumber(info.faction) then match.teams[info.faction] = (match.teams[info.faction] or 0) + 1 end
+				if name and SPECIAL.isMe(name) then
+					match.row = info
+					if usableNumber(info.faction) then match.faction = info.faction end
+				end
+			end
+		end
+	end
+	local okW, winner = pcall(GetBattlefieldWinner)
+	if okW and usableNumber(winner) and match.faction then
+		match.result = winner == match.faction and "win" or (winner == 0 or winner == 1) and "loss" or "draw"
+	end
+	if not match.score1 then match.score1, match.score2 = SPECIAL.readWidgetScore() end
+	if C_PvP and C_PvP.GetActiveMatchDuration then
+		local ok, secs = pcall(C_PvP.GetActiveMatchDuration)
+		if ok and usableNumber(secs) and secs > 0 then match.gameTime = secs end
+	end
+	SPECIAL.probeMatch(match)
+end
+
+-- How long the match took: the game's own clock when it gives one, else ours (from when we came in)
+function SPECIAL.matchDuration(match)
+	if match.gameTime then return match.gameTime end
+	if match.start then return math.max(0, (match.over or time()) - match.start) end
+	return nil
+end
+
+-- The sample card (/sks summary, the settings' preview button)
+function SPECIAL.sampleMatch()
+	return { zone = "Warsong Gulch (sample)", kills = 7, best = 4, recordBefore = 3, honor = 312, deaths = 3, hk = 23,
+		multi = 2, multiText = MULTI_TEXTS[2], result = "win", faction = 1, score1 = 3, score2 = 1, gameTime = 872,
+		victims = { Shadowstep = 3, Brightmane = 1 }, killers = { Grumbletusk = 2 }, longestLife = 250,
+		classes = { Shadowstep = "ROGUE", Grumbletusk = "WARRIOR" }, teams = { [0] = 10, [1] = 10 },
+		row = { damageDone = 412880, healingDone = 38120,
+			stats = { { name = "Flag Captures", pvpStatValue = 2 }, { name = "Flag Returns", pvpStatValue = 1 } } } }
+end
+
+-- Debug: everything the summary could use, so a battleground with /sks debug on tells us what
+-- the game lets us read (rank points, the score, the clock)
+function SPECIAL.probeMatch(match)
+	if not debugOn then return end
+	local shown = SPECIAL.shown
+	local function call(label, fn, ...)
+		if type(fn) ~= "function" then return label .. "=n/a" end
+		local res = { pcall(fn, ...) }
+		if not res[1] then return label .. "=error" end
+		local out = {}
+		for i = 2, math.max(2, select("#", unpack(res))) do
+			local v = res[i]
+			out[#out + 1] = type(v) == "table" and "{table}" or shown(v)
+		end
+		return label .. "=" .. table.concat(out, ",")
+	end
+	debugPrint("probe: match", call("GetBattlefieldWinner", GetBattlefieldWinner),
+		call("GetBattlefieldArenaFaction", GetBattlefieldArenaFaction),
+		call("GetBattlefieldInstanceRunTime", GetBattlefieldInstanceRunTime),
+		call("GetActiveMatchDuration", C_PvP and C_PvP.GetActiveMatchDuration),
+		call("UnitFactionGroup", UnitFactionGroup, "player"))
+	local okRank, rank = false, nil
+	if type(UnitPVPRank) == "function" then okRank, rank = pcall(UnitPVPRank, "player") end
+	debugPrint("probe: rank", call("UnitPVPRank", UnitPVPRank, "player"),
+		call("GetPVPRankInfo", GetPVPRankInfo, okRank and usableNumber(rank) and rank or 0),
+		call("GetPVPRankProgress", GetPVPRankProgress), call("GetPVPThisWeekStats", GetPVPThisWeekStats),
+		call("GetPVPLastWeekStats", GetPVPLastWeekStats), call("GetPVPYesterdayStats", GetPVPYesterdayStats),
+		call("UnitHonorLevel", UnitHonorLevel, "player"), call("UnitHonor", UnitHonor, "player"),
+		call("UnitHonorMax", UnitHonorMax, "player"), call("GetPVPSessionStats", GetPVPSessionStats),
+		call("GetPVPLifetimeStats", GetPVPLifetimeStats))
+	if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+		for _, id in ipairs({ 1792, 1602, 1901, 391, 43, 392 }) do
+			local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, id)
+			if ok and type(info) == "table" and info.name then
+				debugPrint("probe: currency", id, shown(info.name), "=", shown(info.quantity))
+			end
+		end
+	end
+	SPECIAL.probeScoreRow = true
+	SPECIAL.readWidgetScore(true)
+	local victim, v = SPECIAL.topOf(match.victims)
+	local killer, k = SPECIAL.topOf(match.killers)
+	debugPrint("probe: summary", "honor", match.honor, "hk", match.hk, "deaths", match.deaths, "result", match.result,
+		"score", match.score1, match.score2, "time", SPECIAL.matchDuration(match), "(game", match.gameTime, ")",
+		"top victim", victim, v, "top killer", killer, k, "longest life", match.longestLife, "teams", match.teams[0], match.teams[1])
 end
 
 -- Our killing blows on the scoreboard, as the game gives them: a number, a hidden (secret) value
@@ -4001,8 +4211,15 @@ end
 -- The scoreboard's killing blows when it gives them; a hidden one is tried as it is (the second
 -- result says so, and the card falls back to the line without it if chat refuses it).
 function SPECIAL.matchLine(match, withoutKB)
-	local caps = match.caps or 0
-	local head, tail = "{skull} " .. match.zone .. ": ", "best kill streak " .. match.best
+	local caps, honor = match.caps or 0, match.honor or 0
+	-- "Warsong Gulch (victory, 14:32)": the result and time when known
+	local about = {}
+	if match.result == "win" or match.result == "loss" then about[#about + 1] = match.result == "win" and "victory" or "defeat" end
+	local secs = SPECIAL.matchDuration(match)
+	if secs and SPECIAL.ns.ui and SPECIAL.ns.ui.clockText then about[#about + 1] = SPECIAL.ns.ui.clockText(secs) end
+	local head = "{skull} " .. match.zone .. (#about > 0 and (" (" .. table.concat(about, ", ") .. ")") or "") .. ": "
+	local tail = "best kill streak " .. match.best
+		.. (honor > 0 and (", +" .. honor .. " honor") or "")
 		.. (caps > 0 and (", " .. caps .. " flag capture" .. (caps == 1 and "" or "s")) or "")
 	local kb = match.scoreKB
 	if withoutKB then return head .. tail end
@@ -4023,6 +4240,8 @@ function SPECIAL.matchEnd(fromScoreboard)
 	match.shown = true
 	local function show()
 		if fromScoreboard then match.scoreKB = SPECIAL.ourScoreKB() end
+		local okRead, err = pcall(SPECIAL.matchRead, match)
+		if not okRead then debugPrint("match read:", tostring(err)) end
 		debugPrint("match over:", match.zone, "- addon counted", match.kills, "killing blows; scoreboard:",
 			match.scoreKB, "- best streak", match.best)
 		if not db.profile.dobgsummary then return end
@@ -4801,7 +5020,7 @@ local function initialize()
 		elseif command == "summary" then
 			-- A sample end-of-match card (sharing from it posts the sample line)
 			if SPECIAL.ns.ui and SPECIAL.ns.ui.matchSummary then
-				SPECIAL.ns.ui.matchSummary({ zone = "Warsong Gulch (sample)", kills = 11, best = 5 })
+				SPECIAL.ns.ui.matchSummary(SPECIAL.sampleMatch())
 			end
 		elseif command == "kudos got" then
 			if SPECIAL.ns.kudos then SPECIAL.ns.kudos.previewGot() end

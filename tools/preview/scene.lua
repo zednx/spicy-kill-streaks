@@ -2,7 +2,7 @@
 -- opens one screen, and writes everything drawn to a JSON scene for tools/preview/render.js.
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew,
--- recap, kudos (the Kudos cards on screen). "tall": a taller screen, so a long page shows whole.
+-- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
 local screen, out, tall, clicks = arg[1] or "page:home", arg[2] or "scene.json", arg[3] == "tall", arg[4] or ""
@@ -94,6 +94,11 @@ function PREVIEW.run(env)
 			target = 100, people = 14, me = "Cora Nado", myPlace = 3, myKills = 22, myPoints = 260, myScoville = 860,
 			members = { { who = "Cora Nado", n = 31 }, { who = "Bulwark Darkhoof", n = 24 }, { who = "Forsaken Panda", n = 22 } },
 			top = "Cora Nado 31, Bulwark Darkhoof 24, Forsaken Panda 22" })
+	elseif kind == "match" then
+		-- (as in a battleground with our own party: every share button; class colours as in game)
+		IsInGroup = function() return true end
+		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" } }
+		ui.matchSummary(ns.core.special.sampleMatch())
 	elseif kind == "kudos" then
 		ns.kudos.preview()
 	else

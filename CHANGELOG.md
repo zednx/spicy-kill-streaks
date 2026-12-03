@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.3.0
+
+- **A bigger battleground summary:** the end-of-match card is wider and shows a lot more:
+  - the result (Victory or Defeat), the score and how long the match took, in the header
+  - killing blows, best kill streak (with **New record!** when you beat it), honor gained and deaths
+  - from the scoreboard: honorable kills, damage, healing, and the battleground's own stats such as flag captures and returns
+  - the match's moments: your biggest multikill, your favourite target and your nemesis (the player you killed most, and who killed you most, in their class colours), your longest life and the team sizes
+- **Share to party:** the card also shares to your own party when you're in one inside the battleground. The shared line now includes the result, the time and the honor.
+- Anything the game hides or doesn't give is simply left off the card.
+
 ## v2.2.0
 
 - **Class colours in the feed:** kills and deaths shared by your party, guild and friends show both players' names in their class colours, in chat and on screen. Both of you need 2.2.0 for the colours; older versions still show the lines as before.
