@@ -2221,6 +2221,36 @@ step("KOS list: nothing in battlegrounds (no tally, no offer, no nemesis, no ale
   IsInInstance = saved
   fire("ZONE_CHANGED_NEW_AREA")
 end)
+step("comeback: one in three is Meat's back on the menu (surprises on), else the pack's line", function()
+  local sp, P, c = ns.core.special, ns.core.db().profile, ns.core.db().char
+  local saved = { P.soundpack, P.dosurprises, P.docomeback, math.random, PlaySoundFile, GetTime }
+  P.docomeback = true
+  local clock = 100000
+  GetTime = function() return clock end
+  local function comeback(roll, pack, surprises)
+    P.soundpack, P.dosurprises = pack, surprises
+    math.random = function(a) if a then return a end return roll end
+    clock = clock + 600 -- (no multikill)
+    c.carry = { streak = 0, deaths = 3, at = time() }
+    sp.restoreStreak()
+    local played = {}
+    PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+    ns.core.registerKill("Comeback-Victim-" .. pack .. roll)
+    PlaySoundFile = saved[5]
+    local text = table.concat(played, " ")
+    return text:find(tostring(sp.MEAT), 1, true) ~= nil, text:find("comeback%.ogg") ~= nil, P.log[1] or ""
+  end
+  local meat, own, line = comeback(0, "zealot", true)
+  assert(meat and not own and line:find("MEAT'S BACK"), "a lucky roll: no meat " .. line)
+  meat, own, line = comeback(0.9, "zealot", true)
+  assert(not meat and own and line:find("COMEBACK!"), "zealot's own line expected " .. line)
+  meat, own, line = comeback(0, "zealot", false)
+  assert(not meat and own, "surprises off still played the meat")
+  meat, own, line = comeback(0.9, "male", true)
+  assert(not meat and not own and line:find("COMEBACK!"), "male: the headshot line expected " .. line)
+  assert(math.abs(sp.MEAT_CHANCE - 1 / 3) < 0.001)
+  P.soundpack, P.dosurprises, P.docomeback, math.random, GetTime = saved[1], saved[2], saved[3], saved[4], saved[6]
+end)
 step("surprises: a switch for the bonus sounds, and no candle in battlegrounds", function()
   local sp, P = ns.core.special, ns.core.db().profile
   local saved = { P.soundpack, P.dosurprises, math.random, IsInInstance }

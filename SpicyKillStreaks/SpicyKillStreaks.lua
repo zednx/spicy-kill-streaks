@@ -691,7 +691,10 @@ SPECIAL.GANK_RUN = 5
 -- and arenas, where nearly every kill is a Retribution
 SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 0.15
 -- The first kill after dying this many times in a row: a surprise (a game sound, by file ID)
-SPECIAL.MEAT, SPECIAL.MEAT_DEATHS = 995083, 3
+-- With surprises on, one comeback in three is "Meat's back on the menu!" instead of the pack's line.
+-- Packs with a comeback line of their own:
+SPECIAL.MEAT, SPECIAL.MEAT_DEATHS, SPECIAL.MEAT_CHANCE = 995083, 3, 1 / 3
+SPECIAL.COMEBACK_PACKS = { zealot = true }
 
 -- Voice packs that say something else get matching callout text (in rainbow letters)
 SPECIAL.PACK_TEXT = {
@@ -733,7 +736,7 @@ SPECIAL.PACK_TAUNTS = {
 		["GODLIKE!"] = "AND THE ANGEL OF DEATH SPREAD HIS WINGS UPON THE BLAST!",
 		["RETRIBUTION!"] = "SMOTE DOWN IN THE NAME OF VENGEANCE!", ["GRUDGE SETTLED!"] = "YOUR DAY OF JUDGEMENT IS AT HAND!",
 		["NEMESIS SLAIN!"] = "VENGEANCE SHALL BE MINE!", ["BIG GAME HUNTER!"] = "DEPART AND EMBRACE THE AFTERLIFE!",
-		["MEAT'S BACK ON THE MENU!"] = "IT WAS HIS WILL!",
+		["COMEBACK!"] = "IT WAS HIS WILL!",
 		["DOUBLE KILL!"] = "AND HE TAKETH AWAY!", ["TRIPLE KILL!"] = "NOW IS THE TIME TO STRIKE!",
 		["MULTI KILL!"] = "MY DELIVERANCE SHALL BE SWIFT!", ["MEGA KILL!"] = "SO MANY LOST SOULS!",
 		["ULTRA KILL!!!"] = "LO, THAT I WALK IN THE VALLEY OF SHADOWS!",
@@ -1728,8 +1731,14 @@ local function registerKill(victim, isDuel, notGank)
 		playSound(MULTI_SOUNDS[multi])
 		celebrate("multi", multi)
 	elseif comeback then
-		announce("MEAT'S BACK ON THE MENU!", "rank", 3)
-		if not (playSound(SPECIAL.comebackSound) or playSound(SPECIAL.MEAT)) then playSound(SPECIAL.headshot) end
+		if db.profile.dosurprises and math.random() < SPECIAL.MEAT_CHANCE and playSound(SPECIAL.MEAT) then
+			announce("MEAT'S BACK ON THE MENU!", "rank", 3)
+		else
+			announce("COMEBACK!", "rank", 3)
+			if not (SPECIAL.COMEBACK_PACKS[db.profile.soundpack] and playSound(SPECIAL.comebackSound)) then
+				playSound(SPECIAL.headshot)
+			end
+		end
 		celebrate("rank", 3)
 	elseif firstBlood then
 		-- The first kill of the day; afterwards a streak's first kill is a Headshot

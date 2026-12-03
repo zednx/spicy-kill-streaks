@@ -975,7 +975,7 @@ local DEMO_FOR = {
 		["First Blood"] = { text = "FIRST BLOOD!", level = 3, small = "Your first kill today" },
 		["Retribution"] = SAMPLES[4],
 		["Big Game Hunter"] = { text = "BIG GAME HUNTER!", level = 5, small = "You took down a level 60 Tauren!" },
-		["Comeback"] = { text = "MEAT'S BACK ON THE MENU!", level = 3 },
+		["Comeback"] = { text = "COMEBACK!", level = 3 },
 		["Shame ganks"] = SAMPLES[6],
 		["Got ganked"] = { text = "You got ganked by Orcbro (60).", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Pancake"] = { text = "You just PANCAKED from falling or drowning.", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
@@ -1210,7 +1210,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("doretribution", "Retribution", "Killing someone who killed you in the last hour"), 0.5)
 	c:more(ptoggle("dobiggame", "Big Game Hunter", "Killing a player 10+ levels above you"), 0.5)
 	c:more(ptoggle("dopancake", "Pancake", "Dying from a fall or drowning"), 0.5)
-	c:more(ptoggle("docomeback", "Comeback", "A surprise"), 0.5)
+	c:more(ptoggle("docomeback", "Comeback", "Your first kill after dying 3 times in a row"), 0.5)
 	c:more(ptoggle("dosurprises", "Surprises", "Certain moments have a chance to trigger a bonus effect"), 0.5)
 	c:more(para("|cffffd100GANKS|r", 11), 1)
 	c:more(ptoggle("dogank", "Shame ganks", "Killing a grey-level player (worth no honor)"), 0.5)
