@@ -3379,26 +3379,32 @@ STEPS[8] = {
 	primary = "Next",
 	hint = "Size, position and sounds are on the Kudos page in /sks.",
 	build = function(page)
-		-- the same animated preview as the Kudos page, with its samples
+		-- the same animated preview as the Kudos page, playing its moments in turn by itself
 		local stage = CreateFrame("Frame", nil, page, "BackdropTemplate")
 		stage:SetSize(560, 150)
-		stage:SetPoint("TOP", page, "TOP", -60, 0)
+		stage:SetPoint("TOP", page, "TOP", 0, 0)
 		paint(stage, { 0.05, 0.065, 0.06 }, 1)
 		local attached = ns.preview and ns.preview.attach(stage)
-		local samples = { { "Friend's kill", "offer" }, { "Kudos I get", "got" }, { "A death", "offerDeath" } }
-		local buttons = {}
-		local function play(i)
+		local moments = { "offer", "got", "offerDeath" }
+		local turn, cycle = 0, 0
+		local function play()
 			if not attached then return end
-			ns.preview.attach(stage) -- (back to this stage, if the settings used theirs since)
-			ns.preview.play(samples[i][2])
-			for j, b in ipairs(buttons) do
-				b:SetBackdropBorderColor(unpack(j == i and COLORS.accent or { 0.38, 0.31, 0.26 }))
+			cycle = cycle + 1
+			local mine = cycle
+			local function nextMoment()
+				-- (stop when the step is left, or a newer cycle started)
+				if mine ~= cycle or not page.showing or not page:IsShown() or not (setup and setup:IsShown()) then
+					page.showing = false
+					return
+				end
+				turn = turn % #moments + 1
+				ns.preview.attach(stage) -- (back to this stage, if the settings used theirs since)
+				ns.preview.play(moments[turn])
+				C_Timer.After(turn == 2 and 7 or 5, nextMoment)
 			end
-		end
-		for i, sample in ipairs(samples) do
-			local b = makeButton(page, sample[1], function() play(i) end, "secondary", 108, 28)
-			b:SetPoint("TOPLEFT", stage, "TOPRIGHT", 12, -((i - 1) * 34))
-			buttons[i] = b
+			turn = 0
+			page.showing = true
+			nextMoment()
 		end
 		page.playKudos = play
 		page.stage = stage
@@ -3410,10 +3416,7 @@ STEPS[8] = {
 		}
 		return function()
 			-- (the sample plays when the step shows, not again on each click below)
-			if page.playKudos and (not page:IsShown() or not page.showing or ns.preview.box ~= page.stage) then
-				page.playKudos(1)
-			end
-			page.showing = true
+			if page.playKudos and (not page.showing or ns.preview.box ~= page.stage) then page.playKudos() end
 			local k = P().kudos
 			local isOn = k.give and true or false
 			for i, b in ipairs(cards) do

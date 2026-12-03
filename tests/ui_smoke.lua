@@ -817,18 +817,10 @@ step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills set
   assert(P.sync.shareguild, "Party & guild didn't set sharing")
   -- step 5: Kudos, on or off, with the real cards as a preview
   ns.ui.setupStep(5)
-  assert(shown("Kudos") and shown("Kudos I get"), "step 5 isn't Kudos")
-  assert(ns.preview.playing() == "offer", "the Kudos step should play the Friend's kill sample")
-  local gotButton
-  for i = #FONTSTRINGS, 1, -1 do
-    local fs = FONTSTRINGS[i]
-    local b = fs.__parent
-    if fs.__text == "Kudos I get" and b and b.__scripts.OnClick and b.__parent and b.__parent.__parent == rawget(_G, "SpicyKillStreaksSetup") then
-      gotButton = b break
-    end
-  end
-  gotButton.__scripts.OnClick(gotButton)
-  assert(ns.preview.playing() == "got", "Kudos I get didn't play")
+  assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 5 isn't Kudos")
+  assert(ns.preview.playing() == "offer", "the Kudos step should start with a friend's kill")
+  runTimers()
+  assert(ns.preview.playing() == "got", "then the kudos for yours, by itself")
   -- (the cards by their descriptions: "On" and "Off" are on other pages too)
   local off = shown("No cards, and no kudos shown")
   off.__parent.__scripts.OnClick(off.__parent)
