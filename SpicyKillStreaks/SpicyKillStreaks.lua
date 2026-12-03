@@ -3240,11 +3240,8 @@ local function readScoreboard(report)
 		debugPrint("scoreboard:", rowCount, "rows, none is ours. We are", playerName, "/", playerGUID, "- first row:", rows[1] and rows[1].name)
 		return nil
 	end
-	if how ~= "GUID" then debugPrint("scoreboard: our row found by", how, "-", mine.name) end
-	if not usableNumber(mine.kb) then
-		debugPrint("scoreboard: our killing blows are not readable:", mine.kb)
-		return nil
-	end
+	-- (during a battleground our killing blows are hidden: that's expected, so not logged)
+	if not usableNumber(mine.kb) then return nil end
 
 	local deathsByEnemy = {}
 	if not isSecret(mine.faction) then
@@ -3496,17 +3493,10 @@ function SPECIAL.hiddenKill()
 end
 
 function events.CHAT_MSG_COMBAT_HONOR_GAIN(text)
-	debugPrint("CHAT_MSG_COMBAT_HONOR_GAIN", text)
 	SPECIAL.matchHonor(text)
 end
 
 function events.PLAYER_PVP_KILLS_CHANGED(unit)
-	debugPrint("PLAYER_PVP_KILLS_CHANGED", unit)
-	if not isSecret(unit) and unit == "player" then
-		SPECIAL.probeNext = true
-		SPECIAL.probeHonor()
-		SPECIAL.probeStats("after an honorable kill:")
-	end
 	-- Also fires for our raid unit ("raid9") and for other players; only "player" is counted
 	if isSecret(unit) or (unit ~= nil and unit ~= "player") then return end
 	-- An honorable kill: whatever we are waiting on was not a gank
@@ -3523,10 +3513,6 @@ function events.PLAYER_PVP_KILLS_CHANGED(unit)
 end
 
 function events.UPDATE_BATTLEFIELD_SCORE()
-	if SPECIAL.probeNext then
-		SPECIAL.probeNext = false
-		SPECIAL.probeScore()
-	end
 	local kb, deathsByEnemy
 	if testScore then
 		kb, deathsByEnemy = testScore.kb, testScore.deaths
@@ -3655,9 +3641,6 @@ end
 function events.PARTY_KILL(attackerGUID, targetGUID)
 	-- Hidden (secret) GUIDs cannot even be compared: check before anything else
 	if not usableString(attackerGUID) or not usableString(targetGUID) then
-		debugPrint("PARTY_KILL with hidden or missing GUIDs:", attackerGUID, targetGUID)
-		SPECIAL.probePartyKill(attackerGUID, targetGUID)
-		SPECIAL.probeLookup(attackerGUID)
 		-- Ours or a teammate's? The game gives a (hidden) unit token for the attacker when it's us
 		-- and none for a teammate's killing blow: in a full Warsong Gulch, the kills with a token
 		-- were exactly our 5 on the final scoreboard, the 6 without were teammates' kills on our target.
@@ -3666,12 +3649,11 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		if type(UnitTokenFromGUID) == "function" then okTok, tok = pcall(UnitTokenFromGUID, attackerGUID) end
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
-			debugPrint("bg guess: skipped, the killing blow wasn't ours (no unit for the attacker)")
+			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
 		else
+			debugPrint("hidden killing blow: ours?", SPECIAL.lastAttackerToken)
 			SPECIAL.hiddenKill()
 		end
-		-- statistics may update a moment after the event
-		C_Timer.After(1, function() SPECIAL.probeStats("1s after PARTY_KILL:") end)
 		return
 	end
 	debugPrint("PARTY_KILL attacker", attackerGUID, isOurs(attackerGUID) and "(us)" or "(someone else)", "target", targetGUID)
@@ -3758,7 +3740,6 @@ function events.PLAYER_TARGET_CHANGED()
 	Levels.note("target")
 	-- (the last enemy seen alive is kept: a target cleared when it dies mustn't wipe it)
 	if inBG or inArena then
-		SPECIAL.probeTarget("changed")
 		SPECIAL.noteTargetLost()
 		SPECIAL.noteTargetAlive()
 	end
@@ -4155,49 +4136,12 @@ function SPECIAL.sampleMatch()
 			stats = { { name = "Flag Captures", pvpStatValue = 2 }, { name = "Flag Returns", pvpStatValue = 1 } } } }
 end
 
--- Debug: everything the summary could use, so a battleground with /sks debug on tells us what
--- the game lets us read (rank points, the score, the clock)
+-- Debug: what the summary card got, in one line
 function SPECIAL.probeMatch(match)
 	if not debugOn then return end
-	local shown = SPECIAL.shown
-	local function call(label, fn, ...)
-		if type(fn) ~= "function" then return label .. "=n/a" end
-		local res = { pcall(fn, ...) }
-		if not res[1] then return label .. "=error" end
-		local out = {}
-		for i = 2, math.max(2, select("#", unpack(res))) do
-			local v = res[i]
-			out[#out + 1] = type(v) == "table" and "{table}" or shown(v)
-		end
-		return label .. "=" .. table.concat(out, ",")
-	end
-	debugPrint("probe: match", call("GetBattlefieldWinner", GetBattlefieldWinner),
-		call("GetBattlefieldArenaFaction", GetBattlefieldArenaFaction),
-		call("GetBattlefieldInstanceRunTime", GetBattlefieldInstanceRunTime),
-		call("GetActiveMatchDuration", C_PvP and C_PvP.GetActiveMatchDuration),
-		call("UnitFactionGroup", UnitFactionGroup, "player"))
-	local okRank, rank = false, nil
-	if type(UnitPVPRank) == "function" then okRank, rank = pcall(UnitPVPRank, "player") end
-	debugPrint("probe: rank", call("UnitPVPRank", UnitPVPRank, "player"),
-		call("GetPVPRankInfo", GetPVPRankInfo, okRank and usableNumber(rank) and rank or 0),
-		call("GetPVPRankProgress", GetPVPRankProgress), call("GetPVPThisWeekStats", GetPVPThisWeekStats),
-		call("GetPVPLastWeekStats", GetPVPLastWeekStats), call("GetPVPYesterdayStats", GetPVPYesterdayStats),
-		call("UnitHonorLevel", UnitHonorLevel, "player"), call("UnitHonor", UnitHonor, "player"),
-		call("UnitHonorMax", UnitHonorMax, "player"), call("GetPVPSessionStats", GetPVPSessionStats),
-		call("GetPVPLifetimeStats", GetPVPLifetimeStats))
-	if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
-		for _, id in ipairs({ 1792, 1602, 1901, 391, 43, 392 }) do
-			local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, id)
-			if ok and type(info) == "table" and info.name then
-				debugPrint("probe: currency", id, shown(info.name), "=", shown(info.quantity))
-			end
-		end
-	end
-	SPECIAL.probeScoreRow = true
-	SPECIAL.readWidgetScore(true)
 	local victim, v = SPECIAL.topOf(match.victims)
 	local killer, k = SPECIAL.topOf(match.killers)
-	debugPrint("probe: summary", "honor", match.honor, "hk", match.hk, "deaths", match.deaths, "result", match.result,
+	debugPrint("match summary:", "honor", match.honor, "hk", match.hk, "deaths", match.deaths, "result", match.result,
 		"score", match.score1, match.score2, "time", SPECIAL.matchDuration(match), "(game", match.gameTime, ")",
 		"top victim", victim, v, "top killer", killer, k, "longest life", match.longestLife, "teams", match.teams[0], match.teams[1])
 end
