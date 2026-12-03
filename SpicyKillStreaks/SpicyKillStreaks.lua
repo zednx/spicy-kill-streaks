@@ -1810,7 +1810,7 @@ local function registerDeath(killer, isDuel, killerGUID)
 
 	if testing then return end
 
-	syncSendDeath(killer, isDuel, gankedBy and true or false)
+	syncSendDeath(killer, isDuel, gankedBy and true or false, killerGUID)
 	-- Killed by a player: the KOS tally, nemeses and "Add to KOS?" (Kos.lua)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.kos then
 		pcall(SPECIAL.ns.kos.onDeath, killer, killerGUID, Levels.of(killer))
@@ -2051,11 +2051,40 @@ end
 -- Since 1.0.0 a gank flag ("G" or "-") comes after the levels, before the GUID: the sender was
 -- sure it was a gank (they killed a player 10+ levels below, or one 10+ above killed them).
 -- Since 1.9.0 "B" there means big game (they killed a player 10+ levels above them).
+-- Since 2.1.0 the classes come just before the GUID, "OURS:THEIRS" (class tokens, "" if not
+-- known), so the feed can colour both names; older readers take fixed fields and the last one.
+function SPECIAL.classOf(guid)
+	if not usableString(guid) then return nil end
+	local ok, _, token = pcall(GetPlayerInfoByGUID, guid)
+	if ok and usableString(token) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token] then return token end
+	return nil
+end
+function SPECIAL.classField(otherGUID)
+	local ok, _, mine = pcall(UnitClass, "player")
+	if not (ok and usableString(mine)) then mine = nil end
+	return (mine or "") .. ":" .. (SPECIAL.classOf(otherGUID) or "")
+end
+-- A name in its class colour (a class token from a message, checked against the game's list)
+function SPECIAL.classColored(name, token)
+	local c = usableString(token) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
+	if not c then return name end
+	local hex = c.colorStr or string.format("ff%02x%02x%02x", (c.r or 1) * 255, (c.g or 1) * 255, (c.b or 1) * 255)
+	return "|c" .. hex .. name .. "|r"
+end
+-- The classes in a K or D message: ours (the sender's), theirs; nil when not there or not known
+function SPECIAL.classesIn(kind, fields)
+	local at = kind == "D" and 8 or 10
+	if #fields < at + 1 then return nil, nil end
+	local mine, other = strmatch(fields[at] or "", "^(%u*):(%u*)$")
+	local valid = RAID_CLASS_COLORS or {}
+	return (mine and valid[mine]) and mine or nil, (other and valid[other]) and other or nil
+end
+
 syncSendKill = function(kind, victim, streakCount, multi, rank, gank)
 	SPECIAL.ownEvent("K", kind == "K" and (multi or 0) > 0 and ("m" .. multi) or (kind == "K" and (rank or 0) > 0 and ("r" .. rank)) or nil)
 	broadcast(table.concat({ kind, VERSION, cleanField(victim), tostring(streakCount or 0),
 		tostring(multi or 0), tostring(rank or 0), tostring(Levels.player() or 0), tostring(Levels.of(victim) or 0),
-		(gank == "B" and "B") or (gank and "G") or "-", playerGUID or "" }, "\t"))
+		(gank == "B" and "B") or (gank and "G") or "-", SPECIAL.classField(SPECIAL.lastVictimGUID), playerGUID or "" }, "\t"))
 end
 
 -- We finished a challenge (Challenges.lua): "C", the challenge's id (receivers look its text up)
@@ -2063,10 +2092,11 @@ function SPECIAL.sendChallenge(id)
 	broadcast(table.concat({ "C", VERSION, cleanField(id), playerGUID or "" }, "\t"))
 end
 
-syncSendDeath = function(killer, isDuel, ganked)
+syncSendDeath = function(killer, isDuel, ganked, killerGUID)
 	SPECIAL.ownEvent("D")
 	broadcast(table.concat({ "D", VERSION, cleanField(killer), isDuel and "1" or "0",
-		tostring(Levels.player() or 0), tostring(Levels.of(killer) or 0), ganked and "G" or "-", playerGUID or "" }, "\t"))
+		tostring(Levels.player() or 0), tostring(Levels.of(killer) or 0), ganked and "G" or "-",
+		SPECIAL.classField(killerGUID), playerGUID or "" }, "\t"))
 end
 
 -- "Given Family-Realm" -> "givenfamily-realm" and "givenfamily" (no spaces, lower case)
@@ -2280,8 +2310,9 @@ local function onFeedMessage(kind, sender, channel, fields)
 	local name = safeText(fields[3])
 	if not who or not name then return end
 	local senderLevel, otherLevel = Levels.fromMessage(kind, fields)
-	local whoShown = Levels.label(who, senderLevel, otherLevel, true)
-	local nameShown = Levels.label(name, otherLevel, senderLevel, false)
+	local senderClass, otherClass = SPECIAL.classesIn(kind, fields)
+	local whoShown = Levels.label(SPECIAL.classColored(who, senderClass), senderLevel, otherLevel, true)
+	local nameShown = Levels.label(SPECIAL.classColored(name, otherClass), otherLevel, senderLevel, false)
 	local FEED_ICONS, KILLER_COLOR = Levels.FEED_ICONS, Levels.KILLER_COLOR
 
 	if kind == "D" then
@@ -2322,8 +2353,8 @@ local function onFeedMessage(kind, sender, channel, fields)
 	if seenRecently(sender .. "|" .. kind .. "|" .. name .. "|" .. streakCount) then return end
 
 	if kind == "K" and fields[9] == "G" and #fields >= 10 and db.profile.dogank then
-		local line = whoShown .. " ganked a level " .. (otherLevel and otherLevel > 0 and otherLevel or "?") .. " " .. name
-			.. ". " .. SPECIAL.FLAIR[math.random(#SPECIAL.FLAIR)]
+		local line = whoShown .. " ganked a level " .. (otherLevel and otherLevel > 0 and otherLevel or "?") .. " "
+			.. SPECIAL.classColored(name, otherClass) .. ". " .. SPECIAL.FLAIR[math.random(#SPECIAL.FLAIR)]
 		if source.feed then chat(FEED_ICONS .. line) end
 		if source.text then showText(line, "death") end
 		if source.sound then SPECIAL.playGank() end
@@ -2333,8 +2364,8 @@ local function onFeedMessage(kind, sender, channel, fields)
 		streak = streakCount, multi = multi, rank = rank, guid = fields[#fields] })
 	-- A friend's big game (they killed a player 10+ levels above them)
 	if kind == "K" and fields[9] == "B" and #fields >= 10 and db.profile.dobiggame then
-		local line = whoShown .. " took down a level " .. (otherLevel == -1 and "??" or (otherLevel or "?")) .. " " .. name
-			.. ": BIG GAME HUNTER!"
+		local line = whoShown .. " took down a level " .. (otherLevel == -1 and "??" or (otherLevel or "?")) .. " "
+			.. SPECIAL.classColored(name, otherClass) .. ": BIG GAME HUNTER!"
 		if source.feed then chat(FEED_ICONS .. line) end
 		if source.text then
 			showText(line, "other")

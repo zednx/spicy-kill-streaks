@@ -2,6 +2,7 @@
 
 ## v2.1.0
 
+- **Class colours in the feed:** kills and deaths shared by your party, guild and friends show both players' names in their class colours, in chat and on screen. Both of you need 2.1.0 for the colours; older versions still show the lines as before.
 - **Surprises:** a new switch under Callouts (and on the Classic page). Certain moments have a chance to trigger a bonus effect; switch it off to keep to the usual sounds. It's on in Modern and with **All the spice**, and off in Classic mode and with the **Classic** callouts.
 - **Retribution's surprise is rarer** (15% of the time instead of a third), and never happens in battlegrounds or arenas, where nearly every kill is a Retribution.
 

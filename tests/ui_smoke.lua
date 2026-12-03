@@ -1801,7 +1801,7 @@ step("big game hunter: a player 10+ levels above us", function()
   for _, f in ipairs(played) do if f:find("biggame%.ogg$") then heard = true end end
   assert(heard, "no big game sound: " .. table.concat(played, " "))
   local flagged = false
-  for _, m in ipairs(sent) do if m:find("^K\t.-\tGiant\t.-\tB\tPlayer") then flagged = true end end
+  for _, m in ipairs(sent) do if m:find("^K\t.-\tGiant\t.-\tB\t%u*:%u*\tPlayer") then flagged = true end end
   assert(flagged, "the kill wasn't shared as big game: " .. table.concat(sent, " | "))
 end)
 step("debug log window", function() ns.core.debugLog.setEnabled(true); ns.core.debugLog.add("hello"); ns.core.debugLog.setEnabled(false) end)
@@ -2073,6 +2073,35 @@ step("surprises: a switch for the bonus sounds, and no candle in battlegrounds",
   assert(P.dosurprises, "All the spice should switch Surprises on")
   P.soundpack, P.dosurprises, math.random, IsInInstance = saved[1], saved[2], saved[3], saved[4]
   fire("ZONE_CHANGED_NEW_AREA")
+end)
+step("party and guild sync: the classes travel with a kill, and colour both names", function()
+  local sp = ns.core.special
+  local P = ns.core.db().profile
+  RAID_CLASS_COLORS = RAID_CLASS_COLORS or {}
+  RAID_CLASS_COLORS.SHAMAN = { colorStr = "ff0070dd" }
+  RAID_CLASS_COLORS.WARRIOR = { colorStr = "ffc69b6d" }
+  -- what we send: our class, then the victim's
+  local saved = { UnitClass, GetPlayerInfoByGUID }
+  UnitClass = function() return "Shaman", "SHAMAN" end
+  GetPlayerInfoByGUID = function() return "Warrior", "WARRIOR" end
+  assert(sp.classField("Player-1-0999") == "SHAMAN:WARRIOR", sp.classField("Player-1-0999"))
+  UnitClass, GetPlayerInfoByGUID = saved[1], saved[2]
+  -- a guildmate's kill with classes: both names coloured, in chat and on screen
+  P.sync.guild.feed, P.sync.guild.text = true, true
+  local said = {}
+  local oldPrint = print
+  print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  clearShown()
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "K", "2.1.0", "Grim", "3", "0", "0", "60", "60", "-", "SHAMAN:WARRIOR",
+    "Player-1-0333" }, "\t"), "GUILD", "Bob Stone-Realm")
+  print = oldPrint
+  local line = table.concat(said, " / ")
+  assert(line:find("|cff0070ddBob Stone", 1, true) and line:find("|cffc69b6dGrim|r", 1, true), "chat not coloured: " .. line)
+  -- an unknown class (or none: an older version) leaves the name as it was
+  local a, b = sp.classesIn("K", { "K", "1", "x", "1", "0", "0", "1", "1", "-", "HACKER:|cff", "Player-1" })
+  assert(a == nil and b == nil, "unknown classes should be ignored")
+  a, b = sp.classesIn("K", { "K", "1", "x", "1", "0", "0", "1", "1", "-", "Player-1" })
+  assert(a == nil and b == nil, "an older message has no classes")
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
