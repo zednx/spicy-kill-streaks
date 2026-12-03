@@ -10,7 +10,7 @@ ns.patchNotes = {
 			{ "Sharing", "Your party's and guild's kills show both players in their class colours" },
 			{ "Minimap", "Some peace for one session: Just me, Party only or Guild only, from the chilli's menu" },
 			{ "Setup", "The Kudos step shows what Kudos does with the same live preview as its page" },
-			{ "Dungeons", "Friends' kills are just a chat line in dungeons (switch it back on under Sharing)" },
+			{ "Dungeons", "Friends' kills are just a chat line in dungeons and raids (Dungeons/Raids under Sharing)" },
 		},
 		fixed = {
 			{ "Snooze", "Snoozing quiets everything but chat: text, effects, Kudos cards and friends' kills too" },

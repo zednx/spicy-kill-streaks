@@ -4,7 +4,7 @@
 
 - **Class colours in the feed:** kills and deaths shared by your party, guild and friends show both players' names in their class colours, in chat and on screen. Both of you need 2.2.0 for the colours; older versions still show the lines as before.
 - **Some peace for a session:** the minimap chilli's menu has **Just me**, **Party only** and **Guild only** for this session, and **Back to normal**. They limit what you share and what you see (kills, deaths, challenges, help requests) until you log out or /reload, without touching your settings.
-- **Quieter dungeons:** in a dungeon, your party's, guild's and friends' kills and deaths show only as a chat line: no combat text, sounds or Kudos cards. Your own callouts and effects are unchanged. **Their kills in dungeons too** under Sharing brings it all back.
+- **Quieter dungeons and raids:** in a dungeon or raid, your party's, guild's and friends' kills and deaths show only as a chat line: no combat text, sounds or Kudos cards. Your own callouts and effects are unchanged. **Dungeons/Raids** under Sharing brings it all back.
 - **A friend's finished challenge** now also shows in chat when you have their chat feed on.
 - **The setup's Kudos step** plays the same live preview as the Kudos page by itself: a friend's kill, kudos for yours and a death, in turn.
 - **Snooze quiets everything but chat:** while snoozed there's no combat text, effects, Kudos or help cards, and no friends' kills on screen. Chat lines still come in, and previews and Test a kill still show.

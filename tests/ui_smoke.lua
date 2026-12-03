@@ -2180,6 +2180,12 @@ step("in a dungeon, friends' kills are just a chat line unless switched on", fun
   guildKill("SecondFoe")
   assert(#kudos.rows > 0, "switched on, the Kudos card should show")
   kudos.clear()
+  -- raids too
+  P.sync.dungeonfeed = false
+  kudos.clear()
+  IsInInstance = function() return true, "raid" end
+  guildKill("RaidFoe")
+  assert(#kudos.rows == 0, "a Kudos card in a raid with the switch off")
   P.sync.dungeonfeed = false
   IsInInstance, print = saved[1], saved[2]
 end)

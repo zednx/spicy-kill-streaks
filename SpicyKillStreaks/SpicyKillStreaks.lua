@@ -142,7 +142,7 @@ local defaults = {
 			-- while both are off
 			shareparty = true, -- party, raid, battleground and arena
 			shareguild = true,
-			dungeonfeed = false, -- in a dungeon, friends' kills as combat text, sounds and Kudos cards too (off: chat only)
+			dungeonfeed = false, -- in dungeons and raids, friends' kills as combat text, sounds and Kudos cards too (off: chat only)
 			logincount = true,  -- at login, one chat line: how many guildmates use the addon
 			updatenotice = true, -- say so in chat when a guildmate or party member runs a newer version
 			loginboard = true,  -- at login, the guild's top 3 killers of the month
@@ -2022,10 +2022,10 @@ local function inGuild()
 end
 
 -- Send one line to the group and the guild, as far as the player opted in
--- In a dungeon (5-player instance) right now?
+-- In a dungeon or raid right now? (Friends' kills there are just a chat line: dungeonfeed)
 function SPECIAL.inDungeon()
 	local ok, inInstance, kind = pcall(IsInInstance)
-	return ok and inInstance and not isSecret(kind) and kind == "party" or false
+	return ok and inInstance and not isSecret(kind) and (kind == "party" or kind == "raid") or false
 end
 
 -- A session-only limit from the minimap menu (nil = the usual settings): "self" shares and shows
