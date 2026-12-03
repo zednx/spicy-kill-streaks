@@ -1410,6 +1410,8 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 			return first .. " " .. (theirs and BUNDLES.theirs.notes[theirs] or "Their kills show your own mix.")
 		end), 1)
 	c:add(para("Only players running Spicy Kill Streaks see anything.", 12, COLORS.muted), 1)
+	c:add(synctoggle({ "dungeonfeed" }, "Their kills in dungeons too",
+		"Off: in a dungeon, their kills are just a line in chat (no combat text, sounds or Kudos cards)"), 1)
 	c:more(para("|cffffd100SHARE WITH|r", 11), 1)
 	c:more(synctoggle({ "shareparty" }, "My party", "Also raids"), 0.34)
 	c:more(synctoggle({ "shareguild" }, "My guild", "And the guild board"), 0.33)

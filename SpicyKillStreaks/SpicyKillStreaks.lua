@@ -142,6 +142,7 @@ local defaults = {
 			-- while both are off
 			shareparty = true, -- party, raid, battleground and arena
 			shareguild = true,
+			dungeonfeed = false, -- in a dungeon, friends' kills as combat text, sounds and Kudos cards too (off: chat only)
 			logincount = true,  -- at login, one chat line: how many guildmates use the addon
 			updatenotice = true, -- say so in chat when a guildmate or party member runs a newer version
 			loginboard = true,  -- at login, the guild's top 3 killers of the month
@@ -2021,6 +2022,12 @@ local function inGuild()
 end
 
 -- Send one line to the group and the guild, as far as the player opted in
+-- In a dungeon (5-player instance) right now?
+function SPECIAL.inDungeon()
+	local ok, inInstance, kind = pcall(IsInInstance)
+	return ok and inInstance and not isSecret(kind) and kind == "party" or false
+end
+
 -- A session-only limit from the minimap menu (nil = the usual settings): "self" shares and shows
 -- nothing, "party" only the party, "guild" only the guild. Not saved: a /reload or logout ends it.
 SPECIAL.sessionScope = nil
@@ -2342,6 +2349,10 @@ local function onFeedMessage(kind, sender, channel, fields)
 	else
 		source = isGroupMember(sender, channel) and syncConfig().party or syncConfig().guild
 	end
+	-- In a dungeon: just the chat line unless the player wants it all (dungeonfeed); our own
+	-- effects are untouched
+	local quietHere = SPECIAL.inDungeon() and not syncConfig().dungeonfeed
+	if quietHere then source = { feed = source.feed, deaths = source.deaths } end
 	local who = safeText(shortName(sender))
 	local name = safeText(fields[3])
 	if not who or not name then return end
@@ -2353,9 +2364,9 @@ local function onFeedMessage(kind, sender, channel, fields)
 
 	if kind == "D" then
 		if seenRecently(sender .. "|D|" .. name) then return end
-		SPECIAL.allyEvent({ kind = "D", sender = sender, channel = channel, who = who, other = name,
+		if not quietHere then SPECIAL.allyEvent({ kind = "D", sender = sender, channel = channel, who = who, other = name,
 			duel = fields[4] == "1", pancake = name == SPECIAL.UNKNOWN_KILLER, ganked = fields[7] == "G" and #fields >= 8,
-			guid = fields[#fields] })
+			guid = fields[#fields] }) end
 		if not source.deaths then return end
 		if name == SPECIAL.UNKNOWN_KILLER and fields[4] ~= "1" and db.profile.dopancake then
 			local line = whoShown .. " just PANCAKED from falling or drowning."
@@ -2396,8 +2407,10 @@ local function onFeedMessage(kind, sender, channel, fields)
 		if source.sound then SPECIAL.playGank() end
 		return
 	end
-	SPECIAL.allyEvent({ kind = kind, sender = sender, channel = channel, who = who, other = name,
-		streak = streakCount, multi = multi, rank = rank, guid = fields[#fields] })
+	if not quietHere then
+		SPECIAL.allyEvent({ kind = kind, sender = sender, channel = channel, who = who, other = name,
+			streak = streakCount, multi = multi, rank = rank, guid = fields[#fields] })
+	end
 	-- A friend's big game (they killed a player 10+ levels above them)
 	if kind == "K" and fields[9] == "B" and #fields >= 10 and db.profile.dobiggame then
 		local line = whoShown .. " took down a level " .. (otherLevel == -1 and "??" or (otherLevel or "?")) .. " "
@@ -2996,6 +3009,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 		if SPECIAL.ns.friends and SPECIAL.ns.friends.isMuted(sender) then return end
 		local source = channel == "WHISPER" and syncConfig().friends
 			or (isGroupMember(sender, channel) and syncConfig().party or syncConfig().guild)
+		if SPECIAL.inDungeon() and not syncConfig().dungeonfeed then source = { feed = source.feed } end
 		local who = safeText(shortName(sender))
 		if who and type(fields[3]) == "string" then SPECIAL.ns.challenges.receive(who:gsub("%-.*$", ""), fields[3], source) end
 		return

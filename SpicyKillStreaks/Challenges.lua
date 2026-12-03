@@ -194,6 +194,6 @@ function challenges.receive(who, id, source)
 	heard[key] = time()
 	local line = who .. " finished a challenge: " .. def.text
 	if source.text and P().doscreen then core().showText(line, "note") end
-	if source.chat then core().chat("|cff8ccfff" .. line .. "|r") end
+	if source.feed then core().chat("|cff8ccfff" .. line .. "|r") end
 	if source.sound then playOnce(challenges.FRIEND_SOUND) end
 end

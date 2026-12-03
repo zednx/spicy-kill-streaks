@@ -2165,6 +2165,32 @@ step("snooze quiets everything but chat: text, effects, popups, friends' kills",
   g.snoozeUntil = 0
   assert(not sp.quietScreen())
 end)
+step("in a dungeon, friends' kills are just a chat line unless switched on", function()
+  local P = ns.core.db().profile
+  local kudos = ns.kudos
+  local saved = { IsInInstance, print }
+  IsInInstance = function() return true, "party" end
+  P.sync.shareguild, P.sync.guild.feed, P.sync.guild.text, P.kudos.give = true, true, true, true
+  P.sync.dungeonfeed = false
+  ns.core.special.sessionScope = nil
+  ns.core.db().global.snoozeUntil = 0
+  local said = {}
+  print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  local function guildKill(victim)
+    fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "K", "2.2.0", victim, "3", "0", "2", "60", "60", "-", ":", "Player-1-0777" }, "\t"),
+      "GUILD", "Gil Mate-Realm")
+  end
+  kudos.clear()
+  guildKill("DungeonFoe")
+  assert(#kudos.rows == 0, "a Kudos card in a dungeon with the switch off")
+  assert(table.concat(said, " "):find("DungeonFoe", 1, true), "the chat line should still come")
+  P.sync.dungeonfeed = true
+  guildKill("SecondFoe")
+  assert(#kudos.rows > 0, "switched on, the Kudos card should show")
+  kudos.clear()
+  P.sync.dungeonfeed = false
+  IsInInstance, print = saved[1], saved[2]
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
