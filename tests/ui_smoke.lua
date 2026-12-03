@@ -30,6 +30,10 @@ local function stub(name)
     if k == "SetFont" then return function(self, path) self.__font = path return true end end
     if k == "SetFontObject" then return function(self, o) self.__font = o end end
     if k == "GetCenter" then return function() return 500, 400 end end
+    if k == "GetTop" then return function() return 450 end end
+    if k == "GetBottom" then return function() return 350 end end
+    if k == "GetLeft" then return function() return 0 end end
+    if k == "GetRight" then return function() return 1000 end end
     if k == "GetEffectiveScale" or k == "GetScale" then return function() return 1 end end
     if k == "GetNumPoints" then return function() return 0 end end
     if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
@@ -813,7 +817,18 @@ step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills set
   assert(P.sync.shareguild, "Party & guild didn't set sharing")
   -- step 5: Kudos, on or off, with the real cards as a preview
   ns.ui.setupStep(5)
-  assert(shown("Kudos") and shown("Friends reacting to yours"), "step 5 isn't Kudos")
+  assert(shown("Kudos") and shown("Kudos I get"), "step 5 isn't Kudos")
+  assert(ns.preview.playing() == "offer", "the Kudos step should play the Friend's kill sample")
+  local gotButton
+  for i = #FONTSTRINGS, 1, -1 do
+    local fs = FONTSTRINGS[i]
+    local b = fs.__parent
+    if fs.__text == "Kudos I get" and b and b.__scripts.OnClick and b.__parent and b.__parent.__parent == rawget(_G, "SpicyKillStreaksSetup") then
+      gotButton = b break
+    end
+  end
+  gotButton.__scripts.OnClick(gotButton)
+  assert(ns.preview.playing() == "got", "Kudos I get didn't play")
   -- (the cards by their descriptions: "On" and "Off" are on other pages too)
   local off = shown("No cards, and no kudos shown")
   off.__parent.__scripts.OnClick(off.__parent)
@@ -1949,6 +1964,8 @@ step("challenges: picked by the date, done with a callout, jingle and card, frie
   PlaySoundFile = function(f) if f == C.FRIEND_SOUND then friendSound = friendSound + 1 end return true end
   fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "d_flag", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
   fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "|cffnope", "Player-1-0444" }, "\t"), "GUILD", "Bob Stone-Realm")
+  -- the same news again by party (a guildmate in our group): shown once
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "C", "2.0.0", "d_flag", "Player-1-0444" }, "\t"), "PARTY", "Bob Stone-Realm")
   ns.core.showText, PlaySoundFile = oldShow, oldPlay
   assert(#said == 1 and said[1] == "Bob Stone finished a challenge: Capture a flag|note", table.concat(said, " / "))
   assert(friendSound == 1, "the friend's jingle played " .. friendSound .. " times")
@@ -2102,6 +2119,51 @@ step("party and guild sync: the classes travel with a kill, and colour both name
   assert(a == nil and b == nil, "unknown classes should be ignored")
   a, b = sp.classesIn("K", { "K", "1", "x", "1", "0", "0", "1", "1", "-", "Player-1" })
   assert(a == nil and b == nil, "an older message has no classes")
+end)
+step("session-only sharing from the minimap menu: just me, party only, guild only, and back", function()
+  local sp, P = ns.core.special, ns.core.db().profile
+  P.sync.shareparty, P.sync.shareguild = true, true
+  P.sync.guild.feed, P.sync.party.feed = true, true
+  local saved = { IsInGroup, C_ChatInfo.SendAddonMessage, print }
+  IsInGroup = function() return true end
+  local sent, said = {}, {}
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel return 0 end
+  print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  local n = 0
+  local function guildKill()
+    n = n + 1
+    fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "K", "2.2.0", "Foe" .. n, "1", "0", "0", "60", "60", "-", ":", "Player-1-0" .. (500 + n) }, "\t"),
+      "GUILD", "Gil Mate-Realm")
+  end
+  sp.sessionScope = "party"
+  said = {}; guildKill()
+  assert(#said == 0, "Party only showed a guild kill: " .. table.concat(said, " / "))
+  sent = {}; sp.sendChallenge("d_flag"); runTimers()
+  local guildSent = false
+  for _, ch in ipairs(sent) do if ch == "GUILD" then guildSent = true end end
+  assert(not guildSent and #sent > 0, "Party only should send to the party alone: " .. table.concat(sent, ","))
+  sp.sessionScope = "self"
+  sent = {}; sp.sendChallenge("d_flag"); runTimers()
+  assert(#sent == 0, "Just me sent something")
+  sp.sessionScope = nil
+  said = {}; guildKill()
+  assert(#said > 0, "back to normal: the guild kill should show")
+  IsInGroup, C_ChatInfo.SendAddonMessage, print = saved[1], saved[2], saved[3]
+end)
+step("snooze quiets everything but chat: text, effects, popups, friends' kills", function()
+  local sp, g = ns.core.special, ns.core.db().global
+  local kudos = ns.kudos
+  g.snoozeUntil = time() + 600
+  assert(sp.quietScreen(), "snoozed should quiet the screen")
+  kudos.clear()
+  local row = kudos.offer({ kind = "K", who = "Bob", other = "Alice", rank = 2, multi = 0, streak = 3 })
+  assert(row and row.snoozed and #kudos.rows == 0, "a Kudos card showed while snoozed")
+  -- a preview the player asked for still shows
+  kudos.preview()
+  assert(#kudos.rows > 0, "Show in game should still work while snoozed")
+  kudos.clear()
+  g.snoozeUntil = 0
+  assert(not sp.quietScreen())
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

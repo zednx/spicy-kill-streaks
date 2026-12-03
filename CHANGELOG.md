@@ -3,6 +3,11 @@
 ## v2.2.0
 
 - **Class colours in the feed:** kills and deaths shared by your party, guild and friends show both players' names in their class colours, in chat and on screen. Both of you need 2.2.0 for the colours; older versions still show the lines as before.
+- **Some peace for a session:** the minimap chilli's menu has **Just me**, **Party only** and **Guild only** for this session, and **Back to normal**. They limit what you share and what you see (kills, deaths, challenges, help requests) until you log out or /reload, without touching your settings.
+- **The setup's Kudos step** plays the same live preview as the Kudos page, with its three samples.
+- **Snooze quiets everything but chat:** while snoozed there's no combat text, effects, Kudos or help cards, and no friends' kills on screen. Chat lines still come in, and previews and Test a kill still show.
+- **Fixed: a friend's challenge showed twice** when they're in your party and your guild (it came by both).
+- **The Kudos popup starts small, just above your chat window** (it sat higher up, against the left edge). If you've moved it, it stays where you put it; Reset position puts it back above the chat.
 
 ## v2.1.0
 

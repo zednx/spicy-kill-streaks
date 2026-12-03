@@ -185,9 +185,13 @@ function challenges.on(name, data)
 end
 
 -- A friend finished one ("C" message): a small blue line, by the settings for where it came from
+local heard = {} -- who|id -> time(): the same news by party and by guild (or whisper) counts once
 function challenges.receive(who, id, source)
 	local def = byId[id]
 	if not def or not who then return end
+	local key = strlower(strmatch(who, "^([^%s%-]+)") or who) .. "|" .. id
+	if heard[key] and time() - heard[key] < 120 then return end
+	heard[key] = time()
 	local line = who .. " finished a challenge: " .. def.text
 	if source.text and P().doscreen then core().showText(line, "note") end
 	if source.chat then core().chat("|cff8ccfff" .. line .. "|r") end

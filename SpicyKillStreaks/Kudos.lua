@@ -207,9 +207,17 @@ local function place()
 	holder:ClearAllPoints()
 	-- From the left edge of the screen (lx: to the stack's middle) and its vertical middle (ly), in
 	-- screen units; the offsets are in the holder's own (scaled) units
-	local scale = tonumber(cfg().scale) or 0.9
+	local scale = tonumber(cfg().scale) or 0.85
 	holder:SetScale(scale)
-	holder:SetPoint(growsUp() and "BOTTOM" or "TOP", UIParent, "LEFT", (cfg().lx or 150) / scale, (cfg().ly or 120) / scale)
+	local lx, ly = tonumber(cfg().lx), tonumber(cfg().ly)
+	if lx and ly then
+		holder:SetPoint(growsUp() and "BOTTOM" or "TOP", UIParent, "LEFT", lx / scale, ly / scale)
+	elseif ChatFrame1 and ChatFrame1.GetTop and ChatFrame1:GetTop() then
+		-- not moved yet: small, on the left, just above the chat window (its tabs sit right above it)
+		holder:SetPoint(growsUp() and "BOTTOMLEFT" or "TOPLEFT", ChatFrame1, "TOPLEFT", -4 / scale, (growsUp() and 36 or 36 + 160) / scale)
+	else
+		holder:SetPoint(growsUp() and "BOTTOMLEFT" or "TOPLEFT", UIParent, "BOTTOMLEFT", 32 / scale, (growsUp() and 260 or 420) / scale)
+	end
 	if kudos.grip then
 		-- the move handle sits at the anchor line, on the side away from the cards
 		kudos.grip:ClearAllPoints()
@@ -349,6 +357,12 @@ end
 local function newRow(height, tone)
 	ensureHolder()
 	local row = buildCard(holder, rowW(), height, tone)
+	-- Snoozed: the card is made (callers fill it in) but never shown or stacked
+	if core().special.quietScreen() then
+		row:Hide()
+		row.snoozed = true
+		return row
+	end
 	row.close:SetScript("OnClick", function() removeRow(row) end)
 	-- Keep at most MAX_ROWS: the oldest goes
 	if #rows >= MAX_ROWS then removeRow(rows[1]) end
@@ -375,6 +389,7 @@ end
 
 -- Slide in, then after `seconds` fade out and go; with a timer bar along the bottom when bar is set
 local function expireAfter(row, seconds, bar)
+	if row.snoozed then return end
 	row.left, row.total = seconds, seconds
 	row.bar:SetShown(bar and true or false)
 	row:SetScript("OnUpdate", function(self, elapsed)
@@ -737,8 +752,7 @@ end
 function kudos.isUnlocked() return mover and mover:IsShown() or false end
 
 function kudos.resetPosition()
-	local d = core().defaults.profile.kudos
-	cfg().lx, cfg().ly = d.lx, d.ly
+	cfg().lx, cfg().ly = nil, nil -- (back above the chat window)
 	place()
 end
 
@@ -759,15 +773,25 @@ function kudos.previewGot()
 		{ "Mira", emoji("smile"), "Gnome", 3 },
 	}
 	for i, entry in ipairs(sample) do
-		C_Timer.After((i - 1) * 1.4, function()
+		C_Timer.After((i - 1) * 1.4, core().special.anyway(function()
 			kudos.showGot(entry[1], entry[2], "Rampage", i, { kind = "K", race = entry[3], sex = entry[4], laugh = entry[5] }, true)
-		end)
+		end))
 	end
 end
 
 -- A friend paying respects when we die
 function kudos.previewDeath()
 	kudos.showGot("Panda", emoji("pray"), "death", 1, { kind = "D" }, true)
+end
+
+-- (previews show even while snoozed: wrapped once the core is there)
+local wrapped = false
+function kudos.wrapPreviews()
+	if wrapped or not (ns.core and ns.core.special and ns.core.special.anyway) then return end
+	wrapped = true
+	local anyway = ns.core.special.anyway
+	kudos.preview, kudos.previewDeath = anyway(kudos.preview), anyway(kudos.previewDeath)
+	if ns.aid then ns.aid.previewOffer, ns.aid.previewRequest = anyway(ns.aid.previewOffer), anyway(ns.aid.previewRequest) end
 end
 
 -- Hidden in combat (cfg().combathide): the whole popup fades out when combat starts, and back

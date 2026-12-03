@@ -134,14 +134,46 @@ local function build(frame)
 	driver:SetScript("OnUpdate", function(_, elapsed) preview.step(elapsed or 0) end)
 end
 
--- Set up the stage in the settings window's preview box. If anything fails, there's no stage
--- (and the window works as before).
+-- More than one stage (the settings window's box, the setup's Kudos step): each keeps its own
+-- layers and effects; preview.use switches which one plays
+local stages = {}
+local function saveStage()
+	if not box then return end
+	stages[box] = { box = box, bg = bg, flashTex = flashTex, sparkLayer = sparkLayer, textLayer = textLayer,
+		cardLayer = cardLayer, callHolder = callHolder, callText = callText, subText = subText, replayButton = replayButton,
+		driver = driver, running = running, sparkPool = sparkPool, floatPool = floatPool, cards = cards, current = current }
+end
+local function loadStage(st)
+	box, bg, flashTex, sparkLayer, textLayer = st.box, st.bg, st.flashTex, st.sparkLayer, st.textLayer
+	cardLayer, callHolder, callText, subText, replayButton = st.cardLayer, st.callHolder, st.callText, st.subText, st.replayButton
+	driver, running, sparkPool, floatPool, cards, current = st.driver, st.running, st.sparkPool, st.floatPool, st.cards, st.current
+	preview.box = box
+end
+
+-- Play on this stage from now on (one already attached)
+function preview.use(frame)
+	if not frame or frame == box or not stages[frame] then return end
+	preview.clear()
+	saveStage()
+	loadStage(stages[frame])
+end
+
+-- Set up a stage in a frame (the settings window's preview box, or another), and play on it. If
+-- anything fails, there's no stage (and the window works as before).
 function preview.attach(frame)
+	if stages[frame] then preview.use(frame) return true end
+	if box then
+		preview.clear()
+		saveStage()
+		running, sparkPool, floatPool, cards, current = {}, {}, {}, {}, nil
+	end
 	local ok, err = pcall(build, frame)
 	if not ok then
 		box, preview.box, preview.lastError = nil, nil, err
 		if driver then driver:Hide() end
+		return false
 	end
+	saveStage()
 	return ok
 end
 

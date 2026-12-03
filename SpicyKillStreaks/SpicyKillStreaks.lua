@@ -193,9 +193,10 @@ local defaults = {
 			receive = true,  -- show the kudos friends send us (nothing arrives unless someone sends)
 			chat = false,    -- also post the reaction as a normal line in party or guild chat
 			sound = true,    -- kudos we get: the sender's /cheer, loot toasts as they stack, Shadow Word: Pain for a death
-			lx = 150, ly = 120, -- where the popup sits: from the left edge of the screen and its middle (left side by default)
-			scale = 0.9,     -- the popup's size
-			width = 340,     -- the cards' width (wider fits longer names and text)
+			-- lx, ly: where the popup sits once dragged (from the left edge of the screen and its middle);
+			-- not set: just above the chat window (Kudos.lua's place)
+			scale = 0.85,    -- the popup's size
+			width = 260,     -- the cards' width (wider fits longer names and text)
 			growup = true,   -- new cards stack upwards from that point (false: downwards)
 			combathide = true, -- the whole popup fades out in combat and back in after
 			got = 0,         -- kudos received in total (flair)
@@ -905,6 +906,22 @@ local OTHER_COLOR = { 0.55, 0.8, 1 }
 local CONFETTI_COLORS = { { 1, 0.25, 0.25 }, { 1, 0.75, 0.2 }, { 0.3, 0.9, 0.4 }, { 0.3, 0.6, 1 }, { 0.85, 0.4, 1 } }
 
 local function fxConfig() return db.profile.fx end
+-- Snoozed: nothing on screen either (text, effects, popups); chat lines still come. Previews and
+-- tests (SPECIAL.showAnyway) show anyway.
+function SPECIAL.quietScreen()
+	return not SPECIAL.showAnyway and (db.global.snoozeUntil or 0) > time()
+end
+-- Run fn with the screen allowed while snoozed (a preview or a test the player asked for)
+function SPECIAL.anyway(fn)
+	return function(...)
+		local was = SPECIAL.showAnyway
+		SPECIAL.showAnyway = true
+		local results = { pcall(fn, ...) }
+		SPECIAL.showAnyway = was
+		if not results[1] then error(results[2], 0) end
+		return unpack(results, 2)
+	end
+end
 
 local function clamp01(x)
 	if x < 0 then return 0 elseif x > 1 then return 1 end
@@ -1281,6 +1298,7 @@ end
 
 -- Sparkles and flash for a kill. kind: "kill" | "rank" | "multi" | "other"; level: rank or multikill number
 local function celebrate(kind, level)
+	if SPECIAL.quietScreen() then return end
 	local cfg = fxConfig()
 	level = level or 1
 	if kind == "rank" or kind == "kill" then level = SPECIAL.LEVEL[level] or level end
@@ -1343,6 +1361,7 @@ end
 
 -- Text on screen in the chosen style. kind: "kill" | "rank" | "multi" | "death" | "other"
 local function showText(text, kind, level)
+	if SPECIAL.quietScreen() then return end
 	if fxConfig().fancytext then
 		fancyText(text, kind, level)
 	else
@@ -1411,6 +1430,7 @@ local function preview(what)
 		celebrate("other")
 	end
 end
+preview = SPECIAL.anyway(preview) -- (shows even while snoozed)
 
 -- The settings window's "Show in game": the live preview's sample (UI.lua SAMPLES), for real
 function SPECIAL.previewSample(sample)
@@ -1424,6 +1444,7 @@ function SPECIAL.previewSample(sample)
 	end
 	SPECIAL.playForced(sample.sound)
 end
+SPECIAL.previewSample = SPECIAL.anyway(SPECIAL.previewSample)
 
 -- ---------------------------------------------------------------------------------------------
 -- Kills and deaths
@@ -2000,19 +2021,34 @@ local function inGuild()
 end
 
 -- Send one line to the group and the guild, as far as the player opted in
+-- A session-only limit from the minimap menu (nil = the usual settings): "self" shares and shows
+-- nothing, "party" only the party, "guild" only the guild. Not saved: a /reload or logout ends it.
+SPECIAL.sessionScope = nil
+function SPECIAL.scopeAllows(where) -- where: "party", "guild" or "friends"
+	local scope = SPECIAL.sessionScope
+	return scope == nil or scope == where
+end
+-- A message from someone, by its channel: shown under the session limit?
+function SPECIAL.scopeAllowsChannel(channel)
+	if SPECIAL.sessionScope == nil then return true end
+	if channel == "GUILD" then return SPECIAL.scopeAllows("guild") end
+	if channel == "WHISPER" then return SPECIAL.scopeAllows("friends") end
+	return SPECIAL.scopeAllows("party") -- PARTY, RAID, INSTANCE_CHAT
+end
+
 local function broadcast(message)
 	local cfg = syncConfig()
 	if not (cfg.shareparty or cfg.shareguild or cfg.sharefriends) then return end
 	later(function()
-		if cfg.shareparty then
+		if cfg.shareparty and SPECIAL.scopeAllows("party") then
 			local channel = groupChannel()
 			if channel then sendAddonMessage(message, channel) end
 		end
-		if cfg.shareguild and inGuild() then
+		if cfg.shareguild and inGuild() and SPECIAL.scopeAllows("guild") then
 			sendAddonMessage(message, "GUILD")
 		end
 		-- and friends we share with, one whisper each (Friends.lua)
-		if cfg.sharefriends and SPECIAL.ns.friends then SPECIAL.ns.friends.broadcast(message) end
+		if cfg.sharefriends and SPECIAL.ns.friends and SPECIAL.scopeAllows("friends") then SPECIAL.ns.friends.broadcast(message) end
 	end)
 end
 
@@ -2911,6 +2947,10 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 	if overBudget(sender) then return end
 
 	local kind = fields[1]
+	-- The session limit (minimap menu): kills, deaths, challenges and help requests from outside it
+	-- aren't shown (the guild board and the rest still arrive)
+	if (kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "C" or kind == "A")
+		and not SPECIAL.scopeAllowsChannel(channel) then return end
 	-- Every message carries the sender's version second
 	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" then
 		noticeVersion(sender, fields[2])
@@ -4139,6 +4179,7 @@ local function runTest(what)
 			.. "Effects: /sks preview kill|rank|multi|big|death|other. Sync: /sks synctest, /sks who. Move: /sks unlock")
 	end
 end
+runTest = SPECIAL.anyway(runTest)
 
 -- ---------------------------------------------------------------------------------------------
 -- First-run setup: a small window that walks through the main choices. Opens once on the first
@@ -4633,6 +4674,7 @@ local function initialize()
 
 	pcall(placeAnchor)
 	pcall(registerPrefix)
+	if SPECIAL.ns.kudos and SPECIAL.ns.kudos.wrapPreviews then pcall(SPECIAL.ns.kudos.wrapPreviews) end
 	if SPECIAL.ns.ui and SPECIAL.ns.ui.init then
 		local ok, err = pcall(SPECIAL.ns.ui.init)
 		if not ok then chat("Could not create the minimap button: " .. tostring(err)) end

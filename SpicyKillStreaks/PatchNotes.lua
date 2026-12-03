@@ -8,6 +8,13 @@ ns.patchNotes = {
 		version = "2.2.0", date = "2026-12-03",
 		new = {
 			{ "Sharing", "Your party's and guild's kills show both players in their class colours" },
+			{ "Minimap", "Some peace for one session: Just me, Party only or Guild only, from the chilli's menu" },
+			{ "Setup", "The Kudos step plays the same live preview as the Kudos page" },
+		},
+		fixed = {
+			{ "Snooze", "Snoozing quiets everything but chat: text, effects, Kudos cards and friends' kills too" },
+			{ "Challenges", "A friend's challenge shows once, not once for party and once for guild" },
+			{ "Kudos", "The popup starts small, just above your chat window" },
 		},
 	},
 	{

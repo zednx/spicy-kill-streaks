@@ -709,7 +709,11 @@ function BUNDLES.effects.set(key)
 end
 -- (hovering one shows it in the preview)
 function BUNDLES.effects.hover(key)
-	if ns.preview and ns.preview.box then ns.preview.play("fx:" .. key) end
+	local box = ui.previewBox and ui.previewBox()
+	if ns.preview and box then
+		ns.preview.use(box)
+		ns.preview.play("fx:" .. key)
+	end
 end
 
 BUNDLES.who = {
@@ -848,6 +852,7 @@ local PREVIEW_H = 132
 
 local win, scroll, navButtons, current
 local preview = {}
+function ui.previewBox() return preview.box end
 local sections = {}
 
 -- The live preview: the chosen font, size, colours and the voice pack's words
@@ -998,6 +1003,7 @@ DEMO_FOR.home = { ["Callouts on screen"] = SAMPLES[2], ["Kudos popup"] = "offer"
 -- Play a moment on the stage (only while the page shows the preview)
 local function demo(what)
 	if not (ns.preview and preview.kind and preview.box and preview.box:IsShown()) then return end
+	ns.preview.use(preview.box)
 	if ns.preview.playing() == what then return end
 	ns.preview.play(what)
 end
@@ -1014,7 +1020,10 @@ local function refreshPreview()
 		b:SetBackdropBorderColor(unpack(i == index and COLORS.accent or { 0.38, 0.31, 0.26 }))
 	end
 	local s = set[index] or set[1]
-	if ns.preview then ns.preview.play(set == SAMPLES and s or s.demo) end
+	if ns.preview then
+		ns.preview.use(preview.box)
+		ns.preview.play(set == SAMPLES and s or s.demo)
+	end
 end
 
 -- Any change redraws the preview, and once more shortly after (a font used for the first time
@@ -1027,6 +1036,7 @@ changed = function()
 	local token = replayToken
 	C_Timer.After(0.1, function()
 		if token ~= replayToken then return end
+		if ns.preview and win and win:IsShown() then ns.preview.use(preview.box) end
 		if ns.preview and ns.preview.playing() then ns.preview.replay() else refreshPreview() end
 	end)
 	C_Timer.After(0.6, function() if token == replayToken and ns.preview then ns.preview.refont() end end)
@@ -1512,9 +1522,9 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 	cards[#cards + 1] = c
 
 	c = newCard("Popup")
-	c:add(slider("Popup size", 0.6, 1.2, 0.05, function() return P().kudos.scale or 0.9 end,
+	c:add(slider("Popup size", 0.6, 1.2, 0.05, function() return P().kudos.scale or 0.85 end,
 		function(v) if ns.kudos then ns.kudos.setScale(v) else P().kudos.scale = v end end, true), 0.5)
-	c:add(slider("Card width", 180, 380, 10, function() return P().kudos.width or 340 end,
+	c:add(slider("Card width", 180, 380, 10, function() return P().kudos.width or 260 end,
 		function(v) if ns.kudos then ns.kudos.setWidth(v) else P().kudos.width = v end end), 0.5)
 	c:add(toggle("Grow upwards", "New cards stack up from the popup's spot instead of down",
 		function() return P().kudos.growup end, function(v) if ns.kudos then ns.kudos.setGrowUp(v) else P().kudos.growup = v end end), 0.5)
@@ -3367,40 +3377,41 @@ STEPS[8] = {
 	primary = "Next",
 	hint = "Size, position and sounds are on the Kudos page in /sks.",
 	build = function(page)
-		-- the previews: the real cards on a dark slice of screen
+		-- the same animated preview as the Kudos page, with its samples
 		local stage = CreateFrame("Frame", nil, page, "BackdropTemplate")
-		stage:SetSize(560, 128)
-		stage:SetPoint("TOP", page, "TOP", 0, 0)
-		paint(stage, { 0.05, 0.065, 0.05 }, 1)
-		local K = ns.kudos
-		if K and K.drawCard then
-			local offer = K.drawCard(stage, 62, "kill", 220)
-			offer.label:SetText("|cffffffffBob|r  |cffff8a4aRampage!|r")
-			K.addChips(offer, function() end)
-			offer:SetPoint("TOPLEFT", stage, "TOPLEFT", 24, -14)
-			offer:Show()
-			local got = K.drawCard(stage, 32, "got", 240)
-			got.label:SetText("|cffffd04dMira|r  " .. K.emoji("smile") .. "  |cff8a8079your Rampage|r")
-			got.setBadge(got, 3)
-			got:SetPoint("TOPRIGHT", stage, "TOPRIGHT", -24, -14)
-			got:Show()
-			local got2 = K.drawCard(stage, 32, "got", 240)
-			got2.label:SetText("|cffffd04dBob|r  " .. K.emoji("party") .. "  |cff8a8079your Rampage|r")
-			got2:SetPoint("TOPRIGHT", got, "BOTTOMRIGHT", 0, -5)
-			got2:Show()
+		stage:SetSize(560, 150)
+		stage:SetPoint("TOP", page, "TOP", -60, 0)
+		paint(stage, { 0.05, 0.065, 0.06 }, 1)
+		local attached = ns.preview and ns.preview.attach(stage)
+		local samples = { { "Friend's kill", "offer" }, { "Kudos I get", "got" }, { "A death", "offerDeath" } }
+		local buttons = {}
+		local function play(i)
+			if not attached then return end
+			ns.preview.attach(stage) -- (back to this stage, if the settings used theirs since)
+			ns.preview.play(samples[i][2])
+			for j, b in ipairs(buttons) do
+				b:SetBackdropBorderColor(unpack(j == i and COLORS.accent or { 0.38, 0.31, 0.26 }))
+			end
 		end
-		local left = text(page, 11, COLORS.muted)
-		left:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 24, -6)
-		left:SetText("A friend's kill: pick an emoji")
-		local right = text(page, 11, COLORS.muted)
-		right:SetPoint("TOPRIGHT", stage, "BOTTOMRIGHT", -24, -6)
-		right:SetText("Friends reacting to yours")
-		local cards = cardRow(page, 2, 160, 110, 270)
+		for i, sample in ipairs(samples) do
+			local b = makeButton(page, sample[1], function() play(i) end, "secondary", 108, 28)
+			b:SetPoint("TOPLEFT", stage, "TOPRIGHT", 12, -((i - 1) * 34))
+			buttons[i] = b
+		end
+		page.playKudos = play
+		page.stage = stage
+		page:HookScript("OnHide", function() page.showing = false end)
+		local cards = cardRow(page, 2, 166, 104, 270)
 		local info = {
 			{ on = true, title = "On", desc = "Cards for friends' kills and deaths, and their kudos for yours", badge = "|cffffd100Recommended|r" },
 			{ on = false, title = "Off", desc = "No cards, and no kudos shown" },
 		}
 		return function()
+			-- (the sample plays when the step shows, not again on each click below)
+			if page.playKudos and (not page:IsShown() or not page.showing or ns.preview.box ~= page.stage) then
+				page.playKudos(1)
+			end
+			page.showing = true
 			local k = P().kudos
 			local isOn = k.give and true or false
 			for i, b in ipairs(cards) do
@@ -3735,6 +3746,20 @@ local function menuItems()
 	items[#items + 1] = { "Snooze 30 minutes", function() S().snooze(30) end }
 	items[#items + 1] = { "Snooze 1 hour", function() S().snooze(60) end }
 	items[#items + 1] = { "-" }
+	-- Some peace for this session: share and see only so much (until a /reload or logout)
+	local scope = S().sessionScope
+	local function pick(key, label)
+		return { (scope == key and "|cffffd100> " or "") .. label .. (scope == key and "|r" or ""), function()
+			S().sessionScope = key
+			core().chat(key == nil and "Back to your usual sharing." or
+				("Until you log out: " .. label .. ". Pick Back to normal in this menu to undo."))
+		end }
+	end
+	items[#items + 1] = pick("self", "Just me this session")
+	items[#items + 1] = pick("party", "Party only this session")
+	items[#items + 1] = pick("guild", "Guild only this session")
+	if scope then items[#items + 1] = pick(nil, "Back to normal") end
+	items[#items + 1] = { "-" }
 	items[#items + 1] = { "Open settings", function() ui.open() end }
 	items[#items + 1] = { "Test a kill", function() core().runTest("kill") end }
 	items[#items + 1] = { "Debug log", function() core().debugLog.setEnabled(not core().isDebugOn()) end }
@@ -3767,7 +3792,9 @@ local function showMenu()
 		end)
 	end
 	local items, snoozed = menuItems()
-	menu.status:SetText(snoozed and ("Snoozed until " .. date("%H:%M", snoozed)) or "Sounds on")
+	local scopes = { self = "Just me", party = "Party only", guild = "Guild only" }
+	menu.status:SetText((snoozed and ("Snoozed until " .. date("%H:%M", snoozed)) or "Sounds on")
+		.. (S().sessionScope and ("  -  " .. scopes[S().sessionScope] .. " this session") or ""))
 	for _, row in ipairs(menu.rows) do row:Hide() end
 	local y = -40
 	for i, item in ipairs(items) do
