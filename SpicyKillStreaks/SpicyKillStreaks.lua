@@ -142,7 +142,10 @@ local defaults = {
 			-- while both are off
 			shareparty = true, -- party, raid, battleground and arena
 			shareguild = true,
-			dungeonfeed = false, -- in dungeons and raids, friends' kills as combat text, sounds and Kudos cards too (off: chat only)
+			-- in dungeons / raids, allies' kills and deaths on screen too (combat text, sounds, Kudos
+			-- cards); off: just the chat line
+			dungeonfeed = false,
+			raidfeed = false,
 			logincount = true,  -- at login, one chat line: how many guildmates use the addon
 			updatenotice = true, -- say so in chat when a guildmate or party member runs a newer version
 			loginboard = true,  -- at login, the guild's top 3 killers of the month
@@ -2022,10 +2025,13 @@ local function inGuild()
 end
 
 -- Send one line to the group and the guild, as far as the player opted in
--- In a dungeon or raid right now? (Friends' kills there are just a chat line: dungeonfeed)
-function SPECIAL.inDungeon()
+-- In a dungeon or raid where allies' kills are just a chat line (dungeonfeed / raidfeed off)?
+function SPECIAL.instanceQuiet()
 	local ok, inInstance, kind = pcall(IsInInstance)
-	return ok and inInstance and not isSecret(kind) and (kind == "party" or kind == "raid") or false
+	if not ok or not inInstance or isSecret(kind) then return false end
+	if kind == "party" then return not syncConfig().dungeonfeed end
+	if kind == "raid" then return not syncConfig().raidfeed end
+	return false
 end
 
 -- A session-only limit from the minimap menu (nil = the usual settings): "self" shares and shows
@@ -2349,9 +2355,9 @@ local function onFeedMessage(kind, sender, channel, fields)
 	else
 		source = isGroupMember(sender, channel) and syncConfig().party or syncConfig().guild
 	end
-	-- In a dungeon: just the chat line unless the player wants it all (dungeonfeed); our own
-	-- effects are untouched
-	local quietHere = SPECIAL.inDungeon() and not syncConfig().dungeonfeed
+	-- In a dungeon or raid: just the chat line unless the player wants it all (the Instances
+	-- card); our own effects are untouched
+	local quietHere = SPECIAL.instanceQuiet()
 	if quietHere then source = { feed = source.feed, deaths = source.deaths } end
 	local who = safeText(shortName(sender))
 	local name = safeText(fields[3])
@@ -3009,7 +3015,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 		if SPECIAL.ns.friends and SPECIAL.ns.friends.isMuted(sender) then return end
 		local source = channel == "WHISPER" and syncConfig().friends
 			or (isGroupMember(sender, channel) and syncConfig().party or syncConfig().guild)
-		if SPECIAL.inDungeon() and not syncConfig().dungeonfeed then source = { feed = source.feed } end
+		if SPECIAL.instanceQuiet() then source = { feed = source.feed } end
 		local who = safeText(shortName(sender))
 		if who and type(fields[3]) == "string" then SPECIAL.ns.challenges.receive(who:gsub("%-.*$", ""), fields[3], source) end
 		return

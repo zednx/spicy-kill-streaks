@@ -2157,7 +2157,7 @@ step("snooze quiets everything but chat: text, effects, popups, friends' kills",
   g.snoozeUntil = 0
   assert(not sp.quietScreen())
 end)
-step("in a dungeon, friends' kills are just a chat line unless switched on", function()
+step("in dungeons and raids, allies' kills are just a chat line unless switched on (the Instances card)", function()
   local P = ns.core.db().profile
   local kudos = ns.kudos
   local saved = { IsInInstance, print }
@@ -2180,12 +2180,23 @@ step("in a dungeon, friends' kills are just a chat line unless switched on", fun
   guildKill("SecondFoe")
   assert(#kudos.rows > 0, "switched on, the Kudos card should show")
   kudos.clear()
-  -- raids too
-  P.sync.dungeonfeed = false
+  -- raids have their own switch
+  P.sync.dungeonfeed, P.sync.raidfeed = true, false
   kudos.clear()
   IsInInstance = function() return true, "raid" end
   guildKill("RaidFoe")
-  assert(#kudos.rows == 0, "a Kudos card in a raid with the switch off")
+  assert(#kudos.rows == 0, "a Kudos card in a raid with Raids off")
+  P.sync.raidfeed = true
+  guildKill("RaidFoe2")
+  assert(#kudos.rows > 0, "Raids on: the Kudos card should show")
+  kudos.clear()
+  P.sync.raidfeed = false
+  -- the Instances card: Battlegrounds locked, Dungeons and Raids to switch
+  clearShown()
+  ns.ui.open("friends")
+  local shown = {}
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text then shown[fs.__text] = true end end
+  assert(shown["Instances"] and shown["Battlegrounds"] and shown["Dungeons"] and shown["Raids"], "no Instances card")
   P.sync.dungeonfeed = false
   IsInInstance, print = saved[1], saved[2]
 end)

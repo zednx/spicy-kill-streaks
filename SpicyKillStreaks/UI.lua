@@ -1410,8 +1410,6 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 			return first .. " " .. (theirs and BUNDLES.theirs.notes[theirs] or "Their kills show your own mix.")
 		end), 1)
 	c:add(para("Only players running Spicy Kill Streaks see anything.", 12, COLORS.muted), 1)
-	c:add(synctoggle({ "dungeonfeed" }, "Dungeons/Raids",
-		"Effects are disabled while this is off"), 1)
 	c:more(para("|cffffd100SHARE WITH|r", 11), 1)
 	c:more(synctoggle({ "shareparty" }, "My party", "Also raids"), 0.34)
 	c:more(synctoggle({ "shareguild" }, "My guild", "And the guild board"), 0.33)
@@ -1423,6 +1421,19 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 		c:more(synctoggle({ who[1], "sound" }, "Sounds", nil), 0.25)
 		c:more(synctoggle({ who[1], "deaths" }, "Their deaths", nil), 0.25)
 	end
+	cards[#cards + 1] = c
+
+	-- Instances: allies' kills and deaths on screen in dungeons and raids (battlegrounds can't share)
+	c = newCard("Instances")
+	c:add(para("Turn these on to see your allies' kills and deaths on screen while you're in an instance. "
+		.. "They always show in chat.", 12, COLORS.muted), 1)
+	local bg = toggle("Battlegrounds", "Sharing is disabled in battlegrounds due to Blizzard limitations",
+		function() return false end, function() end)
+	bg.frame:SetAlpha(0.45)
+	bg.frame:EnableMouse(false)
+	c:add(bg, 0.34)
+	c:add(synctoggle({ "dungeonfeed" }, "Dungeons", nil), 0.33)
+	c:add(synctoggle({ "raidfeed" }, "Raids", nil), 0.33)
 	cards[#cards + 1] = c
 
 	c = newCard("Guild extras")
