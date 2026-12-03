@@ -493,8 +493,8 @@ local MULTIVOICE = { pack = "Same as the voice pack", male = "Male", female = "F
 local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
 -- Retribution and Pancake in a voice of their own (retributionvoice / pancakevoice), as the multikills
 local OWN_VOICES = {
-	{ key = "retributionvoice", label = "Retribution in", file = "retribution.ogg" },
-	{ key = "pancakevoice", label = "Pancake in", file = "pancake.ogg" },
+	{ key = "retributionvoice", label = "Retribution", file = "retribution.ogg" },
+	{ key = "pancakevoice", label = "Pancake", file = "pancake.ogg" },
 }
 local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
