@@ -98,6 +98,7 @@ function PREVIEW.run(env)
 		-- (as in a battleground with our own party: every share button; class colours as in game)
 		IsInGroup = function() return true end
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" } }
+		AbbreviateNumbers = function(n) return n >= 1000 and string.format("%.0fK", n / 1000) or tostring(n) end
 		ui.matchSummary(ns.core.special.sampleMatch())
 	elseif kind == "kudos" then
 		ns.kudos.preview()
