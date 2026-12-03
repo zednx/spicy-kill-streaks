@@ -1411,7 +1411,7 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 		end), 1)
 	c:add(para("Only players running Spicy Kill Streaks see anything.", 12, COLORS.muted), 1)
 	c:add(synctoggle({ "dungeonfeed" }, "Dungeons/Raids",
-		"Their kills there on screen too. Off: just a line in chat"), 1)
+		"Effects are disabled while this is off"), 1)
 	c:more(para("|cffffd100SHARE WITH|r", 11), 1)
 	c:more(synctoggle({ "shareparty" }, "My party", "Also raids"), 0.34)
 	c:more(synctoggle({ "shareguild" }, "My guild", "And the guild board"), 0.33)
