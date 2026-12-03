@@ -2165,6 +2165,14 @@ step("multikills in a voice of their own: the sound and the line under the callo
   local seen = false
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text == "NOW IS THE TIME TO STRIKE!" then seen = true end end
   assert(seen and sp.multiPack() == "zealot", "the multikill voice's line didn't show")
+  -- Retribution and Pancake in a voice of their own
+  played = {}
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  P.soundpack, P.retributionvoice, P.pancakevoice = "male", "zealot", "trailer"
+  ns.core.special.playForced("retribution.ogg"); ns.core.special.playForced("pancake.ogg")
+  PlaySoundFile = old
+  assert(played[1]:find("zealot\\retribution%.ogg$") and played[2]:find("trailer\\pancake%.ogg$"), table.concat(played, " "))
+  P.retributionvoice, P.pancakevoice = "pack", "pack"
   P.soundpack, P.multivoice = saved[1], saved[2]
 end)
 step("the end of a battleground: the final scoreboard's killing blows aren't announced (no Holy Shit)", function()

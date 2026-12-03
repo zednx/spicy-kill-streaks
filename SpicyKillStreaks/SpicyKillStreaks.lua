@@ -104,6 +104,8 @@ local defaults = {
 		doprepare = false,
 		dodeathsound = true, -- "humiliation" when we die
 		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer
+		retributionvoice = "pack", -- Retribution's voice, the same way
+		pancakevoice = "pack",     -- Pancake's voice, the same way
 		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / custom
 		-- text
 		dochat = true,
@@ -607,7 +609,7 @@ function playSound(file, pack)
 		return ok and played
 	end
 	-- (a multikill in the voice picked for them, if not the voice pack)
-	pack = pack or (SPECIAL.MULTI_FILE[file] and SPECIAL.multiPack()) or db.profile.soundpack
+	pack = pack or (SPECIAL.MULTI_FILE[file] and SPECIAL.multiPack()) or SPECIAL.ownVoice(file) or db.profile.soundpack
 	-- Packs with a few clips for one sound take them in turn
 	local turns = SPECIAL.ROTATION[pack] and SPECIAL.ROTATION[pack][file]
 	if turns then
@@ -794,6 +796,14 @@ do
 	-- The multikills can have a voice of their own (multivoice; "pack" = the voice pack)
 	SPECIAL.MULTI_FILE = {}
 	for _, f in ipairs(MULTI_SOUNDS) do SPECIAL.MULTI_FILE[f] = true end
+	-- Retribution and Pancake can have a voice of their own too (nil = the voice pack)
+	SPECIAL.OWN_VOICE = { ["retribution.ogg"] = "retributionvoice", ["pancake.ogg"] = "pancakevoice" }
+	function SPECIAL.ownVoice(file)
+		local key = SPECIAL.OWN_VOICE[file]
+		local v = key and db.profile[key]
+		if not v or v == "pack" or not PACK_FOLDER[v] then return nil end
+		return v
+	end
 	function SPECIAL.multiPack()
 		local v = db.profile.multivoice
 		if not v or v == "pack" or not PACK_FOLDER[v] then return db.profile.soundpack end

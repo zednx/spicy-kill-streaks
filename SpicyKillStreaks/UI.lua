@@ -491,6 +491,11 @@ local HUMILIATION = {
 local MULTIVOICE = { pack = "Same as the voice pack", male = "Male", female = "Female", sexy = "Sexy", baby = "Baby",
 	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer" }
 local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
+-- Retribution and Pancake in a voice of their own (retributionvoice / pancakevoice), as the multikills
+local OWN_VOICES = {
+	{ key = "retributionvoice", label = "Retribution in", file = "retribution.ogg" },
+	{ key = "pancakevoice", label = "Pancake in", file = "pancake.ogg" },
+}
 local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
 local CHANNEL_ORDER = { "Master", "SFX", "Dialog", "Music", "Ambience" }
@@ -1266,6 +1271,14 @@ sections[#sections + 1] = { id = "sound", label = "Voice", hint = "Voice, muting
 			S().playForced("humiliation")
 		end), 0.7)
 	c:more(button("Play it", sample("humiliation")), 0.3)
+	for _, o in ipairs(OWN_VOICES) do
+		c:more(dropdown(o.label, MULTIVOICE, MULTIVOICE_ORDER, function() return P()[o.key] or "pack" end,
+			function(v)
+				P()[o.key] = v
+				S().playForced(o.file)
+			end), 0.7)
+		c:more(button("Play it", function() S().playForced(o.file) end), 0.3)
+	end
 	c:more(dropdown("Sound channel", CHANNELS, CHANNEL_ORDER, function() return P().soundchannel end,
 		function(v) P().soundchannel = v end), 0.7)
 	c:more(gap(1), 0.3)
@@ -1348,6 +1361,11 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c:add(dropdown("When you die, play", HUMILIATION, HUMILIATION_ORDER, function() return P().humiliationvoice end,
 		function(v) P().humiliationvoice = v S().playForced("humiliation") end), 0.7)
 	c:add(button("Play it", sample("humiliation")), 0.3)
+	for _, o in ipairs(OWN_VOICES) do
+		c:add(dropdown(o.label, MULTIVOICE, MULTIVOICE_ORDER, function() return P()[o.key] or "pack" end,
+			function(v) P()[o.key] = v S().playForced(o.file) end), 0.7)
+		c:add(button("Play it", function() S().playForced(o.file) end), 0.3)
+	end
 	c:add(dropdown("Sound channel", CHANNELS, CHANNEL_ORDER, function() return P().soundchannel end,
 		function(v) P().soundchannel = v end), 0.5)
 	cards[#cards + 1] = c

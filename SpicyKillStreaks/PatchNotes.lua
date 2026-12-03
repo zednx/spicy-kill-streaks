@@ -11,6 +11,7 @@ ns.patchNotes = {
 			{ "Battlegrounds", "The match summary shows the result, score, time, honor, deaths and the scoreboard" },
 			{ "Battlegrounds", "Your favourite target and your nemesis of the match, your biggest multikill and longest life" },
 			{ "Battlegrounds", "Share the summary to your own party too" },
+			{ "Voice", "Pick a voice for Retribution and Pancake, as for multikills" },
 		},
 		fixed = {
 			{ "Battlegrounds", "A teammate finishing your target no longer counts as your killing blow" },

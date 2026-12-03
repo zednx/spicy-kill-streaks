@@ -9,6 +9,7 @@
   - the match's moments: your biggest multikill, your favourite target and your nemesis (the player you killed most, and who killed you most, in their class colours), your longest life and the team sizes
 - **Share to party:** the card also shares to your own party when you're in one inside the battleground. The shared line now includes the result, the time and the honor.
 - Anything the game hides or doesn't give is simply left off the card.
+- **Retribution and Pancake in a voice of your choice:** under Voice, like the multikills ("Same as the voice pack" by default).
 - **Fixed: battleground killing blows counted a teammate finishing your target.** The callouts, streaks and records now follow your own killing blows (in a test match: 5 counted, 5 on the scoreboard; it used to say 11).
 - **The flag voices are quieter again** (60% of their original volume, down from 80%).
 
