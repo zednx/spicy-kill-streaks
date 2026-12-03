@@ -5,9 +5,14 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.1.0", date = "2026-12-01",
+		version = "2.2.0", date = "2026-12-03",
 		new = {
 			{ "Sharing", "Your party's and guild's kills show both players in their class colours" },
+		},
+	},
+	{
+		version = "2.1.0", date = "2026-12-01",
+		new = {
 			{ "Callouts", "A Surprises switch: certain moments have a chance to trigger a bonus effect. Off in Classic" },
 		},
 		fixed = {

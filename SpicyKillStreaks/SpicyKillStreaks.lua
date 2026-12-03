@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.1.0"
+local VERSION = "2.2.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -2051,7 +2051,7 @@ end
 -- Since 1.0.0 a gank flag ("G" or "-") comes after the levels, before the GUID: the sender was
 -- sure it was a gank (they killed a player 10+ levels below, or one 10+ above killed them).
 -- Since 1.9.0 "B" there means big game (they killed a player 10+ levels above them).
--- Since 2.1.0 the classes come just before the GUID, "OURS:THEIRS" (class tokens, "" if not
+-- Since 2.2.0 the classes come just before the GUID, "OURS:THEIRS" (class tokens, "" if not
 -- known), so the feed can colour both names; older readers take fixed fields and the last one.
 function SPECIAL.classOf(guid)
 	if not usableString(guid) then return nil end
