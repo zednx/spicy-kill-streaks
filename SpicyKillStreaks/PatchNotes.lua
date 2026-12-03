@@ -12,6 +12,9 @@ ns.patchNotes = {
 			{ "Battlegrounds", "Your favourite target and your nemesis of the match, your biggest multikill and longest life" },
 			{ "Battlegrounds", "Share the summary to your own party too" },
 		},
+		fixed = {
+			{ "Battlegrounds", "The flag voices are quieter again" },
+		},
 	},
 	{
 		version = "2.2.0", date = "2026-12-03",
