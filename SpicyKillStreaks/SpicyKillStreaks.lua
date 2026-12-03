@@ -1658,7 +1658,9 @@ local function registerKill(victim, isDuel, notGank)
 	-- Retribution and First Blood (not for duels or tests; both remember state)
 	local retribution, firstBlood, comeback = false, false, false
 	if not isDuel and not testing then
-		retribution = SPECIAL.takeRetribution(victim) and profile.doretribution
+		local payback = SPECIAL.takeRetribution(victim)
+		retribution = payback and profile.doretribution
+		if payback then debugPrint("retribution:", retribution and "yes" or "a match, but Retribution is switched off", "- voice", profile.soundpack) end
 		comeback = not retribution and profile.docomeback and deathsBefore >= SPECIAL.MEAT_DEATHS
 		-- (A comeback leaves First Blood for the next kill)
 		firstBlood = not comeback and SPECIAL.firstOfDay() and profile.dofirstblood
