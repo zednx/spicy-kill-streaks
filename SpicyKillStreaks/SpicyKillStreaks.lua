@@ -1969,7 +1969,6 @@ local function sendAddonMessage(message, channel, target, isRetry)
 	-- Nothing is shared from battlegrounds and arenas: WoW Forever locks addon messages there for
 	-- the whole match anyway, and it would be spammy. They stay just for you.
 	if inBG or inArena then
-		debugPrint("sync: not sent from a battleground or arena:", (message:gsub("\t", " ")))
 		return false
 	end
 	local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, message, channel, target)
