@@ -6,28 +6,111 @@
 local root = arg[1] or "SpicyKillStreaks"
 local errors = {}
 -- Any unknown method/field on a fake object is a function returning another fake object.
+-- PREVIEW (tools/preview): the same fake API also records how things are drawn (anchors, sizes,
+-- colours, textures, text) so tools/preview can lay the UI out in a browser. The setters below
+-- only record; the getters that change answers (text widths, scale, alpha) do so in preview only.
+local PREVIEW = rawget(_G, "PREVIEW")
+OBJECTS = {}
+local objectCount = 0
+local function textWidth(self)
+  local text = tostring(self.__text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+  local size = self.__fontSize or 12
+  local factor = tostring(self.__font or ""):lower():find("bangers") and 0.42 or 0.55
+  return #text * size * factor
+end
+-- (preview) a frame's size from its anchors when it has none of its own: two points across
+local function anchoredSize(self, horizontal, depth)
+  depth = (depth or 0) + 1
+  if depth > 30 then return 0 end
+  local own = horizontal and self.__w or self.__h
+  if (horizontal and self.__wset) or (not horizontal and self.__hset) or self.__isRoot then return own end
+  local lo, hi
+  for _, p in ipairs(self.__points or {}) do
+    local rel = p.rel
+    if type(rel) == "string" then rel = rawget(_G, rel) end
+    rel = rel or self.__parent
+    local relSize = rel and anchoredSize(rel, horizontal, depth) or 0
+    local a, b = horizontal and "LEFT" or "TOP", horizontal and "RIGHT" or "BOTTOM"
+    local function at(pt) return pt:find(a) and 0 or pt:find(b) and relSize or relSize / 2 end
+    local off = horizontal and (p.x or 0) or -(p.y or 0)
+    local pos = at(p.relPoint or p.point) + off
+    if p.point:find(a) then lo = { rel = rel, pos = pos } elseif p.point:find(b) then hi = { rel = rel, pos = pos } end
+  end
+  if lo and hi and lo.rel == hi.rel then return math.max(0, hi.pos - lo.pos) end
+  return own
+end
 local function stub(name)
-  local o = { __name = name, __scripts = {}, __shown = false, __w = 100, __h = 100 }
+  objectCount = objectCount + 1
+  local o = { __name = name, __scripts = {}, __shown = false, __w = 100, __h = 100, __id = objectCount, __points = {} }
+  OBJECTS[#OBJECTS + 1] = o
   return setmetatable(o, { __call = function() return nil end, __index = function(t, k)
-    if k == "GetWidth" then return function(self) return self.__w end end
-    if k == "GetHeight" then return function(self) return self.__h end end
-    if k == "SetWidth" then return function(self, v) self.__w = v end end
-    if k == "SetHeight" then return function(self, v) self.__h = v end end
-    if k == "SetSize" then return function(self, w, h) self.__w, self.__h = w, h end end
+    -- recording, for tools/preview
+    if k == "SetPoint" then return function(self, point, a, b, c, d)
+      if type(a) == "number" then a, b, c, d = nil, nil, a, b end
+      if type(b) == "number" then b, c, d = nil, b, c end
+      table.insert(self.__points, { point = point, rel = a, relPoint = b or point, x = c or 0, y = d or 0 })
+    end end
+    if k == "ClearAllPoints" then return function(self) self.__points = {} end end
+    if k == "SetAllPoints" then return function(self, rel)
+      self.__points = { { point = "TOPLEFT", rel = rel, relPoint = "TOPLEFT", x = 0, y = 0 },
+        { point = "BOTTOMRIGHT", rel = rel, relPoint = "BOTTOMRIGHT", x = 0, y = 0 } }
+    end end
+    if k == "SetScale" then return function(self, v) self.__scale = v end end
+    if k == "SetAlpha" then return function(self, v) self.__alpha = v end end
+    if k == "SetColorTexture" then return function(self, r, g, b, a) self.__color, self.__tex, self.__grad = { r, g, b, a or 1 }, nil, nil end end
+    if k == "SetTexture" then return function(self, path) self.__tex, self.__color = path, nil end end
+    if k == "SetVertexColor" then return function(self, r, g, b, a) self.__vc = { r, g, b, a or 1 } end end
+    if k == "SetGradient" then return function(self, orient, c1, c2, ...)
+      if type(c1) == "table" and type(c2) == "table" then self.__grad = { orient, c1, c2 } else error("old SetGradient") end
+    end end
+    if k == "SetBlendMode" then return function(self, v) self.__blend = v end end
+    if k == "SetBackdrop" then return function(self, t) self.__backdrop = t end end
+    if k == "SetBackdropColor" then return function(self, r, g, b, a) self.__bdc = { r, g, b, a or 1 } end end
+    if k == "SetBackdropBorderColor" then return function(self, r, g, b, a) self.__bdb = { r, g, b, a or 1 } end end
+    if k == "SetTextColor" then return function(self, r, g, b, a) self.__tc = { r, g, b, a or 1 } end end
+    if k == "SetShadowOffset" then return function(self, x, y) self.__so = { x, y } end end
+    if k == "SetJustifyH" then return function(self, v) self.__jh = v end end
+    if k == "SetJustifyV" then return function(self, v) self.__jv = v end end
+    if k == "SetWordWrap" then return function(self, v) self.__ww = v end end
+    if k == "SetFrameLevel" then return function(self, v) self.__level = v end end
+    if k == "SetFrameStrata" then return function(self, v) self.__strata = v end end
+    if k == "SetDrawLayer" then return function(self, layer, sub) self.__layer, self.__sub = layer, sub end end
+    if k == "AddMaskTexture" then return function(self) self.__round = true end end
+    if k == "SetClipsChildren" then return function(self, v) self.__clip = v end end
+    if k == "SetEnabled" then return function(self, v) self.__disabled = not v end end
+    if k == "SetScrollChild" then return function(self, child) child.__scrollParent, self.__clip, self.__scrollChild = self, true, child end end
+    if k == "SetVerticalScroll" then return function(self, v) self.__vscroll = v end end
+    if PREVIEW then
+      if k == "GetScale" then return function(self) return self.__scale or 1 end end
+      if k == "GetAlpha" then return function(self) return self.__alpha or 1 end end
+      if k == "GetFrameLevel" then return function(self) return self.__level or 1 end end
+      if k == "GetStringWidth" or k == "GetTextWidth" or k == "GetUnboundedStringWidth" then return function(self) return textWidth(self) end end
+      if k == "GetStringHeight" then return function(self)
+        local size = self.__fontSize or 12
+        local w = textWidth(self)
+        local lines = (self.__wset and self.__w > 0 and self.__ww ~= false) and math.max(1, math.ceil(w / self.__w)) or 1
+        return lines * size * 1.2
+      end end
+    end
+    if k == "GetWidth" then return function(self) if PREVIEW then return anchoredSize(self, true) end return self.__w end end
+    if k == "GetHeight" then return function(self) if PREVIEW then return anchoredSize(self, false) end return self.__h end end
+    if k == "SetWidth" then return function(self, v) self.__w, self.__wset = v, true end end
+    if k == "SetHeight" then return function(self, v) self.__h, self.__hset = v, true end end
+    if k == "SetSize" then return function(self, w, h) self.__w, self.__h, self.__wset, self.__hset = w, h, true, true end end
     if k == "RegisterEvent" then return function(self, e) self.__events = self.__events or {}; self.__events[e] = true end end
     if k == "SetScript" then return function(self, n, f) self.__scripts[n] = f end end
     if k == "HookScript" then return function(self, n, f) self.__scripts[n] = f end end
     if k == "GetScript" then return function(self, n) return self.__scripts[n] end end
-    if k == "Show" then return function(self) self.__shown = true; if self.__scripts.OnShow then self.__scripts.OnShow(self) end end end
-    if k == "Hide" then return function(self) self.__shown = false end end
+    if k == "Show" then return function(self) self.__shown, self.__hid = true, nil; if self.__scripts.OnShow then self.__scripts.OnShow(self) end end end
+    if k == "Hide" then return function(self) self.__shown, self.__hid = false, true end end
     if k == "IsShown" or k == "IsVisible" then return function(self) return self.__shown end end
-    if k == "SetShown" then return function(self, v) self.__shown = v and true or false end end
+    if k == "SetShown" then return function(self, v) self.__shown = v and true or false; self.__hid = not v or nil end end
     if k == "GetText" then return function(self) return self.__text or "" end end
     -- (as in game: a font string without a font can't take text)
     if k == "SetText" then return function(self, v)
       if self.__name == "CreateFontString" and not self.__font and not self.__template then error("Font not set", 2) end
       self.__text = v end end
-    if k == "SetFont" then return function(self, path) self.__font = path return true end end
+    if k == "SetFont" then return function(self, path, size, flags) self.__font, self.__fontSize, self.__flags = path, size, flags return true end end
     if k == "SetFontObject" then return function(self, o) self.__font = o end end
     if k == "GetCenter" then return function() return 500, 400 end end
     if k == "GetTop" then return function() return 450 end end
@@ -55,7 +138,7 @@ local function stub(name)
     if k == "IsEnabled" then return function() return true end end
     if k == "GetFontString" or k == "GetNormalTexture" or k == "GetHighlightTexture" or k == "GetPushedTexture" or k == "GetDisabledTexture" or k == "GetCheckedTexture" or k == "GetThumbTexture" or k == "GetFontObject" or k == "GetScrollChild" then
       return function(self) self["__" .. k] = self["__" .. k] or stub(k); return self["__" .. k] end end
-    if type(k) == "string" and k:match("^Create") then return function(self, ...) local c = stub(k); c.__parent = self; if k == "CreateFontString" then c.__template = select(3, ...) end; if k == "CreateFontString" then FONTSTRINGS[#FONTSTRINGS + 1] = c end; return c end end
+    if type(k) == "string" and k:match("^Create") then return function(self, ...) local c = stub(k); c.__parent = self; if k == "CreateFontString" then c.__template = select(3, ...) end; if k == "CreateTexture" or k == "CreateFontString" then c.__layer = select(2, ...); c.__sub = select(4, ...) end; if k == "CreateFontString" then FONTSTRINGS[#FONTSTRINGS + 1] = c end; return c end end
     if type(k) == "string" and k:match("^%u") then return function() end end
     return nil
   end })
@@ -67,6 +150,8 @@ setmetatable(_G, { __index = function(t, k)
   end
 end })
 UIParent = stub("UIParent"); Minimap = stub("Minimap"); WorldFrame = stub("WorldFrame")
+UIParent.__w, UIParent.__h, UIParent.__wset, UIParent.__hset, UIParent.__isRoot = 1366, 768, true, true, true
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end
 GameTooltip = stub("GameTooltip")
 ALLFRAMES = {}
 FONTSTRINGS = {} -- every font string made, to find text shown on screen
@@ -185,6 +270,11 @@ step("older setup: the 1.0.0 setup opens once at login", function()
   assert(ns.core.db().global.setup1Done, "setup1Done not saved")
 end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
+-- tools/preview: logged in and set up; now draw a screen instead of running the tests
+if PREVIEW then
+  PREVIEW.run({ ns = ns, fire = fire, runTimers = runTimers })
+  return
+end
 step("minimap button made", function() assert(rawget(_G, "SpicyKillStreaksMinimapButton"), "no minimap button") end)
 step("/sks opens the new window", function() SlashCmdList.SPICYKILLSTREAKS(""); assert(rawget(_G, "SpicyKillStreaksWindow").__shown, "window not shown") end)
 step("the menu: pages grouped under headings", function()
@@ -815,6 +905,23 @@ step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills set
   local guild = shown("Party & guild")
   guild.__parent.__scripts.OnClick(guild.__parent)
   assert(P.sync.shareguild, "Party & guild didn't set sharing")
+  -- the Instances choices: there with sharing, hidden with Just me
+  local dungeons
+  for i = #FONTSTRINGS, 1, -1 do
+    local fs = FONTSTRINGS[i]
+    local card = fs.__parent
+    if fs.__text == "Dungeons" and card and card.__parent and card.__parent.__parent == rawget(_G, "SpicyKillStreaksSetup") then
+      dungeons = fs break
+    end
+  end
+  assert(dungeons, "no Dungeons choice in the setup")
+  dungeons.__parent.__scripts.OnClick(dungeons.__parent)
+  assert(P.sync.dungeonfeed, "the setup's Dungeons didn't switch it on")
+  dungeons.__parent.__scripts.OnClick(dungeons.__parent)
+  local me = shown("Nobody sees your kills, and you don't see anyone's.")
+  me.__parent.__scripts.OnClick(me.__parent)
+  assert(dungeons.__parent.__hid, "Dungeons should hide with Just me")
+  guild.__parent.__scripts.OnClick(guild.__parent)
   -- step 5: Kudos, on or off, with the real cards as a preview
   ns.ui.setupStep(5)
   assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 5 isn't Kudos")

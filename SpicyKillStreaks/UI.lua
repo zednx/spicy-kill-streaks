@@ -842,7 +842,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Settings window
 -- ---------------------------------------------------------------------------------------------
-local WIN_W, WIN_H = 940, 700   -- default size (it can be resized; the scale makes it a bit smaller)
+local WIN_W, WIN_H = 940, 760   -- default size (it can be resized; the scale makes it a bit smaller)
 local WIN_SCALE = 0.85
 local NAV_W = 200
 local HEADER_H = 58
@@ -2485,7 +2485,7 @@ local NAV_GROUPS_CLASSIC = {
 	{ nil, { "classic" } },
 	{ "MORE", { "records", "stats", "soundboard", "about" } },
 }
-local NAV_ROW, NAV_STEP, NAV_HEADER = 30, 32, 24
+local NAV_ROW, NAV_STEP, NAV_HEADER = 28, 30, 22
 
 -- Modern (everything) or Classic (just the announcer and kill streaks: voices and combat text).
 -- Classic switches the newer extras off; Modern puts them back to their defaults.
@@ -2643,11 +2643,11 @@ end
 local function buildWindow()
 	local saved = db().global.window
 	win = CreateFrame("Frame", "SpicyKillStreaksWindow", UIParent, "BackdropTemplate")
-	win:SetSize(saved.width or WIN_W, math.max(680, saved.height or WIN_H)) -- (older versions allowed 560)
+	win:SetSize(saved.width or WIN_W, math.max(720, saved.height or WIN_H)) -- (the menu needs 720; older versions allowed less)
 	win:SetScale(WIN_SCALE)
 	win:SetResizable(true)
-	if win.SetResizeBounds then win:SetResizeBounds(780, 680, 1600, 1200)
-	elseif win.SetMinResize then win:SetMinResize(780, 680) end
+	if win.SetResizeBounds then win:SetResizeBounds(780, 720, 1600, 1200)
+	elseif win.SetMinResize then win:SetMinResize(780, 720) end
 	if saved.point then win:SetPoint(saved.point, UIParent, saved.point, saved.x or 0, saved.y or 0) else win:SetPoint("CENTER") end
 	win:SetFrameStrata("HIGH")
 	win:SetToplevel(true)
@@ -3367,9 +3367,24 @@ STEPS[5] = {
 	hint = "Only players running Spicy Kill Streaks see anything. Just me shares nothing.",
 	build = function(page)
 		local options = BUNDLES.who.options
-		local cards = cardRow(page, #options, 10, 150, 210)
+		local cards = cardRow(page, #options, 0, 140, 210)
+		-- Instances: allies' kills on screen in dungeons and raids too (not with Just me)
+		local label = pageText(page, "|cffa89c90Allies' kills and deaths on screen in instances (they always show in chat)|r", 156,
+			"GameFontNormalSmall")
+		local instances = cardRow(page, 2, 176, 56, 220)
+		local INSTANCES = { { key = "dungeonfeed", title = "Dungeons" }, { key = "raidfeed", title = "Raids" } }
 		return function()
 			local picked = BUNDLES.who.get()
+			local sync = P().sync
+			local shown = picked ~= "me"
+			label:SetShown(shown)
+			for i, b in ipairs(instances) do
+				local inst = INSTANCES[i]
+				b:SetShown(shown)
+				setCard(b, { title = inst.title, badge = sync[inst.key] and "|cff5aff7aON|r" or "|cffa89c90OFF|r" }, sync[inst.key])
+				b.title:SetPoint("TOP", b, "TOP", 0, -20)
+				b:SetScript("OnClick", function() sync[inst.key] = not sync[inst.key] setup.refresh() end)
+			end
 			for i, b in ipairs(cards) do
 				local key, name = options[i][1], options[i][2]
 				setCard(b, { title = name, desc = BUNDLES.who.notes[key], badge = key == "guild" and "|cffffd100Recommended|r" or nil },

@@ -6,6 +6,8 @@
 - **Some peace for a session:** the minimap chilli's menu has **Just me**, **Party only** and **Guild only** for this session, and **Back to normal**. They limit what you share and what you see (kills, deaths, challenges, help requests) until you log out or /reload, without touching your settings.
 - **Quieter dungeons and raids:** in a dungeon or raid, your party's, guild's and friends' kills and deaths show only as a chat line: no combat text, sounds or Kudos cards. Your own callouts and effects are unchanged. The new **Instances** card under Sharing switches it back on for dungeons and raids separately.
 - **A friend's finished challenge** now also shows in chat when you have their chat feed on.
+- **The setup's sharing step** also asks about dungeons and raids (hidden with Just me).
+- **The settings window is a little taller by default**, so the menu fits with Patch notes at the bottom (it overlapped Sound board).
 - **The setup's Kudos step** plays the same live preview as the Kudos page by itself: a friend's kill, kudos for yours and a death, in turn.
 - **Snooze quiets everything but chat:** while snoozed there's no combat text, effects, Kudos or help cards, and no friends' kills on screen. Chat lines still come in, and previews and Test a kill still show.
 - **Fixed: a friend's challenge showed twice** when they're in your party and your guild (it came by both).
