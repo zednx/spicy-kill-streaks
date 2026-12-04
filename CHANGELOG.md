@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.4.0
+
+- **A new voice pack: Documentary.** A wildlife documentary narrator who calmly watches you hunt, then enjoys it far too much. It voices everything: the ranks, multikills, First Blood, Retribution, Pancake, ganks, deaths, Comeback, Big Game Hunter, Grudge, Nemesis, Avenged and duel wins.
+- Its lines show under the callouts, as Movie Trailer's and Zealot's do.
+- Wicked Sick, Holy Shit and Humiliation take turns through a few lines each, so long streaks don't repeat.
+
 ## v2.3.0
 
 - **A bigger battleground summary:** the end-of-match card is wider and shows a lot more:

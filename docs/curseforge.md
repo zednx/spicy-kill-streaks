@@ -57,7 +57,7 @@ Pick how you want to play in the quick setup, and switch any time.
 * **Kill streaks**: a callout for every kill in a row, from *Headshot* up to *Godlike*, each with its own sound and colour. Keep going for a few secrets…
 * **Multikills**: quick kills chain from *Double Kill* all the way to *Holy Shit!*
 * **Special callouts**: *First Blood*, *Retribution*, *Big Game Hunter*, comebacks, and a little shame for ganking greys.
-* **Voice packs**: Male, Female, Sexy, Baby, Flamboyant, Zealot and Movie Trailer. Give your multikills or your deaths a different voice, or add your own sound files.
+* **Voice packs**: Male, Female, Sexy, Baby, Flamboyant, Zealot, Movie Trailer and Documentary. Give your multikills or your deaths a different voice, or add your own sound files.
 * **Only your killing blows count**, not kills your group finishes.
 
 ### The look

@@ -1157,6 +1157,52 @@ step("trailer pack: its clips for Humiliation, Gank and Ganked take turns", func
   assert(ganked:find("^ganked%.ogg ganked2%.ogg ganked%.ogg$"), ganked)
   assert(humiliation:find("^humiliation%.ogg humiliation2%.ogg humiliation%.ogg$"), humiliation)
 end)
+step("nature pack: Wicked Sick, Holy Shit and Humiliation take turns; every rotating clip ships", function()
+  local P = ns.core.db().profile
+  local saved = { P.soundpack, P.dosound, P.humiliationvoice, P.multivoice, P.doscreen }
+  P.soundpack, P.dosound, P.humiliationvoice, P.multivoice = "nature", true, "pack", "pack"
+  ns.core.db().global.snoozeUntil = 0
+  P.mutebg, P.mutedungeon, P.muteraid = false, false, false
+  local played = {}
+  local oldPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  local function names(n, play)
+    played = {}
+    for _ = 1, n do play() end
+    for i, f in ipairs(played) do played[i] = f:match("([^\\]+)$") end
+    return table.concat(played, " ")
+  end
+  for k in pairs(ns.core.special.turn) do ns.core.special.turn[k] = nil end
+  local wicked = names(4, function() ns.core.playSound("whickedsick.ogg") end)
+  local holy = names(3, function() ns.core.playSound("holyshit.ogg") end)
+  local humiliation = names(5, ns.core.playHumiliation)
+  local oldPrint = print
+  P.doscreen, print = true, function() end
+  clearShown()
+  ns.core.announce("KILLING SPREE!", "rank", 2)
+  ns.core.announce("MEGA KILL!", "multi", 4)
+  print = oldPrint
+  local shown = {}
+  for _, f in ipairs(FONTSTRINGS) do if f.__text then shown[#shown + 1] = f.__text end end
+  shown = table.concat(shown, "|")
+  PlaySoundFile = oldPSF
+  P.soundpack, P.dosound, P.humiliationvoice, P.multivoice, P.doscreen = unpack(saved)
+  assert(shown:find("PLAYS WITH ITS FOOD.", 1, true) and shown:find("A FEEDING FRENZY! EXTRAORDINARY!", 1, true), shown)
+  assert(wicked == "whickedsick.ogg whickedsick2.ogg whickedsick3.ogg whickedsick.ogg", wicked)
+  assert(holy == "holyshit.ogg holyshit2.ogg holyshit.ogg", holy)
+  assert(humiliation == "humiliation.ogg humiliation2.ogg humiliation3.ogg humiliation4.ogg humiliation.ogg", humiliation)
+  -- every clip a pack takes turns through is in its folder
+  local soundDir = root .. "/sounds/"
+  for pack, sounds in pairs(ns.core.special.ROTATION) do
+    for _, clips in pairs(sounds) do
+      for _, clip in ipairs(clips) do
+        local fh = io.open(soundDir .. pack .. "/" .. clip, "rb")
+        assert(fh, "missing " .. pack .. "/" .. clip)
+        fh:close()
+      end
+    end
+  end
+end)
 step("gank line at most once a minute, Headshot and Ownage in between", function()
   local played = {}
   local old = PlaySoundFile

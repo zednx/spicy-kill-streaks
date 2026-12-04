@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.4.0", date = "2026-12-04",
+		summary = "A new voice pack: Documentary, a wildlife narrator who enjoys the hunt far too much.",
+		new = {
+			{ "Voice", "A nature documentary voice pack: pick Documentary under Voice" },
+		},
+	},
+	{
 		version = "2.3.0", date = "2026-12-03",
 		summary = "A bigger battleground summary.",
 		new = {
