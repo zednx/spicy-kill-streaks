@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.3.0"
+local VERSION = "2.4.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -22,7 +22,7 @@ local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- there falls back to sounds\
 -- "humiliation" only has humiliation (the default humiliation voice).
 local PACK_FOLDER = { male = "", female = "female\\", sexy = "sexy\\", baby = "baby\\", flamboyant = "flamboyant\\",
-	zealot = "zealot\\", trailer = "trailer\\", humiliation = "humiliation\\", custom = "custom\\" }
+	zealot = "zealot\\", trailer = "trailer\\", nature = "nature\\", humiliation = "humiliation\\", custom = "custom\\" }
 -- Files a voice pack does not ship; these are played from sounds\ instead
 local PACK_MISSING = {}
 
@@ -103,10 +103,10 @@ local defaults = {
 		soundchannel = "Master",
 		doprepare = false,
 		dodeathsound = true, -- "humiliation" when we die
-		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer
+		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer / nature
 		retributionvoice = "pack", -- Retribution's voice, the same way
 		pancakevoice = "pack",     -- Pancake's voice, the same way
-		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / custom
+		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / nature / custom
 		-- text
 		dochat = true,
 		doscreen = true,
@@ -694,7 +694,7 @@ SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 0.15
 -- With surprises on, a comeback is "Meat's back on the menu!", or one time in three for packs with
 -- a comeback line of their own:
 SPECIAL.MEAT, SPECIAL.MEAT_DEATHS, SPECIAL.MEAT_CHANCE = 995083, 3, 1 / 3
-SPECIAL.COMEBACK_PACKS = { zealot = true }
+SPECIAL.COMEBACK_PACKS = { zealot = true, nature = true }
 
 -- Voice packs that say something else get matching callout text (in rainbow letters)
 SPECIAL.PACK_TEXT = {
@@ -743,6 +743,24 @@ SPECIAL.PACK_TAUNTS = {
 		["MONSTER KILL!!!"] = "ALL WILL SING PRAISES OF THE MOST HIGH!",
 		["LUDICROUS KILL!!!"] = "MANUFACTURING GOD'S LIKENESS IS A SIN!",
 	},
+	-- (Wicked Sick and Holy Shit take turns through a few lines: no taunt, so it never mismatches)
+	nature = {
+		["HEADSHOT!"] = "THE FIRST KILL OF THE DAY. CLEAN. EFFICIENT.", ["FIRST BLOOD!"] = "AND SO, THE HUNT BEGINS.",
+		["OWNAGE!"] = "AND A SECOND. IT NEVER SAW THE TEETH COMING.",
+		["KILLING SPREE!"] = "OBSERVE AS THE HUNTER PLAYS WITH ITS FOOD.", ["RAMPAGE!"] = "AND NOW, THE SLAUGHTER BEGINS.",
+		["DOMINATING!"] = "THE HERD NO LONGER RUNS. THEY SIMPLY WAIT TO BE EATEN.",
+		["UNSTOPPABLE!"] = "NATURE HAS NO ANSWER TO THIS BUTCHERY. NONE AT ALL.",
+		["GODLIKE!"] = "TRULY, THE APEX PREDATOR. IT NO LONGER KILLS FOR FOOD. IT KILLS FOR JOY.",
+		["RETRIBUTION!"] = "THE HUNTED RETURNS. AND IT REMEMBERS.",
+		["GRUDGE SETTLED!"] = "OLD SCORES, SETTLED THE OLD-FASHIONED WAY.",
+		["NEMESIS SLAIN!"] = "AFTER MANY DEFEATS, THE PREY FINALLY BITES BACK.",
+		["BIG GAME HUNTER!"] = "A TINY CREATURE, FELLING A GIANT. REMARKABLE.",
+		["COMEBACK!"] = "LEFT FOR DEAD. YET HERE IT IS, HUNTING AGAIN.",
+		["DOUBLE KILL!"] = "TWO, IN A SINGLE POUNCE.", ["TRIPLE KILL!"] = "THREE. THE PACK IS THINNING.",
+		["MULTI KILL!"] = "REMARKABLE. IT HUNTS IN BULK.", ["MEGA KILL!"] = "A FEEDING FRENZY! EXTRAORDINARY!",
+		["ULTRA KILL!!!"] = "THIS IS NO LONGER HUNTING. THIS IS A MASSACRE!",
+		["MONSTER KILL!!!"] = "GOOD HEAVENS, IT'S TAKING THEM ALL!", ["LUDICROUS KILL!!!"] = "THE FOOD CHAIN HAS COLLAPSED!",
+	},
 }
 -- Moments only some packs have a line for (playSound returns false elsewhere, so the usual sound plays)
 SPECIAL.comebackSound, SPECIAL.duelWinSound, SPECIAL.avengedSound = "comeback.ogg", "duelwin.ogg", "avenged.ogg"
@@ -753,6 +771,11 @@ SPECIAL.ROTATION = {
 		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg" },
 		["gank.ogg"] = { "gank.ogg", "gank2.ogg", "gank3.ogg" },
 		["ganked.ogg"] = { "ganked.ogg", "ganked2.ogg" },
+	},
+	nature = {
+		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg" },
+		["whickedsick.ogg"] = { "whickedsick.ogg", "whickedsick2.ogg", "whickedsick3.ogg" },
+		["holyshit.ogg"] = { "holyshit.ogg", "holyshit2.ogg" },
 	},
 }
 SPECIAL.turn = {} -- pack .. sound -> the clip it played last
@@ -4533,7 +4556,8 @@ local function buildSetup()
 		"Choose the announcer. Click a voice to hear it.",
 		function(page, refreshers)
 			local packs = { { "male", "Male" }, { "female", "Female" }, { "sexy", "Sexy" }, { "baby", "Baby" },
-				{ "flamboyant", "Flamboyant" }, { "zealot", "Zealot" }, { "trailer", "Movie Trailer" } }
+				{ "flamboyant", "Flamboyant" }, { "zealot", "Zealot" }, { "trailer", "Movie Trailer" },
+				{ "nature", "Documentary" } }
 			local buttons = {}
 			for i, pack in ipairs(packs) do
 				local b = makeButton(page, pack[2], 100, function()

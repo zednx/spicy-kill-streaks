@@ -481,22 +481,23 @@ end
 -- Lists the settings use
 -- ---------------------------------------------------------------------------------------------
 local PACKS = { male = "Male", female = "Female", sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot",
-	trailer = "Movie Trailer" }
-local PACK_ORDER = { "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
+	trailer = "Movie Trailer", nature = "Documentary" }
+local PACK_ORDER = { "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature" }
 local HUMILIATION = {
 	humiliation = "Humiliation (classic)", pack = "Same as the voice pack", male = "Male", female = "Female",
-	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", custom = "Custom file",
+	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", nature = "Documentary",
+	custom = "Custom file",
 }
 -- The multikills' voice (multivoice): the voice pack's own, or another pack's
 local MULTIVOICE = { pack = "Same as the voice pack", male = "Male", female = "Female", sexy = "Sexy", baby = "Baby",
-	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer" }
-local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer" }
+	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", nature = "Documentary" }
+local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature" }
 -- Retribution and Pancake in a voice of their own (retributionvoice / pancakevoice), as the multikills
 local OWN_VOICES = {
 	{ key = "retributionvoice", label = "Retribution", file = "retribution.ogg" },
 	{ key = "pancakevoice", label = "Pancake", file = "pancake.ogg" },
 }
-local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "custom" }
+local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
 local CHANNEL_ORDER = { "Master", "SFX", "Dialog", "Music", "Ambience" }
 local SPARKLES = { mix = "Mix", star = "Stars", chilli = "Chillies", confetti = "Confetti" }
@@ -516,6 +517,7 @@ local VOICE_COMPLETE = "All features are fully voiced by this pack."
 local VOICE_SAMPLE = {
 	male = "KILLING SPREE!", female = "KILLING SPREE!", sexy = "KILLING SPREE!", baby = "KILLING SPREE!",
 	flamboyant = "HOMICIDAL!", zealot = "INSTRUMENT OF DEATH!", trailer = "THE BODY COUNT RISES!",
+	nature = "IT KILLS FOR JOY.",
 }
 local function voicePicker(onPick)
 	local f = CreateFrame("Frame", nil, UIParent)
@@ -3236,6 +3238,7 @@ local VOICE_INFO = {
 	{ key = "flamboyant", title = "Flamboyant", desc = "Fabulous, with rainbow callouts", sample = "HOMICIDAL!", rainbow = true },
 	{ key = "zealot", title = "Zealot", desc = "Holy-warrior taunts, as callouts too", sample = "INSTRUMENT OF DEATH!", sampleSize = 14 },
 	{ key = "trailer", title = "Movie Trailer", desc = "A narrator who slowly loses it", sample = "RAMPAGE!" },
+	{ key = "nature", title = "Documentary", desc = "A wildlife narrator who loves a kill", sample = "IT KILLS FOR JOY." },
 }
 STEPS[2] = {
 	title = "Pick a voice",
@@ -3243,7 +3246,7 @@ STEPS[2] = {
 	primary = "Next",
 	hint = "More voice settings (Humiliation, mute, snooze) are under Sound in /sks.",
 	build = function(page)
-		-- a row of four over a row of three
+		-- a row of four over a row of four
 		local cards = cardRow(page, 4, 0, 138, 190)
 		for _, b in ipairs(cardRow(page, #VOICE_INFO - 4, 152, 138, 190)) do cards[#cards + 1] = b end
 		return function()
