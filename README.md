@@ -81,6 +81,12 @@ Creature kills only count if you switch on **Count NPC kills too** (handy for tr
 
 Sharing with your party and guild is on by default, and the first-run setup says so with a box to untick. With sharing on, the addon sends your kills and deaths (victim, killer, streak, levels) as hidden addon messages to your party and/or guild; players without the addon see nothing. Sharing with friends (friends list and Battle.net friends on your realm and faction) is off unless you switch it on. Switch them all off on the Friends page and nothing leaves your game. Mute anyone with `/sks mute <name>`. See [SECURITY.md](SECURITY.md).
 
+## Support
+
+Spicy Kill Streaks is free, with no ads and no tracking. If it's made your games more fun, you can buy me a chilli:
+
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi6.png?v=6)](https://ko-fi.com/zednx)
+
 ## Credits and license
 
 - Made by **Spicy Bubbletea** (Horde, WoW Forever PvP). Feedback in game or on GitHub Issues.

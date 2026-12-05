@@ -113,6 +113,12 @@ Made by **Spicy Bubbletea** (Horde, WoW Forever PvP). Inspired by **dG KillShot*
 
 **Sounds and fonts:** the announcer voices are not covered by the GPL. They belong to their owners (the Unreal Tournament announcers are © Epic Games) and are included as they were in dG KillShot; `sounds/CREDITS.txt` lists where each comes from, and rights holders can ask for removal on GitHub. The combat text fonts are from Google Fonts under the SIL Open Font License 1.1 and the Apache License 2.0, with their licences in `Media/Fonts`. Emoji are Twemoji (CC-BY 4.0).
 
+## Support
+
+Free, no ads, no tracking. If it's made your games more fun, you can buy me a chilli:
+
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi6.png?v=6)](https://ko-fi.com/zednx)
+
 ## Feedback
 
 Message **Spicy Bubbletea** in game (Horde, WoW Forever PvP) or open a GitHub issue. A `/sks debug` log helps with bugs. Happy hunting! 🌶️

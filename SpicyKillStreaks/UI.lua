@@ -2394,6 +2394,11 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 	c:add(para("Ideas, bugs, or a kill you're proud of? I'd love to hear it.", 13), 1)
 	cards[#cards + 1] = c
 
+	c = newCard("Support")
+	c:add(para("Free, no ads, no tracking. Enjoying it? You can buy me a chilli:", 13), 1)
+	c:add(para("|cffff7733ko-fi.com/zednx|r", 14), 1)
+	cards[#cards + 1] = c
+
 	c = newCard("Feedback and bugs")
 	for _, line in ipairs({
 		{ "In game", "Send Spicy Bubbletea a message (Horde)." },
