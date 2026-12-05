@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.4.1
+
+- **Join the Discord:** the About page links to the new Discord server (releases, help, ideas, and #kill-feed to show off your kills) and to Ko-fi. Click a link and press Ctrl+C to copy it.
+
 ## v2.4.0
 
 - **A new voice pack: Documentary.** A wildlife documentary narrator who calmly watches you hunt, then enjoys it far too much. It voices everything: the ranks, multikills, First Blood, Retribution, Pancake, ganks, deaths, Comeback, Big Game Hunter, Grudge, Nemesis, Avenged and duel wins.

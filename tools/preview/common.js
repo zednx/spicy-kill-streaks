@@ -362,6 +362,19 @@ function layout() {
       if (o.bdc) el.style.background = css(o.bdc);
       const edge = (o.backdrop && o.backdrop.edgeSize) || 0;
       if (edge && o.bdb) el.style.border = `${edge * scaleOf(o)}px solid ${css(o.bdb)}`;
+      // A text box's own text (edit boxes), one line from the left
+      if (o.text && o.font) {
+        const t = document.createElement('div');
+        t.className = 't';
+        styleText(t, o, fontOf(o));
+        t.style.whiteSpace = 'pre';
+        t.style.overflow = 'hidden';
+        t.style.position = 'absolute';
+        t.style.left = (8 * scaleOf(o)) + 'px'; t.style.right = '0';
+        t.style.top = '50%'; t.style.transform = 'translateY(-50%)';
+        t.innerHTML = textHtml(o.text, fontOf(o).size);
+        el.appendChild(t);
+      }
     } else if (o.name === 'CreateTexture') {
       if (o.round) el.style.borderRadius = '50%';
       if (o.blend === 'ADD') el.style.mixBlendMode = 'screen';

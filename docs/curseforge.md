@@ -115,6 +115,8 @@ Made by **Spicy Bubbletea** (Horde, WoW Forever PvP). Inspired by **dG KillShot*
 
 ## Support
 
+Come say hi on the **[Discord](https://discord.gg/BUYXTCjXYy)**: new releases, help, ideas, and a feed to show off your kills.
+
 Free, no ads, no tracking. If it's made your games more fun, you can buy me a chilli:
 
 [![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi6.png?v=6)](https://ko-fi.com/zednx)

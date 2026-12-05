@@ -83,6 +83,8 @@ Sharing with your party and guild is on by default, and the first-run setup says
 
 ## Support
 
+Come say hi on the **[Discord](https://discord.gg/BUYXTCjXYy)**: new releases, help, ideas, and a feed to show off your kills.
+
 Spicy Kill Streaks is free, with no ads and no tracking. If it's made your games more fun, you can buy me a chilli:
 
 [![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi6.png?v=6)](https://ko-fi.com/zednx)

@@ -2396,13 +2396,44 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 	c:add(para("Ideas, bugs, or a kill you're proud of? I'd love to hear it.", 13), 1)
 	cards[#cards + 1] = c
 
-	c = newCard("Support")
-	c:add(para("Free, no ads, no tracking. Enjoying it? You can buy me a chilli:", 13), 1)
-	c:add(para("|cffff7733ko-fi.com/zednx|r", 14), 1)
+	c = newCard("Discord and support")
+	-- A link in a box: click it and it's selected, ready for Ctrl+C (the game can't open links)
+	local function linkBox(url)
+		local f = CreateFrame("Frame", nil, UIParent)
+		local e = CreateFrame("EditBox", nil, f, "BackdropTemplate")
+		paint(e, COLORS.field, 1)
+		e:SetPoint("TOPLEFT")
+		e:SetPoint("TOPRIGHT")
+		e:SetHeight(26)
+		e:SetAutoFocus(false)
+		font(e, 13)
+		e:SetTextColor(1, 0.47, 0.2)
+		e:SetTextInsets(8, 8, 0, 0)
+		e:SetText(url)
+		e:SetCursorPosition(0)
+		e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+		e:SetScript("OnMouseUp", function(self) self:SetFocus() self:HighlightText() end)
+		e:SetScript("OnTextChanged", function(self, user) if user then self:SetText(url) self:HighlightText() end end)
+		e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+		return { frame = f, height = 30 }
+	end
+	for _, line in ipairs({
+		{ "Discord", "https://discord.gg/BUYXTCjXYy", "Releases, help, ideas, and a feed to show off your kills." },
+		{ "Ko-fi", "https://ko-fi.com/zednx", "Free, no ads, no tracking. Enjoying it? Buy me a chilli." },
+	}) do
+		c:add(para("|cffffd100" .. line[1] .. "|r", 13), 0.18)
+		c:add(linkBox(line[2]), 0.5)
+		c:add(para("", 13), 0.32)
+		c:add(para("", 13), 0.18)
+		c:add(para(line[3], 12, COLORS.muted), 0.82)
+	end
+	c:add(para("Click a link, then Ctrl+C to copy it.", 12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Feedback and bugs")
 	for _, line in ipairs({
+		{ "Discord", "Post in #sks-bugs or #sks-ideas on the Discord." },
 		{ "In game", "Send Spicy Bubbletea a message (Horde)." },
 		{ "GitHub", "github.com/zednx/spicy-kill-streaks (Issues)" },
 		{ "Bugs", "Open the Debug log at the top, then Select all, Ctrl+C, and send it along." },

@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.4.1", date = "2026-12-05",
+		summary = "Join the Discord.",
+		new = {
+			{ "About", "Links to the new Discord and to Ko-fi, ready to copy" },
+		},
+	},
+	{
 		version = "2.4.0", date = "2026-12-04",
 		summary = "A new voice pack: Documentary, a wildlife narrator who enjoys the hunt far too much.",
 		new = {
