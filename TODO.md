@@ -84,8 +84,5 @@ Forever; addon whispers aren't tested there yet.
 
 ### Planned features: tracked as GitHub issues
 
-- [#1 Share with friends (friends list and Battle.net), with a per-friend list](https://github.com/zednx/spicy-kill-streaks/issues/1)
 - [#2 DaylightUI theme](https://github.com/zednx/spicy-kill-streaks/issues/2)
-- [#3 KOS / Nemesis list](https://github.com/zednx/spicy-kill-streaks/issues/3)
-- [#4 Flag sounds in capture-the-flag battlegrounds](https://github.com/zednx/spicy-kill-streaks/issues/4)
 - [#5 Spicy Kill Streaks Theme (DaylightUI Plugin)](https://github.com/zednx/spicy-kill-streaks/issues/5)
