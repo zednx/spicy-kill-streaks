@@ -9,6 +9,7 @@ ns.patchNotes = {
 		summary = "Battleground killing blows count again.",
 		fixed = {
 			{ "Battlegrounds", "2.4.2 counted none of your killing blows: they count again" },
+			{ "Deaths", "A priest's Spirit of Redemption counts as one death, not two" },
 		},
 	},
 	{

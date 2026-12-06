@@ -3,6 +3,7 @@
 ## v2.4.3
 
 - **Battlegrounds:** fixed 2.4.2 counting none of your killing blows. Its new check on your group compared a value the game hides in battlegrounds, which stopped your target from being remembered.
+- **Spirit of Redemption:** a priest's death that turns into the spirit counts as one death, not two.
 
 ## v2.4.2
 

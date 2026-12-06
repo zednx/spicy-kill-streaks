@@ -2067,6 +2067,27 @@ step("big game hunter: a player 10+ levels above us", function()
 end)
 step("debug log window", function() ns.core.debugLog.setEnabled(true); ns.core.debugLog.add("hello"); ns.core.debugLog.setEnabled(false) end)
 step("/sks minimap hides", function() ns.core.db().global.minimap.hide = false; SlashCmdList.SPICYKILLSTREAKS("minimap"); assert(ns.core.db().global.minimap.hide) end)
+step("a priest's Spirit of Redemption is one death", function()
+  local saved = { IsInInstance, UnitIsDeadOrGhost, rawget(_G, "C_UnitAuras") }
+  IsInInstance = function() return false, "none" end
+  local dead, spirit = true, false
+  UnitIsDeadOrGhost = function() return dead end
+  C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if spirit and id == 27827 then return { spellId = id } end end }
+  local function deaths() local _, d = ns.core.streak() return d end
+  local before = deaths()
+  fire("PLAYER_DEAD")
+  for _ = 1, 6 do runTimers() end
+  -- the spirit: "alive", then dead again when it fades
+  dead, spirit = false, true
+  fire("PLAYER_ALIVE"); fire("PLAYER_UNGHOST")
+  dead, spirit = true, false
+  fire("PLAYER_DEAD")
+  for _ = 1, 6 do runTimers() end
+  assert(deaths() == before + 1, "Spirit of Redemption counted " .. (deaths() - before) .. " deaths")
+  dead = false
+  fire("PLAYER_UNGHOST")
+  IsInInstance, UnitIsDeadOrGhost, C_UnitAuras = saved[1], saved[2], saved[3]
+end)
 step("settings always open: /sks, /sks options, and again after a failed build", function()
   local win = rawget(_G, "SpicyKillStreaksWindow")
   win:Hide()

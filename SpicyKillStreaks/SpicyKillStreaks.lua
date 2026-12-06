@@ -3871,12 +3871,32 @@ local deathPending = false
 -- warlock's pet out): a second one before we're alive again is ignored. (Alive again: PLAYER_ALIVE
 -- after a resurrection, or PLAYER_UNGHOST; releasing to a ghost also sends PLAYER_ALIVE, but we
 -- are still dead or a ghost then.)
-function events.PLAYER_ALIVE()
-	local ok, dead = pcall(UnitIsDeadOrGhost, "player")
-	if ok and not isSecret(dead) and not dead then SPECIAL.deathCounted = nil end
+-- A priest's Spirit of Redemption: the game says we died, then that we're alive (as the spirit),
+-- then that we died again when the spirit fades. That's one death: while the spirit is up we
+-- aren't alive again.
+SPECIAL.SPIRIT_IDS = { 27827, 215769 }
+function SPECIAL.inSpirit()
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
+	for _, id in ipairs(SPECIAL.SPIRIT_IDS) do
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+		if ok and aura ~= nil and not isSecret(aura) then return true end
+	end
+	return false
+end
+function SPECIAL.aliveAgain()
+	if SPECIAL.inSpirit() then
+		debugPrint("death: alive as Spirit of Redemption: still the same death")
+		return
+	end
+	SPECIAL.deathCounted = nil
 	SPECIAL.matchAlive()
 end
-function events.PLAYER_UNGHOST() SPECIAL.deathCounted = nil; SPECIAL.matchAlive() end
+
+function events.PLAYER_ALIVE()
+	local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+	if ok and not isSecret(dead) and not dead then SPECIAL.aliveAgain() else SPECIAL.matchAlive() end
+end
+function events.PLAYER_UNGHOST() SPECIAL.aliveAgain() end
 
 function events.PLAYER_DEAD()
 	-- Timing for the battleground guess (SPECIAL.CONFIRM_WAIT): how long after our target cleared
