@@ -1328,6 +1328,15 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   -- can't tell: counted, whether or not a group member was on our target too (never miss a kill)
   clock = clock + 10; target("Fourteenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 5, "a kill the game won't attribute wasn't counted (group member on it too)")
+  -- in a battleground the game hides the party's answers too: comparing them is an error there,
+  -- and must not stop our target from being remembered (2.4.2 counted no kills because of it)
+  partyOnTarget = SECRET
+  local savedEq = getmetatable(SECRET)
+  setmetatable(SECRET, { __eq = function() error("compared a secret") end })
+  clock = clock + 10; target("Hidden"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 6, "a kill wasn't counted when the party's answers are hidden: " .. tostring(sp.hiddenCount))
+  setmetatable(SECRET, savedEq)
+  sp.hiddenCount = 5
   partyOnTarget = false
   clock = clock + 10; target("Fifteenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")

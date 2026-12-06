@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.4.2"
+local VERSION = "2.4.3"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3452,21 +3452,29 @@ function SPECIAL.noteTargetAlive()
 		end
 	end)
 	if ok and usableString(name) then
-		SPECIAL.targetAlive = { name = name, at = GetTime(), shared = SPECIAL.groupOnTarget() }
+		-- (the target is remembered first: nothing after this may stop that)
+		SPECIAL.targetAlive = { name = name, at = GetTime() }
+		local okShared, shared = pcall(SPECIAL.groupOnTarget)
+		SPECIAL.targetAlive.shared = okShared and shared or false
 	end
 end
 
 -- Is someone in our party (our group of five in a battleground) targeting our target too?
 function SPECIAL.groupOnTarget()
-	for i = 1, 4 do
-		local ok, same = pcall(function()
+	-- (all inside pcall, and the secret check before any comparison: in a battleground the game
+	-- hides these answers, and comparing a hidden value is an error)
+	local ok, shared = pcall(function()
+		for i = 1, 4 do
 			local unit = "party" .. i
-			if not UnitExists(unit) then return false end
-			return UnitIsUnit(unit .. "target", "target")
-		end)
-		if ok and same == true and not isSecret(same) then return true end
-	end
-	return false
+			local exists = UnitExists(unit)
+			if not isSecret(exists) and exists then
+				local same = UnitIsUnit(unit .. "target", "target")
+				if not isSecret(same) and same == true then return true end
+			end
+		end
+		return false
+	end)
+	return ok and shared == true
 end
 
 -- A hidden killing blow's attacker token: us (true), someone else (false), or can't tell (nil)

@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.4.3
+
+- **Battlegrounds:** fixed 2.4.2 counting none of your killing blows. Its new check on your group compared a value the game hides in battlegrounds, which stopped your target from being remembered.
+
 ## v2.4.2
 
 - **Battlegrounds:** a killing blow by someone in your group on an enemy you were both hitting no longer counts as yours too, when the game can tell whose it was. (Your own and your group's killing blows look the same at first glance, so both of you were getting it.) When the game won't say, it still counts: a kill is never missed.

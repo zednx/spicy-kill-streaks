@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.4.3", date = "2026-12-06",
+		summary = "Battleground killing blows count again.",
+		fixed = {
+			{ "Battlegrounds", "2.4.2 counted none of your killing blows: they count again" },
+		},
+	},
+	{
 		version = "2.4.2", date = "2026-12-06",
 		summary = "Battleground kills you share with a friend are counted once.",
 		fixed = {
