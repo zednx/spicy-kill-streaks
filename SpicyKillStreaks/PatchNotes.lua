@@ -5,18 +5,11 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.4.3", date = "2026-12-06",
-		summary = "Battleground killing blows count again.",
-		fixed = {
-			{ "Battlegrounds", "2.4.2 counted none of your killing blows: they count again" },
-			{ "Deaths", "A priest's Spirit of Redemption counts as one death, not two" },
-		},
-	},
-	{
 		version = "2.4.2", date = "2026-12-06",
-		summary = "Battleground kills you share with a friend are counted once.",
+		summary = "Battleground kills you share with a friend are counted once, and Spirit of Redemption is one death.",
 		fixed = {
 			{ "Battlegrounds", "A group member's killing blow on an enemy you were both on no longer counts as yours too (when the game can tell)" },
+			{ "Deaths", "A priest's Spirit of Redemption counts as one death, not two" },
 		},
 	},
 	{
