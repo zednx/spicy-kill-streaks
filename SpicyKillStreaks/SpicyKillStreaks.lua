@@ -3439,8 +3439,8 @@ end
 -- died: the client clears a target the moment it dies, so that target disappearing within half a
 -- second of the killing blow names the victim. Misses kills on enemies we weren't targeting. A
 -- group member's killing blow also comes with a unit token: SPECIAL.attackerIsUs tells them apart
--- when the game lets it, and otherwise a kill on a target someone in our group was also on isn't
--- claimed (it was as likely theirs; their own addon counts it if so).
+-- when the game lets it. When it doesn't, the kill is counted (a friend on the same target may
+-- count it too: better than missing kills).
 SPECIAL.TARGET_FRESH = 1.5  -- seconds: the target must have been seen alive this recently
 SPECIAL.LOST_WINDOW = 0.5   -- seconds between the killing blow and our target disappearing
 -- Our target, an enemy player, last seen alive: { name, at = GetTime() }
@@ -3538,9 +3538,9 @@ function SPECIAL.hiddenKillCounts()
 			return
 		end
 		if SPECIAL.lastAttackerIsUs == nil and lost.shared then
-			debugPrint("bg guess: skipped, someone in our group was also on", lost.name,
-				"and the game won't say whose killing blow it was")
-			return
+			-- Could be theirs: the game won't say. Counted anyway (missing a kill is worse).
+			debugPrint("bg guess: someone in our group was also on", lost.name,
+				"and the game won't say whose killing blow it was - counted anyway")
 		end
 		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
 		debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name,

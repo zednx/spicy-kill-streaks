@@ -8,7 +8,7 @@ ns.patchNotes = {
 		version = "2.4.2", date = "2026-12-06",
 		summary = "Battleground kills you share with a friend are counted once.",
 		fixed = {
-			{ "Battlegrounds", "A group member's killing blow on an enemy you were both on no longer counts as yours too" },
+			{ "Battlegrounds", "A group member's killing blow on an enemy you were both on no longer counts as yours too (when the game can tell)" },
 		},
 	},
 	{

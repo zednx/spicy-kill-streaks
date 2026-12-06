@@ -2,7 +2,7 @@
 
 ## v2.4.2
 
-- **Battlegrounds:** a killing blow by someone in your group on an enemy you were both hitting no longer counts as yours too. The game marks your own and your group's killing blows the same way, so both of you were getting it. Now the addon asks the game whose it was, and when the game won't say, it leaves a kill alone if someone in your group was on that enemy too.
+- **Battlegrounds:** a killing blow by someone in your group on an enemy you were both hitting no longer counts as yours too, when the game can tell whose it was. (Your own and your group's killing blows look the same at first glance, so both of you were getting it.) When the game won't say, it still counts: a kill is never missed.
 
 ## v2.4.1
 

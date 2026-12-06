@@ -1317,7 +1317,6 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   isUs = true
   clock = clock + 10; target("Thirteenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 4, "our kill (UnitIsUnit says it's us) not counted")
-  -- can't tell: not claimed when a group member was on our target too, counted otherwise
   local partyOnTarget = true
   UnitIsUnit = function(a, b)
     if a == SECRET then return SECRET end
@@ -1326,11 +1325,12 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   end
   local savedExists = UnitExists
   UnitExists = function(u) return (u == "target" and hasTarget) or u == "party1" end
+  -- can't tell: counted, whether or not a group member was on our target too (never miss a kill)
   clock = clock + 10; target("Fourteenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
-  assert(sp.hiddenCount == 4, "claimed a kill on a target our group member was also on")
+  assert(sp.hiddenCount == 5, "a kill the game won't attribute wasn't counted (group member on it too)")
   partyOnTarget = false
   clock = clock + 10; target("Fifteenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
-  assert(sp.hiddenCount == 5, "a kill no one else in our group was on wasn't counted")
+  assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
