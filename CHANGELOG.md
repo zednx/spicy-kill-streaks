@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.4.2
+
+- **Battlegrounds:** a killing blow by someone in your group on an enemy you were both hitting no longer counts as yours too. The game marks your own and your group's killing blows the same way, so both of you were getting it. Now the addon asks the game whose it was, and when the game won't say, it leaves a kill alone if someone in your group was on that enemy too.
+
 ## v2.4.1
 
 - **Join the Discord:** the About page links to the new Discord server (releases, help, ideas, and #kill-feed to show off your kills) and to Ko-fi. Click a link and press Ctrl+C to copy it.

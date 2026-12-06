@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.4.1"
+local VERSION = "2.4.2"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -3437,8 +3437,10 @@ end
 -- party's. It counts as ours (a best guess, on by default and switchable: dobgguess) when we are
 -- alive and in combat and our target, an enemy player we saw alive a moment ago, is the one who
 -- died: the client clears a target the moment it dies, so that target disappearing within half a
--- second of the killing blow names the victim. Misses kills on enemies we weren't targeting; a
--- party member's killing blow on our own target still counts (they can't be told apart).
+-- second of the killing blow names the victim. Misses kills on enemies we weren't targeting. A
+-- group member's killing blow also comes with a unit token: SPECIAL.attackerIsUs tells them apart
+-- when the game lets it, and otherwise a kill on a target someone in our group was also on isn't
+-- claimed (it was as likely theirs; their own addon counts it if so).
 SPECIAL.TARGET_FRESH = 1.5  -- seconds: the target must have been seen alive this recently
 SPECIAL.LOST_WINDOW = 0.5   -- seconds between the killing blow and our target disappearing
 -- Our target, an enemy player, last seen alive: { name, at = GetTime() }
@@ -3449,7 +3451,39 @@ function SPECIAL.noteTargetAlive()
 			return GetUnitName("target", true)
 		end
 	end)
-	if ok and usableString(name) then SPECIAL.targetAlive = { name = name, at = GetTime() } end
+	if ok and usableString(name) then
+		SPECIAL.targetAlive = { name = name, at = GetTime(), shared = SPECIAL.groupOnTarget() }
+	end
+end
+
+-- Is someone in our party (our group of five in a battleground) targeting our target too?
+function SPECIAL.groupOnTarget()
+	for i = 1, 4 do
+		local ok, same = pcall(function()
+			local unit = "party" .. i
+			if not UnitExists(unit) then return false end
+			return UnitIsUnit(unit .. "target", "target")
+		end)
+		if ok and same == true and not isSecret(same) then return true end
+	end
+	return false
+end
+
+-- A hidden killing blow's attacker token: us (true), someone else (false), or can't tell (nil)
+function SPECIAL.attackerIsUs(tok)
+	if tok == nil then return false end
+	if not isSecret(tok) and type(tok) == "string" then
+		return tok == "player" or tok == "pet" or tok == "vehicle"
+	end
+	local function same(unit)
+		local ok, v = pcall(UnitIsUnit, tok, unit)
+		if not ok or isSecret(v) or type(v) ~= "boolean" then return nil end
+		return v
+	end
+	local me, pet = same("player"), same("pet")
+	if me or pet then return true end
+	if me == false and pet ~= nil then return false end
+	return nil
 end
 
 -- Debug: what we can see of our target right now, each value readable or <secret>
@@ -3477,7 +3511,7 @@ function SPECIAL.noteTargetLost()
 		return UnitIsDeadOrGhost("target") and GetUnitName("target", true) == alive.name
 	end)
 	if not ok or not gone then return end
-	SPECIAL.targetLost = { name = alive.name, at = GetTime() }
+	SPECIAL.targetLost = { name = alive.name, at = GetTime(), shared = alive.shared }
 	SPECIAL.lastTargetClear = SPECIAL.targetLost
 	SPECIAL.targetAlive = nil
 	debugPrint("bg guess: our target", alive.name, "just disappeared")
@@ -3501,6 +3535,11 @@ function SPECIAL.hiddenKillCounts()
 		if not ok or isSecret(dead) or dead then
 			debugPrint("bg guess: skipped, we died as our target", lost.name, "disappeared (it was our death, not theirs)",
 				string.format("- checked %d ms after the target cleared", math.floor((GetTime() - lost.at) * 1000 + 0.5)))
+			return
+		end
+		if SPECIAL.lastAttackerIsUs == nil and lost.shared then
+			debugPrint("bg guess: skipped, someone in our group was also on", lost.name,
+				"and the game won't say whose killing blow it was")
 			return
 		end
 		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
@@ -3696,10 +3735,22 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
 			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
-		else
-			debugPrint("hidden killing blow: ours?", SPECIAL.lastAttackerToken)
-			SPECIAL.hiddenKill()
+			return
 		end
+		local us = nil -- (not "okTok and ... or nil": that would turn false into nil)
+		if okTok then us = SPECIAL.attackerIsUs(tok) end
+		SPECIAL.lastAttackerIsUs = us
+		if debugOn and okTok then
+			local okSame, sameV = pcall(UnitIsUnit, tok, "player")
+			debugPrint("probe: attacker token", isSecret(tok) and "<secret>" or tostring(tok),
+				"- is us:", not okSame and "error" or isSecret(sameV) and "<secret>" or tostring(sameV))
+		end
+		if us == false then
+			debugPrint("hidden killing blow: a group member's (the game says the attacker isn't us)")
+			return
+		end
+		debugPrint("hidden killing blow:", us and "ours (the game says so)" or "ours?", SPECIAL.lastAttackerToken)
+		SPECIAL.hiddenKill()
 		return
 	end
 	debugPrint("PARTY_KILL attacker", attackerGUID, isOurs(attackerGUID) and "(us)" or "(someone else)", "target", targetGUID)
