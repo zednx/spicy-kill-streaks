@@ -2088,6 +2088,50 @@ step("a priest's Spirit of Redemption is one death", function()
   fire("PLAYER_UNGHOST")
   IsInInstance, UnitIsDeadOrGhost, C_UnitAuras = saved[1], saved[2], saved[3]
 end)
+step("lowbie spam limit: 3 ganks shared, then a bundle of levels every 5 minutes", function()
+  local sp, P = ns.core.special, ns.core.db().profile
+  local sent = {}
+  local oldSend, oldTime = C_ChatInfo.SendAddonMessage, GetTime
+  local clock = 1000
+  GetTime = function() return clock end
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = m return 0 end
+  P.sync.shareguild, P.sync.limitganks = true, true
+  sp.gankShares, sp.gankHold = nil, nil
+  for i = 1, 3 do sp.registerGank("Lowbie" .. i); clock = clock + 10; runTimers() end
+  sp.registerGank("Lowbie4"); sp.registerGank("Lowbie5") -- (the 5 minutes haven't passed: no runTimers)
+  local kills, bundles = 0, {}
+  for _, m in ipairs(sent) do
+    if m:find("^K\t") then kills = kills + 1 elseif m:find("^Y\t") then bundles[#bundles + 1] = m end
+  end
+  assert(kills == 3 and #bundles == 0, "sent " .. kills .. " kills before the limit")
+  local said = table.concat(printed, "\n")
+  assert(said:find("Lowbie spree! Your ganks are now shared once every 5 minutes"), "no rate limit line")
+  assert(sp.gankHold and #sp.gankHold.levels == 2, "the 4th and 5th weren't held")
+  runTimers(); runTimers() -- the 5 minutes pass: the bundle goes out
+  for _, m in ipairs(sent) do if m:find("^Y\t") then bundles[#bundles + 1] = m end end
+  assert(#bundles == 1 and bundles[1]:find("^Y\t[%d.]+\t2\t0,0\tPlayer"), tostring(bundles[1]))
+  runTimers() -- a quiet 5 minutes: the limit ends
+  assert(sp.gankHold == nil, "the limit didn't end")
+  -- off: every gank is shared
+  P.sync.limitganks = false
+  local before = #sent
+  for i = 1, 5 do sp.registerGank("Lowbie" .. i); runTimers() end
+  assert(#sent == before + 5, "the switch didn't turn the limit off")
+  P.sync.limitganks = true
+  -- a friend's bundle: levels only, and a youngling line
+  local n = #printed
+  local oldFeed = P.sync.guild.feed
+  P.sync.guild.feed = true
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "Y", "2.5.0", "3", "12,9,-1", "Player-1-0005" }, "\t"), "GUILD", "Panda-Realm")
+  local line = printed[#printed] or ""
+  assert(#printed > n and line:find("Panda.* ganked 3 lowbies %(levels 12, 9, %?%?%)%. "), line)
+  -- junk is dropped
+  n = #printed
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "Y", "2.5.0", "x", "|cff", "Player-1-0006" }, "\t"), "GUILD", "Carl-Realm")
+  assert(#printed == n, "a broken bundle was shown")
+  P.sync.guild.feed = oldFeed
+  C_ChatInfo.SendAddonMessage, GetTime = oldSend, oldTime
+end)
 step("settings always open: /sks, /sks options, and again after a failed build", function()
   local win = rawget(_G, "SpicyKillStreaksWindow")
   win:Hide()

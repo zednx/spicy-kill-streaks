@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.4.2"
+local VERSION = "2.5.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -159,6 +159,8 @@ local defaults = {
 			-- Friends (Friends.lua): the friends list and Battle.net friends on our realm and faction.
 			-- Off by default: they see our kills and deaths even when we're not grouped.
 			sharefriends = false,
+			-- after 3 ganks in 2 minutes, share ganks as one bundle every 5 minutes (SPECIAL.shareGank)
+			limitganks = true,
 			friends = { feed = true, sound = true, text = false, deaths = true },
 		},
 		-- Request aid (Aid.lua)
@@ -1925,7 +1927,7 @@ function SPECIAL.registerGank(victim)
 	else
 		SPECIAL.playGank()
 	end
-	syncSendKill("K", victim, streak, 0, 0, true)
+	SPECIAL.shareGank(victim, level)
 	if not testing then SPECIAL.feat("gank", { victim = victim, pvp = (inBG or inArena) or nil }) end
 	local times = count(profile.kills, victim)
 	if profile.dochat then chat("You have ganked " .. victim .. " " .. SPECIAL.times(times) .. ".") end
@@ -1942,6 +1944,7 @@ end
 --   U  ...same...                                       a duel win
 --   T  ...same...                                       a test from the Tests tab
 --   D  <version> <killer> <duel 0/1>                    a death (or duel loss)
+--   Y  <version> <count> <levels, comma separated>      a bundle of ganks (the lowbie spam limit)
 --   V? <version>                                        who is running the addon?
 --   V! <version>                                        the answer (whispered back)
 -- Sending is on by default and can be switched off separately for party and guild. What arrives is shown by the receiver's
@@ -2198,6 +2201,81 @@ syncSendDeath = function(killer, isDuel, ganked, killerGUID)
 		SPECIAL.classField(killerGUID), playerGUID or "" }, "\t"))
 end
 
+-- Lowbie spam limit (Sharing: "Limit lowbie kill spam"): after GANK_SPAM_COUNT ganks shared in
+-- GANK_SPAM_WINDOW seconds, the next ones are held and shared as one "Y" message every
+-- GANK_BUNDLE_EVERY seconds (just the victims' levels). A bundle period with no ganks ends the limit.
+SPECIAL.GANK_SPAM_COUNT = 3
+SPECIAL.GANK_SPAM_WINDOW = 120
+SPECIAL.GANK_BUNDLE_EVERY = 300
+SPECIAL.GANK_BUNDLE_MAX = 40 -- levels in one message (it stays under 255 characters)
+SPECIAL.YOUNGLINGS = {
+	"Not even the younglings were safe.",
+	"Went full Skywalker on the younglings.",
+	"The Jedi Temple had a rough day.",
+	"There were too many of them. (There weren't.)",
+	"The younglings never stood a chance.",
+}
+function SPECIAL.shareGank(victim, level)
+	if testing then return end
+	if not syncConfig().limitganks then
+		SPECIAL.gankHold = nil
+		syncSendKill("K", victim, streak, 0, 0, true)
+		return
+	end
+	local hold = SPECIAL.gankHold
+	if hold then
+		hold.levels[#hold.levels + 1] = level or 0
+		debugPrint("gank: held for the bundle,", #hold.levels, "so far")
+		return
+	end
+	local now, recent = GetTime(), {}
+	for _, at in ipairs(SPECIAL.gankShares or {}) do
+		if now - at <= SPECIAL.GANK_SPAM_WINDOW then recent[#recent + 1] = at end
+	end
+	SPECIAL.gankShares = recent
+	if #recent < SPECIAL.GANK_SPAM_COUNT then
+		recent[#recent + 1] = now
+		syncSendKill("K", victim, streak, 0, 0, true)
+		return
+	end
+	-- Over the limit: hold this one and the rest for the bundle
+	SPECIAL.gankShares = {}
+	SPECIAL.gankHold = { levels = { level or 0 } }
+	chat("Lowbie spree! Your ganks are now shared once every 5 minutes, as a bundle.")
+	C_Timer.After(SPECIAL.GANK_BUNDLE_EVERY, SPECIAL.flushGanks)
+end
+-- Every 5 minutes while the limit is on: send what was held; nothing held ends the limit
+function SPECIAL.flushGanks()
+	local hold = SPECIAL.gankHold
+	if not hold then return end
+	if #hold.levels == 0 then
+		SPECIAL.gankHold = nil
+		debugPrint("gank: a quiet 5 minutes, the spam limit is off")
+		return
+	end
+	SPECIAL.gankHold = { levels = {} }
+	SPECIAL.sendGankBundle(hold.levels)
+	C_Timer.After(SPECIAL.GANK_BUNDLE_EVERY, SPECIAL.flushGanks)
+end
+-- "Y" <version> <count> <levels, comma separated: 0 = unknown, -1 = "??"> <guid>
+function SPECIAL.sendGankBundle(levels)
+	local shown = {}
+	for i = 1, math.min(#levels, SPECIAL.GANK_BUNDLE_MAX) do shown[i] = tostring(math.floor(levels[i])) end
+	broadcast(table.concat({ "Y", VERSION, tostring(#levels), table.concat(shown, ","), playerGUID or "" }, "\t"))
+	chat("Shared your gank bundle: " .. SPECIAL.gankBundleText(#levels, levels))
+end
+-- "5 lowbies (levels 12, 14, 9, ?, 11). Not even the younglings were safe."
+function SPECIAL.gankBundleText(n, levels)
+	local list = {}
+	for i = 1, math.min(#levels, 10) do
+		local l = levels[i]
+		list[i] = (l == -1 and "??") or ((l or 0) > 0 and tostring(l)) or "?"
+	end
+	local more = n > #list and (", +" .. (n - #list) .. " more") or ""
+	return n .. (n == 1 and " lowbie" or " lowbies") .. " (level" .. (#list == 1 and " " or "s ") .. table.concat(list, ", ")
+		.. more .. "). " .. SPECIAL.YOUNGLINGS[math.random(#SPECIAL.YOUNGLINGS)]
+end
+
 -- "Given Family-Realm" -> "givenfamily-realm" and "givenfamily" (no spaces, lower case)
 local function nameKeys(name)
 	if not usableString(name) then return nil, nil end
@@ -2410,6 +2488,23 @@ local function onFeedMessage(kind, sender, channel, fields)
 	local quietHere = SPECIAL.instanceQuiet()
 	if quietHere then source = { feed = source.feed, deaths = source.deaths } end
 	local who = safeText(shortName(sender))
+	-- A gank bundle (SPECIAL.shareGank): just the levels
+	if kind == "Y" then
+		local n = tonumber(fields[3])
+		if not who or not n or not db.profile.dogank or type(fields[4]) ~= "string" or #fields < 5 then return end
+		n = math.min(math.max(0, math.floor(n)), 9999)
+		local levels = {}
+		for value in fields[4]:gmatch("[^,]+") do
+			if #levels >= SPECIAL.GANK_BUNDLE_MAX then break end
+			levels[#levels + 1] = Levels.field(value) or 0
+		end
+		if n == 0 or #levels == 0 or seenRecently(sender .. "|Y|" .. fields[4]) then return end
+		local line = SPECIAL.classColored(who, SPECIAL.classOf(fields[#fields])) .. " ganked " .. SPECIAL.gankBundleText(n, levels)
+		if source.feed then chat(Levels.FEED_ICONS .. line) end
+		if source.text then showText(line, "death") end
+		if source.sound then SPECIAL.playGank() end
+		return
+	end
 	local name = safeText(fields[3])
 	if not who or not name then return end
 	local senderLevel, otherLevel = Levels.fromMessage(kind, fields)
@@ -3018,10 +3113,10 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 	local kind = fields[1]
 	-- The session limit (minimap menu): kills, deaths, challenges and help requests from outside it
 	-- aren't shown (the guild board and the rest still arrive)
-	if (kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "C" or kind == "A")
+	if (kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "C" or kind == "A" or kind == "Y")
 		and not SPECIAL.scopeAllowsChannel(channel) then return end
 	-- Every message carries the sender's version second
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" or kind == "Y" then
 		noticeVersion(sender, fields[2])
 	end
 	-- At War: declarations, the war's kills and deaths (War.lua)
@@ -3075,7 +3170,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 		if SPECIAL.ns.kudos then SPECIAL.ns.kudos.receive(sender, channel, fields) end
 		return
 	end
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "Y" then
 		-- Kills and deaths travel by party/raid/instance or guild only
 		-- Whispered: only from a friend (Friends.lua), and shown with the friends' settings
 		local fromFriend = channel == "WHISPER" and SPECIAL.ns.friends and SPECIAL.ns.friends.acceptsFeed(sender)

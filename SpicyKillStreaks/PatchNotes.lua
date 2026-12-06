@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.5.0", date = "2026-12-06",
+		summary = "Gank sprees no longer flood your friends' chat.",
+		new = {
+			{ "Sharing", "Limit lowbie kill spam: after 3 quick ganks, they're shared as one bundle every 5 minutes" },
+		},
+	},
+	{
 		version = "2.4.2", date = "2026-12-06",
 		summary = "Battleground kills you share with a friend are counted once, and Spirit of Redemption is one death.",
 		fixed = {

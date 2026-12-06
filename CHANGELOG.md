@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.5.0
+
+- **Limit lowbie kill spam** (Sharing, on by default): after 3 ganks in 2 minutes, the rest aren't shared one by one. They go out together every 5 minutes, as one line with the levels of the players you ganked and a word about the younglings. You get a line in chat when it kicks in. It stops after 5 minutes without a gank.
+
 ## v2.4.2
 
 - **Battlegrounds:** a killing blow by someone in your group on an enemy you were both hitting no longer counts as yours too, when the game can tell whose it was. (Your own and your group's killing blows look the same at first glance, so both of you were getting it.) When the game won't say, it still counts: a kill is never missed.
