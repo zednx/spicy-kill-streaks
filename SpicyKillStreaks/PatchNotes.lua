@@ -5,7 +5,7 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.7.0", date = "2026-12-07",
+		version = "2.6.1", date = "2026-12-07",
 		summary = "A Classic WoW theme: fits in with WoW's own UI.",
 		new = {
 			{ "Theme", "Spicy or Classic WoW, on the Home page and in the setup" },
