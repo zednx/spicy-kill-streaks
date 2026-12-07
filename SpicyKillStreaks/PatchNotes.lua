@@ -5,6 +5,15 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.7.0", date = "2026-12-07",
+		summary = "A Classic WoW theme: fits in with WoW's own UI.",
+		new = {
+			{ "Theme", "Spicy or Classic WoW, on the Home page and in the setup" },
+			{ "Theme", "Classic WoW: /sks and the minimap button open Options > AddOns" },
+			{ "Theme", "Classic WoW: Kudos and help cards look like WoW's tooltips, names in class colours" },
+		},
+	},
+	{
 		version = "2.6.0", date = "2026-12-07",
 		summary = "Every setting is now in WoW's own Options too.",
 		new = {

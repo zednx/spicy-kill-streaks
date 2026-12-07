@@ -321,6 +321,7 @@ function layout() {
     // Blizzard's own textures, drawn as stand-ins
     const tint = o.vc || [1, 1, 1, 1];
     if (/white8x8/.test(p)) { el.style.background = css(tint); return true; }
+    if (/ui-statusbar/.test(p)) { el.style.background = `linear-gradient(to bottom, ${css(tint.map((v, i) => i < 3 ? Math.min(1, v * 1.35 + 0.1) : v))}, ${css(tint)} 55%, ${css(tint.map((v, i) => i < 3 ? v * 0.55 : v))})`; return true; }
     if (/cooldown\/star4/.test(p)) { el.style.background = `radial-gradient(circle, ${css([1, 1, 1, 1])} 0%, ${css(tint)} 18%, rgba(0,0,0,0) 60%)`; return true; }
     if (/lowhealth/.test(p)) { el.style.boxShadow = `inset 0 0 ${Math.max(20, (el.offsetWidth || 200) / 8)}px ${css(tint)}`; return true; }
     if (/readycheck-ready|ui-checkbox-check/.test(p)) { el.textContent = '✓'; el.style.color = /checkbox/.test(p) ? '#ffd100' : '#3cdc4a';
@@ -400,9 +401,18 @@ function layout() {
     if (!isRegion(o)) {
       const native = nativeLook(o);
       if (native) drawNative(el, o, native);
+      const tooltipEdge = o.backdrop && /ui-tooltip-border/i.test(o.backdrop.edgeFile || '');
       if (o.bdc && !native) el.style.background = css(o.bdc);
       const edge = (o.backdrop && o.backdrop.edgeSize) || 0;
-      if (edge && o.bdb && !native) el.style.border = `${edge * scaleOf(o)}px solid ${css(o.bdb)}`;
+      if (tooltipEdge && !native) {
+        // WoW's tooltip edge: a rounded, bevelled grey line (tinted by the border colour)
+        const s = scaleOf(o), b = o.bdb || [1, 1, 1, 1];
+        const g = v => css([b[0] * v, b[1] * v, b[2] * v, 1]);
+        const w = Math.max(1, edge / 8);
+        el.style.borderRadius = `${edge * 0.35 * s}px`;
+        el.style.boxShadow = `inset 0 0 0 ${w * s}px ${g(0.75)}, inset 0 0 0 ${2 * w * s}px ${g(0.25)}, 0 0 0 ${0.6 * s}px rgba(0,0,0,.8)`;
+        if (o.bdc) el.style.background = css(o.bdc);
+      } else if (edge && o.bdb && !native) el.style.border = `${edge * scaleOf(o)}px solid ${css(o.bdb)}`;
       // A text box's own text (edit boxes), one line from the left
       if (o.text && o.font) {
         const t = document.createElement('div');

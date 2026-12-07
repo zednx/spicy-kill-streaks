@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.7.0
+
+- **Theme: Spicy or Classic WoW.** A new choice at the top of the Home page (and the Classic page), and a new "Pick a look" step in the setup.
+- **Classic WoW** fits in with WoW's own UI: /sks and the minimap button open Options > AddOns > Spicy Kill Streaks instead of the Spicy window (in combat, where WoW won't open its Options, the window opens). Kudos and Request help cards look like WoW's tooltips: emoji in action-button slots that light up gold, a Blizzard timer bar, Blizzard buttons, and friends' names in their class colours.
+- **Spicy** is the look you know, and stays the default. The Spicy window is always one click away (Full window).
+
 ## v2.6.0
 
 - **Settings in WoW's Options:** Options > AddOns > Spicy Kill Streaks now has every page of the settings window (Voice, Callouts, Sharing, KOS list, Challenges, Records, Patch notes and the rest), each as its own entry, drawn in WoW's own classic style: Blizzard buttons, checkboxes, sliders and fonts. Same settings, search, live preview and Test a kill as the window, which is still one click away (Full window, /sks or the minimap button).

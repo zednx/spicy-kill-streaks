@@ -413,11 +413,16 @@ end
 -- Cards stack up from the bottom left, as the Kudos popup grows upwards
 local function placeCards()
 	local y = 8
+	-- (a card taller than the stage, as the Classic WoW look's offer card is, is drawn smaller,
+	-- clear of the "Live preview" label)
+	local room = math.max(60, (box:GetHeight() or 150) - 30)
 	for i = #cards, 1, -1 do
 		local c = cards[i]
+		local scale = math.min(1, room / (c.height or 32))
+		c:SetScale(scale)
 		c:ClearAllPoints()
-		c:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 10 + (c.dx or 0), y)
-		y = y + (c.height or 32) + 5
+		c:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", (10 + (c.dx or 0)) / scale, y / scale)
+		y = y + (c.height or 32) * scale + 5
 	end
 end
 
@@ -437,7 +442,7 @@ local function slideIn(row, seconds)
 			row:SetAlpha(x)
 			placeCards()
 			if seconds then
-				row.bar:SetWidth(math.max(1, ((row.w or 220) - 6) * math.max(seconds - t, 0) / seconds))
+				row.bar:SetWidth(math.max(1, (row.barMax or ((row.w or 220) - 6)) * math.max(seconds - t, 0) / seconds))
 			end
 			return t < (seconds or 0.2)
 		end,
@@ -455,11 +460,7 @@ end
 function preview.offerCard(who, deed, death)
 	local row = card(62, death and "death" or "kill")
 	if not row then return end
-	if death then
-		row.label:SetText("|cffffffff" .. who .. "|r  |cff9aa3b8" .. deed .. "|r")
-	else
-		row.label:SetText("|cffffffff" .. who .. "|r  |cffff8a4a" .. deed .. "!|r")
-	end
+	ns.kudos.setOfferText(row, who, deed, death, "ROGUE")
 	ns.kudos.addChips(row, function() end)
 	slideIn(row, 8)
 	return row
@@ -472,13 +473,12 @@ function preview.gotSequence(list, deed)
 		start({
 			update = function(self, t)
 				if t < (i - 1) * 0.9 then return true end
-				local text = "|cffffd04d" .. entry[1] .. "|r  " .. entry[2] .. "  |cff8a8079your " .. deed .. "|r"
 				if not row then
 					row = card(32, "got")
 					if not row then return false end
 					slideIn(row)
 				end
-				row.label:SetText(text)
+				ns.kudos.setGotText(row, entry[1], entry[2], deed, "MAGE")
 				row.setBadge(row, i)
 				if P().doscreen then
 					preview.float(entry[1] .. ": " .. entry[2] .. (i > 1 and ("  +" .. i) or ""), i)
@@ -495,18 +495,25 @@ end
 
 -- A friend's call for help, with its two buttons
 function preview.aidCard()
-	local row = card(80, "aid")
+	local classic = ns.kudos and ns.kudos.classicLook()
+	local row = card(classic and 94 or 80, "aid")
 	if not row then return end
-	row.label:SetText("|cffffffffPanda|r |cffff5544needs help!|r")
+	row.label:SetText((classic and ns.kudos.nameIn("Panda", "MONK") or "|cffffffffPanda|r") .. " |cffff5544needs help!|r")
 	local sub = row:CreateFontString(nil, "OVERLAY")
 	sub:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
-	sub:SetPoint("TOPLEFT", 34, -27)
+	sub:SetPoint("TOPLEFT", classic and 12 or 34, -27)
 	sub:SetPoint("RIGHT", -10, 0)
 	sub:SetJustifyH("LEFT")
 	sub:SetWordWrap(false)
-	sub:SetText("|cffd8cfc6Ashenvale, Splintertree Post|r  |cff9a8f86killed by|r |cffff5555Orcbro (60)|r")
+	sub:SetText(classic and "|cffffffffAshenvale, Splintertree Post|r  |cff9d9d9dkilled by|r |cffc69b6dOrcbro|r |cff9d9d9d(60)|r"
+		or "|cffd8cfc6Ashenvale, Splintertree Post|r  |cff9a8f86killed by|r |cffff5555Orcbro (60)|r")
 	local kit = ns.ui and ns.ui.kit
-	if kit then
+	if classic then
+		ns.kudos.classicButton(row, "On my way", function() end, 100):SetPoint("BOTTOMLEFT", 12, 24)
+		ns.kudos.classicButton(row, "Waypoint", function() end, 90):SetPoint("BOTTOMLEFT", 118, 24)
+		row.bar:SetWidth(row.barMax * 0.6)
+		row.bar:Show()
+	elseif kit then
 		local go = kit.makeButton(row, "On my way", function() end, "primary", 100, 24)
 		go:SetPoint("BOTTOMLEFT", 12, 10)
 		local way = kit.makeButton(row, "Waypoint", function() end, "secondary", 90, 24)

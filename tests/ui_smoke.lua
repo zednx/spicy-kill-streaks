@@ -889,17 +889,27 @@ end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
-for n = 1, 6 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
+for n = 1, 7 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
 step("setup at sharing", function() ns.ui.openSetup(true) end)
-step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills sets sharing; done links to the pages", function()
+step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my kills sets sharing; done links to the pages", function()
   local P = ns.core.db().profile
   local function shown(text)
     for i = #FONTSTRINGS, 1, -1 do if FONTSTRINGS[i].__text == text then return FONTSTRINGS[i] end end
   end
   ns.ui.setMode("modern")
   ns.ui.openSetup()
-  ns.ui.setupStep(4)
-  assert(shown("Who sees your kills?"), "step 4 isn't Who sees your kills")
+  -- step 2: the theme, each card with a Kudos card in its look
+  ns.ui.setupStep(2)
+  assert(shown("Pick a look"), "step 2 isn't Pick a look")
+  local classicCard = shown("CLASSIC WOW")
+  assert(classicCard and classicCard.__parent.__scripts.OnClick, "no Classic WoW card")
+  classicCard.__parent.__scripts.OnClick(classicCard.__parent)
+  assert(ns.ui.theme() == "classic", "Classic WoW didn't set the theme")
+  local spicyCard = shown("SPICY")
+  spicyCard.__parent.__scripts.OnClick(spicyCard.__parent)
+  assert(ns.ui.theme() == "spicy" and P.theme == nil, "Spicy didn't set the theme back")
+  ns.ui.setupStep(5)
+  assert(shown("Who sees your kills?"), "step 5 isn't Who sees your kills")
   local party = shown("Party")
   assert(party and party.__parent.__scripts.OnClick, "no Party card")
   party.__parent.__scripts.OnClick(party.__parent)
@@ -924,9 +934,9 @@ step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills set
   me.__parent.__scripts.OnClick(me.__parent)
   assert(dungeons.__parent.__hid, "Dungeons should hide with Just me")
   guild.__parent.__scripts.OnClick(guild.__parent)
-  -- step 5: Kudos, on or off, with the real cards as a preview
-  ns.ui.setupStep(5)
-  assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 5 isn't Kudos")
+  -- step 6: Kudos, on or off, with the real cards as a preview
+  ns.ui.setupStep(6)
+  assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 6 isn't Kudos")
   assert(ns.preview.playing() == "offer", "the Kudos step should start with a friend's kill")
   runTimers()
   assert(ns.preview.playing() == "got", "then the kudos for yours, by itself")
@@ -938,7 +948,7 @@ step("the setup: mode, voice, flair, sharing, kudos, done; who sees my kills set
   on.__parent.__scripts.OnClick(on.__parent)
   assert(P.kudos.give and P.kudos.receive, "On didn't switch Kudos on")
   ns.ui.setupStep(9)
-  assert(shown("S T E P   6   O F   6"), "Modern should have 6 steps")
+  assert(shown("S T E P   7   O F   7"), "Modern should have 7 steps")
   local kos = shown("KOS list")
   for i = #FONTSTRINGS, 1, -1 do
     local fs = FONTSTRINGS[i]
@@ -2619,7 +2629,54 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   if open then open:Hide() end
   ns.ui.open("kos")
   assert(ns.ui.current == "kos" and ns.ui.pageFrame("kos"), "the window didn't take over")
+  -- the Classic WoW theme: /sks opens WoW's Options (the window closes); in combat, the window
+  local P = ns.core.db().profile
+  P.theme = "classic"
+  if open then open:Hide() end
+  open = nil
+  SlashCmdList.SPICYKILLSTREAKS("")
+  assert(open == cats[1].frame, "/sks with Classic WoW didn't open WoW's Options")
+  assert(not rawget(_G, "SpicyKillStreaksWindow").__shown, "the window should close")
+  open:Hide()
+  open = nil
+  local oldCombat = InCombatLockdown
+  InCombatLockdown = function() return true end
+  SlashCmdList.SPICYKILLSTREAKS("")
+  InCombatLockdown = oldCombat
+  assert(open == nil and rawget(_G, "SpicyKillStreaksWindow").__shown, "in combat, /sks should open the window")
+  P.theme = nil
   Settings = nil
+end)
+step("Classic WoW theme: Kudos and help cards in WoW's tooltip look", function()
+  local P = ns.core.db().profile
+  local kudos, aid = ns.kudos, ns.aid
+  P.theme = "classic"
+  P.kudos.give = true
+  kudos.clear()
+  local row = kudos.offer({ kind = "K", sender = "Bob", channel = "GUILD", who = "Bob", other = "Foe", rank = 0,
+    multi = 0, streak = 1, guid = "Player-1-0042", class = "ROGUE" })
+  assert(row.classic and #row.buttons == 10, "no classic offer card")
+  assert(row.label.__text:find("Bob") and row.label.__text:find("|cffffd100%- "), "title: " .. row.label.__text)
+  assert(row.sub and row.sub.__text == "React? (20 sec)", "no React? line")
+  assert(row.height > 100 and row.bar.__shown, "slots and the timer bar")
+  row.buttons[1].__scripts.OnClick(row.buttons[1])
+  assert(not row.sub.__shown and row.label.__text:find("Sent"), "sent: " .. row.label.__text)
+  -- Spicy's colours become WoW's
+  assert(not row.label.__text:find("9a8f86"), "Spicy grey left in: " .. row.label.__text)
+  kudos.showGot("Alice", "LOL!", "Godlike", 3, nil, true)
+  local got = kudos.rows[#kudos.rows]
+  assert(got.classic and got.label.__text:find("your Godlike") and got.label.__text:find("x3"), got.label.__text)
+  assert(not got.badge.__shown, "no +n badge in this look")
+  local help = aid.offer({ killer = "Orcbro", level = 62, class = "WARRIOR", preview = true })
+  assert(help.classic and help.button and help.button.__ftemplate == "UIPanelButtonTemplate", "no Blizzard Need help! button")
+  assert(help.height == 94, "room for the timer bar: " .. tostring(help.height))
+  kudos.clear()
+  P.theme = nil
+  -- and Spicy again
+  local spicy = kudos.offer({ kind = "K", sender = "Bob", channel = "GUILD", who = "Bob", other = "Foe", rank = 0,
+    multi = 0, streak = 1, guid = "Player-1-0042" })
+  assert(not spicy.classic and spicy.label.__text:find("ff8a4a"), "Spicy card: " .. spicy.label.__text)
+  kudos.clear()
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

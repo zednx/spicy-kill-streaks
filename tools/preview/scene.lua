@@ -55,7 +55,7 @@ local function dump(path)
 			local v = rawget(o, k)
 			if v ~= nil then e[k:sub(3)] = v end
 		end
-		if o.__backdrop then e.backdrop = { edgeSize = o.__backdrop.edgeSize or 0, bgFile = o.__backdrop.bgFile } end
+		if o.__backdrop then e.backdrop = { edgeSize = o.__backdrop.edgeSize or 0, bgFile = o.__backdrop.bgFile, edgeFile = o.__backdrop.edgeFile } end
 		if o.__scripts and o.__scripts.OnClick then e.click = true end
 		local points = {}
 		for _, p in ipairs(o.__points or {}) do
@@ -76,7 +76,15 @@ function PREVIEW.run(env)
 	local ns, runTimers = env.ns, env.runTimers
 	UIParent.__w, UIParent.__h = W, H
 	local ui = ns.ui
-	local kind, name = screen:match("^(%w+):?(.*)$")
+	-- "@classic" after any screen: the Classic WoW theme (Kudos and help cards in WoW's tooltip look)
+	local shown = screen
+	if shown:find("@classic", 1, true) then
+		shown = shown:gsub("@classic", "")
+		ns.core.db().profile.theme = "classic"
+		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
+			MAGE = { colorStr = "ff3fc7eb" }, MONK = { colorStr = "ff00ff98" } }
+	end
+	local kind, name = shown:match("^(%w+):?(.*)$")
 	if kind == "page" then
 		ui.open(name ~= "" and name or "home")
 		local win = rawget(_G, "SpicyKillStreaksWindow")
@@ -103,6 +111,18 @@ function PREVIEW.run(env)
 		ui.matchSummary(ns.core.special.sampleMatch())
 	elseif kind == "kudos" then
 		ns.kudos.preview()
+		ns.aid.offer({ killer = "Orcbro", level = 60, class = "WARRIOR", preview = true })
+		-- (as they are once slid in: shown, in place, the timers part way)
+		for _, row in ipairs(ns.kudos.rows) do
+			row:SetScript("OnUpdate", nil)
+			row:SetAlpha(1)
+			row.dx = 0
+			if row.bar.__shown then row.bar:SetWidth((row.barMax or (row.w - 6)) * 0.6) end
+		end
+		local holder = rawget(_G, "SpicyKillStreaksKudos")
+		holder:ClearAllPoints()
+		holder:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 80, -80)
+		ns.kudos.layout()
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.

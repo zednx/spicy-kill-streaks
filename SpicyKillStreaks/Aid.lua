@@ -80,6 +80,7 @@ end
 
 -- A text button on a card
 local function cardButton(row, label, onClick, kind, width)
+	if row.classic then return cards().classicButton(row, label, onClick, width) end
 	local k = kit()
 	if not k then return nil end
 	local b = k.makeButton(row, label, onClick, kind or "secondary", width or 100, 24)
@@ -159,7 +160,7 @@ end
 local function withSubLine(row)
 	local c = cards()
 	row.sub = c.fontString(row, 11, 0.66, 0.61, 0.56)
-	row.sub:SetPoint("TOPLEFT", c.TEXT_X, -27)
+	row.sub:SetPoint("TOPLEFT", c.textX(row), -27)
 	row.sub:SetPoint("RIGHT", -12, 0)
 	return row
 end
@@ -172,12 +173,17 @@ function aid.offer(info)
 		if not anyoneToAsk() then return end
 	end
 	local c = cards()
-	local row = withSubLine(c.newRow(80, "aid"))
+	local row = withSubLine(c.newRow(80 + c.extra(), "aid"))
 	row.info = info
-	row.label:SetText("|cffffffffKilled by|r |cffff7733" .. killerText(info.killer, info.level) .. "|r")
+	if row.classic then
+		row.label:SetText("|cffffffffKilled by|r " .. ns.kudos.nameIn(info.killer, info.class)
+			.. ((info.level and info.level ~= 0) and (" |cff9d9d9d(" .. (info.level < 0 and "??" or info.level) .. ")|r") or ""))
+	else
+		row.label:SetText("|cffffffffKilled by|r |cffff7733" .. killerText(info.killer, info.level) .. "|r")
+	end
 	row.sub:SetText("Ask your " .. (core().groupChannel() and "group and guild" or "guild") .. " for help?")
 	row.button = cardButton(row, "Need help!", function() sendRequest(row, info) end, "primary", 110)
-	if row.button then row.button:SetPoint("BOTTOMLEFT", c.PAD, 10) end
+	if row.button then row.button:SetPoint("BOTTOMLEFT", c.PAD, c.buttonY(row)) end
 	c.expireAfter(row, OFFER_FOR, true)
 	return row
 end
@@ -211,14 +217,14 @@ end
 
 local function showRequest(req)
 	local c = cards()
-	local row = withSubLine(c.newRow(80, "aid"))
-	row.label:SetText("|cffffffff" .. req.who .. "|r |cffff5544needs help!|r")
+	local row = withSubLine(c.newRow(80 + c.extra(), "aid"))
+	row.label:SetText((row.classic and ns.kudos.nameIn(req.who, req.class) or ("|cffffffff" .. req.who .. "|r")) .. " |cffff5544needs help!|r")
 	row.sub:SetText(placeText(req.zone, req.sub, req.x, req.y) .. "  |cff9a8f86killed by|r " .. killerText(req.killer, req.level))
 	row.onMyWay = cardButton(row, "On my way", function() sendOnMyWay(row, req) end, "primary", 100)
-	if row.onMyWay then row.onMyWay:SetPoint("BOTTOMLEFT", c.PAD, 10) end
+	if row.onMyWay then row.onMyWay:SetPoint("BOTTOMLEFT", c.PAD, c.buttonY(row)) end
 	if req.mapID then
 		local way = cardButton(row, "Waypoint", function() setWaypoint(req) end, "secondary", 90)
-		if way then way:SetPoint("BOTTOMLEFT", c.PAD + 106, 10) end
+		if way then way:SetPoint("BOTTOMLEFT", c.PAD + 106, c.buttonY(row)) end
 	end
 	c.expireAfter(row, REQUEST_FOR, true)
 	if cfg().sound and not req.silent then
@@ -253,7 +259,8 @@ function aid.receive(sender, channel, fields)
 	local guid = fields[10]
 	if type(guid) ~= "string" or not guid:match("^Player%-[%w%-]+$") or #guid > 40 then guid = nil end
 	local req = { who = who, killer = killer, level = level, zone = safe(fields[5]) or "", sub = safe(fields[6]) or "",
-		mapID = mapID, x = x, y = y, guid = guid, channel = channel, sender = sender }
+		mapID = mapID, x = x, y = y, guid = guid, channel = channel, sender = sender,
+		class = core().special.classOf(guid) }
 	local key = firstName(killer)
 	if key then requests[key] = { who = who, at = now, guid = guid, channel = channel, sender = sender } end
 	showRequest(req)

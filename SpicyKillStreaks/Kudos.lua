@@ -16,6 +16,9 @@ ns.kudos = kudos
 local function core() return ns.core end
 local function cfg() return ns.core.db().profile.kudos end
 local function kit() return ns.ui and ns.ui.kit end
+-- The Classic WoW theme (UI.lua's Theme): cards in WoW's own tooltip look instead of Spicy's
+local function classicLook() return ns.core.db().profile.theme == "classic" end
+kudos.classicLook = classicLook
 
 local SHOW_FOR = 20        -- seconds a friend's kill or death stays offered
 local GOT_FOR = 6          -- seconds a kudos we got stays on screen
@@ -293,6 +296,12 @@ end
 -- Restyle a card for a kind ("kill", "death", "got", "sent"): stripe, icon and timer colours
 local function setTone(row, tone)
 	local c = TONES[tone] or TONES.kill
+	if row.classic then
+		-- (WoW's status bar: gold, red for help)
+		if tone == "aid" then row.bar:SetVertexColor(0.85, 0.12, 0.06) else row.bar:SetVertexColor(1, 0.75, 0) end
+		row.tone = tone
+		return
+	end
 	row.stripe:SetColorTexture(c[1], c[2], c[3], 1)
 	row.bar:SetColorTexture(c[1], c[2], c[3], 0.75)
 	row.icon:SetTexture(ICONS[tone] or ICONS.kill)
@@ -301,7 +310,8 @@ end
 
 -- A card's look: background, stripe, icon, label, "+n" badge, timer bar and close cross.
 -- (Also drawn in the settings' live preview, through kudos.drawCard.)
-local function buildCard(parent, w, height, tone)
+local function buildCard(parent, w, height, tone, classic)
+	if classic then return kudos.buildClassicCard(parent, w, height, tone) end
 	local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
 	row.w = w
 	row:SetSize(row.w, height)
@@ -356,7 +366,7 @@ end
 
 local function newRow(height, tone)
 	ensureHolder()
-	local row = buildCard(holder, rowW(), height, tone)
+	local row = buildCard(holder, rowW(), height, tone, classicLook())
 	-- Snoozed: the card is made (callers fill it in) but never shown or stacked
 	if core().special.quietScreen() then
 		row:Hide()
@@ -376,6 +386,12 @@ end
 
 -- The "+n" badge: shown from 2
 local function setBadge(row, count)
+	if row.classic then
+		-- (a green "x3" after the text, as WoW counts things)
+		row.badge:Hide()
+		row.label:SetText((row.gotText or "") .. ((count and count > 1) and ("  |cff1eff00x" .. count .. "|r") or ""))
+		return
+	end
 	if count and count > 1 then
 		row.badge.text:SetText("+" .. count)
 		row.badge:SetWidth(math.max(26, (row.badge.text:GetStringWidth() or 14) + 12))
@@ -407,7 +423,7 @@ local function expireAfter(row, seconds, bar)
 		if self.left < FADE then alpha = math.max(self.left / FADE, 0) end
 		self:SetAlpha(alpha)
 		if self.bar:IsShown() then
-			self.bar:SetWidth(math.max(1, ((self.w or ROW_W) - 6) * math.max(self.left, 0) / self.total))
+			self.bar:SetWidth(math.max(1, (self.barMax or ((self.w or ROW_W) - 6)) * math.max(self.left, 0) / self.total))
 		end
 		if self.left <= 0 then removeRow(self) end
 	end)
@@ -415,6 +431,7 @@ end
 
 -- A reaction chip: a small dark square with the emoji, a warm border and a little pop on hover
 local function makeChip(row, id, onClick)
+	if row.classic then return kudos.makeClassicChip(row, id, onClick) end
 	local b = CreateFrame("Button", nil, row, "BackdropTemplate")
 	b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
 	b:SetBackdropColor(0.15, 0.12, 0.10, 1)
@@ -486,6 +503,7 @@ local function send(row, info, id)
 		end
 	end
 	for _, b in ipairs(row.buttons or {}) do b:Hide() end
+	if row.sub then row.sub:Hide() end
 	setTone(row, "sent")
 	row.label:SetText("|cff9a8f86Sent|r " .. emoji(id) .. " |cff9a8f86to|r " .. info.who
 		.. (info.preview and " |cff9a8f86(preview)|r" or ""))
@@ -499,6 +517,7 @@ kudos.send = send
 -- The ten emoji chips on an offer card: they flow left to right and wrap onto another line if
 -- the card is full. Sets the card's height.
 function kudos.addChips(row, onPick)
+	if row.classic then return kudos.addClassicChips(row, onPick) end
 	row.buttons = {}
 	local x, line = PAD, 0
 	for i, id in ipairs(ORDER) do
@@ -515,8 +534,10 @@ function kudos.addChips(row, onPick)
 end
 
 -- A card drawn somewhere else (the settings' live preview): the same look, not in the stack
-function kudos.drawCard(parent, height, tone, w)
-	local row = buildCard(parent, w or ROW_W, height, tone)
+function kudos.drawCard(parent, height, tone, w, style)
+	local classic
+	if style then classic = style == "classic" else classic = classicLook() end
+	local row = buildCard(parent, w or ROW_W, height, tone, classic)
 	row.height = height
 	row.setBadge = setBadge
 	return row
@@ -526,12 +547,7 @@ kudos.TONES = TONES
 local function offer(info)
 	local row = newRow(62, info.kind == "D" and "death" or "kill")
 	row.info = info
-	local deed = deedText(info)
-	if info.kind == "D" then
-		row.label:SetText("|cffffffff" .. info.who .. "|r  |cff9aa3b8" .. deed .. "|r")
-	else
-		row.label:SetText("|cffffffff" .. info.who .. "|r  |cffff8a4a" .. deed .. "!|r")
-	end
+	kudos.setOfferText(row, info.who, deedText(info), info.kind == "D", info.class)
 	kudos.addChips(row, function(id) send(row, info, id) end)
 	layout()
 	expireAfter(row, SHOW_FOR, true)
@@ -606,7 +622,7 @@ function kudos.receive(sender, channel, fields)
 	local race, sex = fields[7], tonumber(fields[8])
 	if #fields < 9 or not CHEERS[race] then race, sex = nil, nil end
 	kudos.showGot(who, words, ownDeedText(kind, event.what), event.count,
-		{ kind = kind, race = race, sex = sex, laugh = id == "laugh" })
+		{ kind = kind, race = race, sex = sex, laugh = id == "laugh", class = core().special.classOf(fields[#fields]) })
 end
 
 -- The sounds for a kudos we got: their cheer (kill) or Shadow Word: Pain (death), plus a loot toast
@@ -638,7 +654,7 @@ function kudos.showGot(who, words, deed, count, sound, forced)
 	-- (a real one: previews have no sound info, or are forced)
 	if sound and not forced then core().special.feat("kudosGot", { count = count, deed = deed }) end
 	local row = newRow(32, "got")
-	row.label:SetText("|cffffd04d" .. who .. "|r  " .. words .. "  |cff8a8079your " .. deed .. "|r")
+	kudos.setGotText(row, who, words, deed, sound and sound.class)
 	setBadge(row, count)
 	expireAfter(row, GOT_FOR, false)
 	-- and a line in the combat text: calm for the first, a bit bigger and warmer with each one
@@ -842,4 +858,185 @@ end
 kudos.cards = {
 	newRow = newRow, setTone = setTone, expireAfter = expireAfter, layout = layout, removeRow = removeRow,
 	fontString = fontString, PAD = PAD, TEXT_X = TEXT_X,
+	-- (the Classic WoW look: text from the left edge, buttons above the timer bar)
+	textX = function(row) return row.classic and PAD or TEXT_X end,
+	buttonY = function(row) return row.classic and 24 or 10 end,
+	extra = function() return classicLook() and 14 or 0 end,
+	classicButton = function(row, label, onClick, width) return kudos.classicButton(row, label, onClick, width) end,
 }
+
+-- ---------------------------------------------------------------------------------------------
+-- The Classic WoW look (theme "classic"): a GameTooltip-style card, emoji in action-button slots
+-- that light gold on hover, a Blizzard status bar for the timer, Blizzard buttons
+-- ---------------------------------------------------------------------------------------------
+local TOOLTIP_BACKDROP = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+}
+local SLOT_BACKDROP = {
+	bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
+}
+local SLOT, SLOT_TOP = 30, 46 -- an emoji slot; the first line of slots, under the title and "React?"
+local BAR_ROOM = 20         -- under the slots: the timer bar
+-- Spicy's text colours, in WoW's (for card text set elsewhere: sent, avenged, on the way)
+local CLASSIC_TEXT = {
+	["|cffff8a4a"] = "|cffffd100", ["|cffff7733"] = "|cffffd100", ["|cffff5544"] = "|cffff2020",
+	["|cff9a8f86"] = "|cff9d9d9d", ["|cff8a8079"] = "|cff9d9d9d", ["|cff9aa3b8"] = "|cffffd100", ["|cffffd04d"] = "|cffffd100",
+}
+
+local function nameIn(name, class)
+	local s = core().special
+	if class and s and s.classColored then return s.classColored(name, class) end
+	return "|cffffffff" .. name .. "|r"
+end
+kudos.nameIn = nameIn
+
+function kudos.buildClassicCard(parent, w, height, tone)
+	local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	row.classic = true
+	row.w = w
+	row:SetSize(w, height)
+	row:EnableMouse(true)
+	row.height = height
+	row:SetBackdrop(TOOLTIP_BACKDROP)
+	row:SetBackdropColor(0.03, 0.03, 0.07, 0.92)
+	row:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+	-- (kept for setTone and the callers; not shown in this look)
+	row.stripe = row:CreateTexture(nil, "ARTWORK")
+	row.stripe:Hide()
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:Hide()
+	-- the timer: a Blizzard status bar in a dark track with a grey edge
+	row.barMax = w - PAD * 2
+	local edge = row:CreateTexture(nil, "BORDER")
+	edge:SetPoint("BOTTOMLEFT", PAD - 1, 8)
+	edge:SetSize(row.barMax + 2, 10)
+	edge:SetColorTexture(0.4, 0.4, 0.4, 1)
+	local track = row:CreateTexture(nil, "BORDER", nil, 1)
+	track:SetPoint("BOTTOMLEFT", PAD, 9)
+	track:SetSize(row.barMax, 8)
+	track:SetColorTexture(0, 0, 0, 1)
+	row.bar = row:CreateTexture(nil, "ARTWORK")
+	row.bar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	row.bar:SetPoint("BOTTOMLEFT", PAD, 9)
+	row.bar:SetHeight(8)
+	row.bar:SetWidth(row.barMax)
+	-- (the track shows and hides with the bar)
+	for _, m in ipairs({ "Show", "Hide", "SetShown" }) do
+		local own = row.bar[m]
+		row.bar[m] = function(self, ...)
+			own(self, ...)
+			edge[m](edge, ...)
+			track[m](track, ...)
+		end
+	end
+	row.bar:Hide()
+	row.label = fontString(row, 13)
+	row.label:SetPoint("TOPLEFT", PAD, -11)
+	row.label:SetPoint("RIGHT", -24, 0)
+	local setText = row.label.SetText
+	row.label.SetText = function(self, value)
+		if type(value) == "string" then value = value:gsub("|cff%x%x%x%x%x%x", CLASSIC_TEXT) end
+		setText(self, value)
+	end
+	row.badge = CreateFrame("Frame", nil, row)
+	row.badge:Hide()
+	local close = CreateFrame("Button", nil, row)
+	close:SetSize(18, 18)
+	close:SetPoint("TOPRIGHT", -5, -6)
+	close.text = fontString(close, 12, 0.55, 0.55, 0.55)
+	close.text:SetPoint("CENTER", 0, 0)
+	close.text:SetText("x")
+	close:SetScript("OnEnter", function() close.text:SetTextColor(1, 1, 1) end)
+	close:SetScript("OnLeave", function() close.text:SetTextColor(0.55, 0.55, 0.55) end)
+	row.close = close
+	setTone(row, tone)
+	return row
+end
+
+-- An emoji in an action-button slot: grey edge, gold edge and the button glow on hover
+function kudos.makeClassicChip(row, id, onClick)
+	local b = CreateFrame("Button", nil, row, "BackdropTemplate")
+	b:SetBackdrop(SLOT_BACKDROP)
+	b:SetBackdropColor(0.05, 0.05, 0.05, 1)
+	b:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
+	b:SetSize(SLOT, SLOT)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetTexture(EMOJI_PATH .. id)
+	b.icon:SetSize(EMOJI_SIZE + 1, EMOJI_SIZE + 1)
+	b.icon:SetPoint("CENTER", 0, 0)
+	local glow = b:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+	glow:SetBlendMode("ADD")
+	glow:SetPoint("TOPLEFT", 2, -2)
+	glow:SetPoint("BOTTOMRIGHT", -2, 2)
+	b:SetScript("OnEnter", function()
+		b:SetBackdropBorderColor(1, 0.82, 0, 1)
+		b.icon:SetSize(EMOJI_SIZE + 4, EMOJI_SIZE + 4)
+	end)
+	b:SetScript("OnLeave", function()
+		b:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
+		b.icon:SetSize(EMOJI_SIZE + 1, EMOJI_SIZE + 1)
+	end)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+-- The ten slots, five to a line, spread across the card; then room for the timer bar
+function kudos.addClassicChips(row, onPick)
+	row.buttons = {}
+	local perLine = math.max(1, math.min(CHIPS_PER_LINE, math.floor((row.w - PAD * 2 + 4) / (SLOT + 4))))
+	local gap = perLine > 1 and math.min(24, math.floor((row.w - PAD * 2 - perLine * SLOT) / (perLine - 1))) or 0
+	local line = 0
+	for i, id in ipairs(ORDER) do
+		local b = makeChip(row, id, function() onPick(id) end)
+		local col = (i - 1) % perLine
+		line = math.floor((i - 1) / perLine)
+		b:SetPoint("TOPLEFT", PAD + col * (SLOT + gap), -SLOT_TOP - line * (SLOT + 6))
+		row.buttons[#row.buttons + 1] = b
+	end
+	row.height = SLOT_TOP + (line + 1) * SLOT + line * 6 + BAR_ROOM
+	row:SetHeight(row.height)
+end
+
+-- A Blizzard button on a card (Request help)
+function kudos.classicButton(row, label, onClick, width)
+	local b = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+	b:SetSize(width or 100, 22)
+	-- (its own label in WoW's button font, as the settings' Blizzard buttons have)
+	local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	fs:SetPoint("CENTER", 0, 0)
+	fs:SetText(label)
+	if b.SetFontString then pcall(b.SetFontString, b, fs) end
+	b.text = fs
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+-- A friend's kill or death on an offer card: "Bob  Rampage!" (Spicy), or "Bob - Rampage!" in
+-- their class colour over a grey "React? (20 sec)" (Classic WoW)
+function kudos.setOfferText(row, who, deed, death, class)
+	if row.classic then
+		row.label:SetText(nameIn(who, class) .. " |cffffd100- " .. deed .. (death and "" or "!") .. "|r")
+		row.sub = row.sub or fontString(row, 11, 0.62, 0.62, 0.62)
+		row.sub:SetPoint("TOPLEFT", PAD, -28)
+		row.sub:SetText("React? (" .. SHOW_FOR .. " sec)")
+		return
+	end
+	if death then
+		row.label:SetText("|cffffffff" .. who .. "|r  |cff9aa3b8" .. deed .. "|r")
+	else
+		row.label:SetText("|cffffffff" .. who .. "|r  |cffff8a4a" .. deed .. "!|r")
+	end
+end
+
+-- A kudos we got: "Bob <emoji>  your Rampage"
+function kudos.setGotText(row, who, words, deed, class)
+	if row.classic then
+		row.gotText = nameIn(who, class) .. "  " .. words .. "  |cffffd100your " .. deed .. "|r"
+		row.label:SetText(row.gotText)
+		return
+	end
+	row.label:SetText("|cffffd04d" .. who .. "|r  " .. words .. "  |cff8a8079your " .. deed .. "|r")
+end

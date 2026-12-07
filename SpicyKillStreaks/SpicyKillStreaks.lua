@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.6.0"
+local VERSION = "2.7.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -1892,7 +1892,7 @@ local function registerDeath(killer, isDuel, killerGUID)
 	-- Killed by a player: offer to ask friends for help (Aid.lua; not from battlegrounds or arenas)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and usableString(killerGUID) and strsub(killerGUID, 1, 7) == "Player-"
 		and SPECIAL.ns.aid then
-		pcall(SPECIAL.ns.aid.offer, { killer = killer, level = Levels.of(killer) })
+		pcall(SPECIAL.ns.aid.offer, { killer = killer, level = Levels.of(killer), class = SPECIAL.classOf(killerGUID) })
 	end
 	if deathstreak > profile.maxdeathstreak then profile.maxdeathstreak = deathstreak end
 	local times = count(profile.deaths, killer)
@@ -2517,7 +2517,7 @@ local function onFeedMessage(kind, sender, channel, fields)
 		if seenRecently(sender .. "|D|" .. name) then return end
 		if not quietHere then SPECIAL.allyEvent({ kind = "D", sender = sender, channel = channel, who = who, other = name,
 			duel = fields[4] == "1", pancake = name == SPECIAL.UNKNOWN_KILLER, ganked = fields[7] == "G" and #fields >= 8,
-			guid = fields[#fields] }) end
+			guid = fields[#fields], class = senderClass }) end
 		if not source.deaths then return end
 		if name == SPECIAL.UNKNOWN_KILLER and fields[4] ~= "1" and db.profile.dopancake then
 			local line = whoShown .. " just PANCAKED from falling or drowning."
@@ -2560,7 +2560,7 @@ local function onFeedMessage(kind, sender, channel, fields)
 	end
 	if not quietHere then
 		SPECIAL.allyEvent({ kind = kind, sender = sender, channel = channel, who = who, other = name,
-			streak = streakCount, multi = multi, rank = rank, guid = fields[#fields] })
+			streak = streakCount, multi = multi, rank = rank, guid = fields[#fields], class = senderClass })
 	end
 	-- A friend's big game (they killed a player 10+ levels above them)
 	if kind == "K" and fields[9] == "B" and #fields >= 10 and db.profile.dobiggame then
@@ -5064,7 +5064,7 @@ local function openOptions(page)
 		chat("The settings window didn't load (UI.lua). Please report it, with any Lua error you saw at login.")
 		return
 	end
-	local ok, err = pcall(ui.open, page)
+	local ok, err = pcall(ui.openPreferred or ui.open, page)
 	if not ok and ui.reset then
 		pcall(ui.reset)
 		ok, err = pcall(ui.open, page)

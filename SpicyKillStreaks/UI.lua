@@ -864,6 +864,20 @@ local function segmented(label, options, get, set, note, onHover)
 	}
 end
 
+-- The theme: Spicy (our window and cards) or Classic WoW ("classic": /sks opens WoW's Options >
+-- AddOns, see ui.openPreferred, and the Kudos and help cards take WoW's tooltip look, Kudos.lua).
+-- Not the same thing as Classic *mode* (ui.mode: fewer features).
+function ui.theme() return P().theme == "classic" and "classic" or "spicy" end
+function ui.setTheme(theme) P().theme = theme == "classic" and "classic" or nil end
+local function themeChoice()
+	return segmented(nil, { { "spicy", "Spicy" }, { "classic", "Classic WoW" } }, ui.theme, ui.setTheme, function(key)
+		if key == "classic" then
+			return "Fits in with WoW's own UI: /sks opens Options > AddOns, and Kudos and help cards look like WoW's tooltips."
+		end
+		return "Our own window with bold Spicy cards. /sks opens this window."
+	end)
+end
+
 -- The bundles: one choice that sets a group of switches. A mix that matches none shows as Custom.
 local BUNDLES = {}
 ui.bundles = BUNDLES -- (for the smoke test)
@@ -1329,6 +1343,10 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	end
 	cards[#cards + 1] = c
 
+	c = newCard("Theme")
+	c:add(themeChoice(), 1)
+	cards[#cards + 1] = c
+
 	c = newCard("Announcer")
 	c:add(voicePicker(), 1)
 	c:add(button("Test a kill", function() core().runTest("kill") end, "primary"), 0.25)
@@ -1539,6 +1557,10 @@ sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The annou
 	c:add(para("|cffff8a4aModern|r adds Kudos for your friends' kills, a KOS list, guild wars, the guild board "
 		.. "and more.", 13, COLORS.muted), 0.7)
 	c:add(button("Switch to Modern", function() ui.setMode("modern") end, "primary"), 0.3)
+	cards[#cards + 1] = c
+
+	c = newCard("Theme")
+	c:add(themeChoice(), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Voice")
@@ -3519,6 +3541,23 @@ function ui.registerSettings()
 	return true
 end
 
+-- /sks and the minimap button: the Classic WoW theme opens WoW's Options > AddOns (out of combat,
+-- where WoW allows it), else the window
+function ui.openPreferred(page)
+	local B = hosts.blizz
+	if ui.theme() == "classic" and B and B.rootID and Settings and Settings.OpenToCategory
+		and not (InCombatLockdown and InCombatLockdown()) then
+		local target = (type(page) == "string" and page ~= blizzRoot() and B.ids[page]) or B.rootID
+		if pcall(Settings.OpenToCategory, target) then
+			if win and win:IsShown() then win:Hide() end
+			return
+		end
+	end
+	ui.open(page)
+end
+-- Is our page showing in WoW's Options?
+function ui.inSettingsPanel() return host ~= hosts.window and ui.visible() end
+
 -- ---------------------------------------------------------------------------------------------
 -- First-run setup: a banner, a centred step title, clickable cards and one big button
 -- ---------------------------------------------------------------------------------------------
@@ -3526,7 +3565,7 @@ local SETUP_W, SETUP_H = 920, 660
 local BANNER_H = 150
 local PAGE_TOP = BANNER_H + 96 -- below the banner, step line, title and subtitle
 local PAGE_W = SETUP_W - 60
-local SHARING_STEP = 4 -- (in the Modern flow)
+local SHARING_STEP = 5 -- (in the Modern flow)
 local setup, setupStep, finish
 local STEPS = {}
 
@@ -3615,6 +3654,27 @@ local function fontInfo(key)
 	return f and f.path
 end
 
+-- A setup card's bullet lines, each with its own square centred on it (an inline texture sits off
+-- the line's middle)
+local function bulletLines(b, lines)
+	if b.bullets then return end
+	b.bullets = {}
+	for j, line in ipairs(lines) do
+		local fs = b:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+		fs:SetPoint("TOPLEFT", b, "TOPLEFT", 40, -84 - (j - 1) * 26)
+		fs:SetPoint("RIGHT", b, "RIGHT", -16, 0)
+		fs:SetJustifyH("LEFT")
+		fs:SetWordWrap(false)
+		fs:SetTextColor(0.85, 0.80, 0.75)
+		fs:SetText(line)
+		local dot = b:CreateTexture(nil, "OVERLAY")
+		dot:SetSize(6, 6)
+		dot:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		dot:SetPoint("RIGHT", fs, "LEFT", -12, 0)
+		b.bullets[j] = fs
+	end
+end
+
 -- The first choice: Modern (everything; recommended) or Classic (just the announcer)
 STEPS[1] = {
 	title = "How do you want to play?",
@@ -3638,25 +3698,7 @@ STEPS[1] = {
 				-- (the heading in the logo's font; no small title under it)
 				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor,
 					sampleSize = 40, sampleFont = fontInfo("bangers"), badge = v.badge }, ui.mode() == v.key)
-				-- One line per bullet, each with its own square centred on it (an inline texture sits
-				-- off the line's middle)
-				if not b.bullets then
-					b.bullets = {}
-					for j, line in ipairs(v.bullets) do
-						local fs = b:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-						fs:SetPoint("TOPLEFT", b, "TOPLEFT", 40, -84 - (j - 1) * 26)
-						fs:SetPoint("RIGHT", b, "RIGHT", -16, 0)
-						fs:SetJustifyH("LEFT")
-						fs:SetWordWrap(false)
-						fs:SetTextColor(0.85, 0.80, 0.75)
-						fs:SetText(line)
-						local dot = b:CreateTexture(nil, "OVERLAY")
-						dot:SetSize(6, 6)
-						dot:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
-						dot:SetPoint("RIGHT", fs, "LEFT", -12, 0)
-						b.bullets[j] = fs
-					end
-				end
+				bulletLines(b, v.bullets)
 				b:SetScript("OnClick", function()
 					ui.setMode(v.key)
 					ui.setupStep(1) -- (the number of steps depends on the mode)
@@ -3965,10 +4007,54 @@ STEPS[6] = {
 	end,
 }
 
+-- The theme: Spicy or Classic WoW, each with a Kudos card drawn in its look
+STEPS[9] = {
+	title = "Pick a look",
+	subtitle = "How Spicy Kill Streaks fits into your UI.",
+	primary = "Next",
+	hint = "You can switch any time: Theme, on the Home page.",
+	build = function(page)
+		local cards = cardRow(page, 2, 0, 298, 410)
+		local info = {
+			{ key = "spicy", sample = "SPICY", sampleColor = COLORS.accent, font = fontInfo("bangers"),
+				bullets = { "Our own settings window, with a live preview", "/sks and the minimap button open it",
+					"Bold Spicy cards for Kudos and help" } },
+			{ key = "classic", sample = "CLASSIC WOW", sampleColor = { 1, 0.82, 0 }, font = STANDARD_TEXT_FONT,
+				bullets = { "Settings in WoW's Options > AddOns", "/sks and the minimap button open them there",
+					"Kudos and help cards in WoW's tooltip style" } },
+		}
+		return function()
+			for i, b in ipairs(cards) do
+				local v = info[i]
+				local function pick()
+					ui.setTheme(v.key)
+					setup.refresh()
+				end
+				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor,
+					sampleSize = v.key == "spicy" and 40 or 30, sampleFont = v.font }, ui.theme() == v.key)
+				bulletLines(b, v.bullets)
+				-- a friend's kill, as it would pop up
+				if not b.kudos and ns.kudos and ns.kudos.drawCard then
+					local row = ns.kudos.drawCard(b, 62, "kill", 220, v.key)
+					ns.kudos.setOfferText(row, "Bob", "Rampage", false, "ROGUE")
+					ns.kudos.addChips(row, pick)
+					row:SetPoint("TOP", b, "TOP", 0, -156)
+					row.close:SetScript("OnClick", pick)
+					row:EnableMouse(false)
+					row.bar:SetWidth((row.barMax or 214) * 0.6)
+					row.bar:Show()
+					b.kudos = row
+				end
+				b:SetScript("OnClick", pick)
+			end
+		end
+	end,
+}
+
 -- The steps for each mode (numbers in STEPS)
 local FLOWS = {
-	modern = { 1, 2, 3, 5, 8, 6 },  -- mode, voice, flair, who sees my kills, kudos, ready
-	classic = { 1, 2, 3, 6 },    -- mode, voice, flair, ready
+	modern = { 1, 9, 2, 3, 5, 8, 6 },  -- mode, theme, voice, flair, who sees my kills, kudos, ready
+	classic = { 1, 9, 2, 3, 6 },    -- mode, theme, voice, flair, ready
 }
 local function flow() return FLOWS[ui.mode()] end
 
@@ -4255,7 +4341,7 @@ local function menuItems()
 	items[#items + 1] = pick("guild", "Guild only this session")
 	if scope then items[#items + 1] = pick(nil, "Back to normal") end
 	items[#items + 1] = { "-" }
-	items[#items + 1] = { "Open settings", function() ui.open() end }
+	items[#items + 1] = { "Open settings", function() ui.openPreferred() end }
 	items[#items + 1] = { "Test a kill", function() core().runTest("kill") end }
 	items[#items + 1] = { "Debug log", function() core().debugLog.setEnabled(not core().isDebugOn()) end }
 	items[#items + 1] = { "-" }
@@ -4370,8 +4456,10 @@ local function buildMinimap()
 			updateBadge()
 		elseif win and win:IsShown() then
 			win:Hide()
+		elseif ui.inSettingsPanel() and SettingsPanel then
+			pcall(HideUIPanel, SettingsPanel)
 		else
-			ui.open()
+			ui.openPreferred()
 		end
 	end)
 	mini:SetScript("OnDragStart", function(self)
