@@ -2,7 +2,8 @@
 -- opens one screen, and writes everything drawn to a JSON scene for tools/preview/render.js.
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew,
--- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen). "tall": a taller screen, so a long page shows whole.
+-- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
+-- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
 local screen, out, tall, clicks = arg[1] or "page:home", arg[2] or "scene.json", arg[3] == "tall", arg[4] or ""
@@ -42,7 +43,7 @@ end
 local KEYS = { "__name", "__w", "__h", "__wset", "__hset", "__scale", "__alpha", "__hid", "__layer", "__sub", "__level",
 	"__strata", "__color", "__tex", "__vc", "__grad", "__blend", "__bdc", "__bdb", "__text", "__font", "__fontSize",
 	"__flags", "__template", "__tc", "__so", "__jh", "__jv", "__ww", "__round", "__clip", "__vscroll", "__isRoot",
-	"__disabled", "__gname", "__nomouse" }
+	"__disabled", "__gname", "__nomouse", "__ftemplate", "__checked", "__value", "__min", "__max" }
 
 local function dump(path)
 	local ids = {}
@@ -54,7 +55,7 @@ local function dump(path)
 			local v = rawget(o, k)
 			if v ~= nil then e[k:sub(3)] = v end
 		end
-		if o.__backdrop then e.backdrop = { edgeSize = o.__backdrop.edgeSize or 0 } end
+		if o.__backdrop then e.backdrop = { edgeSize = o.__backdrop.edgeSize or 0, bgFile = o.__backdrop.bgFile } end
 		if o.__scripts and o.__scripts.OnClick then e.click = true end
 		local points = {}
 		for _, p in ipairs(o.__points or {}) do
@@ -102,6 +103,66 @@ function PREVIEW.run(env)
 		ui.matchSummary(ns.core.special.sampleMatch())
 	elseif kind == "kudos" then
 		ns.kudos.preview()
+	elseif kind == "settings" then
+		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
+		-- (its size and list as in the retail client); the page inside is the addon's own.
+		local cats = {}
+		Settings = {
+			RegisterCanvasLayoutCategory = function(frame, n) cats[#cats + 1] = { frame = frame, name = n } return { GetID = function() return 1 end } end,
+			RegisterCanvasLayoutSubcategory = function(_, frame, n)
+				cats[#cats + 1] = { frame = frame, name = n, sub = true }
+				local id = #cats
+				return { GetID = function() return id end }
+			end,
+			RegisterAddOnCategory = function() end,
+			OpenToCategory = function() end,
+		}
+		ui.registerSettings()
+		local want = name ~= "" and name or "home"
+		local panel = CreateFrame("Frame", nil, UIParent)
+		panel:SetSize(1000, 720)
+		panel:SetPoint("CENTER")
+		local function box(parent, r, g, b, a, l, t, rr, bb)
+			local tex = parent:CreateTexture(nil, "BACKGROUND")
+			tex:SetColorTexture(r, g, b, a)
+			tex:SetPoint("TOPLEFT", l, -t)
+			tex:SetPoint("BOTTOMRIGHT", -rr, bb)
+			return tex
+		end
+		box(panel, 0.30, 0.28, 0.24, 1, 0, 0, 0, 0)
+		box(panel, 0.07, 0.07, 0.08, 1, 2, 2, 2, 2)
+		box(panel, 0.11, 0.11, 0.12, 1, 2, 2, 2, 690)
+		local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		title:SetPoint("TOP", 0, -8)
+		title:SetText("Options")
+		local function label(parent, txt, x, y, r, g, b, size)
+			local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			fs:SetFont("Fonts\\FRIZQT__.TTF", size or 13)
+			fs:SetPoint("TOPLEFT", x, -y)
+			fs:SetTextColor(r or 1, g or 1, b or 1)
+			fs:SetText(txt)
+			return fs
+		end
+		label(panel, "Game", 30, 44, 0.6, 0.6, 0.6, 14)
+		label(panel, "AddOns", 100, 44, 1, 0.82, 0, 14)
+		box(panel, 0.04, 0.04, 0.05, 1, 12, 74, 768, 50)
+		local y = 84
+		for _, c in ipairs(cats) do
+			local page = c.frame.page()
+			local on = page == want
+			if on then box(panel, 0.25, 0.22, 0.14, 1, 14, y - 3, 770, 720 - y - 18) end
+			label(panel, (c.sub and "" or "- ") .. c.name, c.sub and 36 or 20, y, on and 1 or (c.sub and 0.85 or 1),
+				on and 1 or (c.sub and 0.85 or 0.82), on and 1 or (c.sub and 0.85 or 0), c.sub and 12 or 13)
+			y = y + (c.sub and 21 or 24)
+		end
+		local closeB = label(panel, "Close", 900, 692, 1, 0.82, 0, 13)
+		local canvas
+		for _, c in ipairs(cats) do if c.frame.page() == want then canvas = c.frame end end
+		canvas = canvas or cats[1].frame
+		canvas:SetParent(panel)
+		canvas:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -74)
+		canvas:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 50)
+		canvas:Show()
 	else
 		error("unknown screen: " .. tostring(screen))
 	end

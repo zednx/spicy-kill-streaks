@@ -325,16 +325,55 @@ function layout() {
     if (/lowhealth/.test(p)) { el.style.boxShadow = `inset 0 0 ${Math.max(20, (el.offsetWidth || 200) / 8)}px ${css(tint)}`; return true; }
     if (/readycheck-ready|ui-checkbox-check/.test(p)) { el.textContent = '✓'; el.style.color = /checkbox/.test(p) ? '#ffd100' : '#3cdc4a';
       el.style.font = `bold ${Math.round((el.dataset.h || 16) * 0.9)}px Inter`; el.style.lineHeight = el.dataset.h + 'px'; el.style.textAlign = 'center'; return true; }
+    if (/ui-chaticon-scrolldown/.test(p)) { el.innerHTML = '<div style="width:72%;height:72%;margin:14%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c9a646,#6b4f12);border:1px solid #2b1d05;display:flex;align-items:center;justify-content:center;color:#2b1d05;font:bold 9px Inter">&#9660;</div>'; return true; }
     const raid = p.match(/ui-raidtargetingicon_(\d)/);
     if (raid) { const c = { 1: '#f3d93b', 7: '#e5332a', 8: '#eeeeee' }[raid[1]] || '#999'; el.style.background = c; el.style.borderRadius = '50%'; return true; }
     return false;
+  }
+
+  // Stand-ins for Blizzard's own frame templates and textures (the addon's WoW Settings pages)
+  function nativeLook(o) {
+    if (/^(UIPanelButtonTemplate|UICheckButtonTemplate|UIRadioButtonTemplate|InputBoxTemplate)$/.test(o.ftemplate || '')) return o.ftemplate;
+    if (o.backdrop && /sliderbar/i.test(o.backdrop.bgFile || '')) return 'slider';
+    return null;
+  }
+  function drawNative(el, o, kind) {
+    const s = scaleOf(o);
+    if (kind === 'UIPanelButtonTemplate') {
+      el.style.background = 'linear-gradient(to bottom, #9b1d12 0%, #6e120b 55%, #4a0b06 100%)';
+      el.style.border = `${1 * s}px solid #2a0603`; el.style.borderRadius = `${3 * s}px`;
+      el.style.boxShadow = `inset 0 0 0 ${1 * s}px rgba(255,190,120,.25)`; el.style.boxSizing = 'border-box';
+    } else if (kind === 'InputBoxTemplate') {
+      el.style.background = 'rgba(0,0,0,.55)'; el.style.border = `${1 * s}px solid #6b6b6b`;
+      el.style.borderRadius = `${2 * s}px`; el.style.boxSizing = 'border-box';
+      el.style.left = (parseFloat(el.style.left) - 5 * s) + 'px'; el.style.width = (parseFloat(el.style.width) + 5 * s) + 'px';
+    } else if (kind === 'UICheckButtonTemplate' || kind === 'UIRadioButtonTemplate') {
+      const radio = kind === 'UIRadioButtonTemplate';
+      const box = document.createElement('div');
+      const size = (radio ? 13 : 16) * s;
+      box.style.cssText = `position:absolute;left:50%;top:50%;width:${size}px;height:${size}px;transform:translate(-50%,-50%);box-sizing:border-box;`
+        + `background:#0d0d0d;border:${1.5 * s}px solid #8c7a52;border-radius:${radio ? '50%' : 2 * s + 'px'};`
+        + 'display:flex;align-items:center;justify-content:center;color:#ffd100;font:bold ' + Math.round(size * 0.95) + 'px Inter';
+      if (o.checked) box.innerHTML = radio ? `<div style="width:${5 * s}px;height:${5 * s}px;border-radius:50%;background:#ffd100"></div>` : '\u2713';
+      el.appendChild(box);
+    } else if (kind === 'slider') {
+      const track = document.createElement('div');
+      track.style.cssText = `position:absolute;left:0;right:0;top:50%;height:${8 * s}px;transform:translateY(-50%);background:#111;border:${1 * s}px solid #6b6b6b;border-radius:${4 * s}px;box-sizing:border-box`;
+      el.appendChild(track);
+      const lo = o.min || 0, hi = o.max || 1, v = o.value == null ? lo : o.value;
+      const f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0;
+      const knob = document.createElement('div');
+      knob.style.cssText = `position:absolute;top:50%;left:calc(${f * 100}% - ${f * 14 * s}px);width:${14 * s}px;height:${14 * s}px;transform:translateY(-50%);`
+        + `background:radial-gradient(circle at 40% 35%, #e8e2d0, #8c8670);border:${1 * s}px solid #3a3a3a;border-radius:3px;box-sizing:border-box`;
+      el.appendChild(knob);
+    }
   }
 
   const items = [];
   for (const o of SCENE.objects) {
     if (!visible(o) || o.isRoot) continue;
     if (isRegion(o) && o.layer === 'HIGHLIGHT') continue;
-    const hasLook = o.bdc || o.color || o.tex != null || o.grad || (o.name === 'CreateFontString' && o.text);
+    const hasLook = o.bdc || o.color || o.tex != null || o.grad || (o.name === 'CreateFontString' && o.text) || nativeLook(o);
     if (!hasLook) continue;
     const r = rect(o);
     if (!r || r.r - r.l <= 0.5 && o.name !== 'CreateFontString') continue;
@@ -359,9 +398,11 @@ function layout() {
       el.style.clipPath = `inset(${Math.max(0, clip.t - r.t)}px ${Math.max(0, r.r - clip.r)}px ${Math.max(0, r.b - clip.b)}px ${Math.max(0, clip.l - r.l)}px)`;
     }
     if (!isRegion(o)) {
-      if (o.bdc) el.style.background = css(o.bdc);
+      const native = nativeLook(o);
+      if (native) drawNative(el, o, native);
+      if (o.bdc && !native) el.style.background = css(o.bdc);
       const edge = (o.backdrop && o.backdrop.edgeSize) || 0;
-      if (edge && o.bdb) el.style.border = `${edge * scaleOf(o)}px solid ${css(o.bdb)}`;
+      if (edge && o.bdb && !native) el.style.border = `${edge * scaleOf(o)}px solid ${css(o.bdb)}`;
       // A text box's own text (edit boxes), one line from the left
       if (o.text && o.font) {
         const t = document.createElement('div');

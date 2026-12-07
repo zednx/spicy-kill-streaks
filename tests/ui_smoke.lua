@@ -133,6 +133,7 @@ local function stub(name)
     if k == "GetVerticalScrollRange" or k == "GetVerticalScroll" then return function() return 0 end end
     if k == "GetValue" then return function(self) return self.__value or 0 end end
     if k == "SetValue" then return function(self, v) self.__value = v end end
+    if k == "SetMinMaxValues" then return function(self, a, b) self.__min, self.__max = a, b end end
     if k == "GetMinMaxValues" then return function() return 0, 1 end end
     if k == "GetChecked" then return function(self) return self.__checked end end
     if k == "SetChecked" then return function(self, v) self.__checked = v end end
@@ -160,7 +161,7 @@ FONTSTRINGS = {} -- every font string made, to find text shown on screen
 function clearShown()
   for _, f in ipairs(FONTSTRINGS) do if not (f.__parent and f.__parent.__scripts.OnClick) then f.__text = nil end end
 end
-function CreateFrame(kind, name, parent) local f = stub(kind); f.__gname = name; f.__parent = parent; if name then rawset(_G, name, f) end ALLFRAMES[#ALLFRAMES + 1] = f return f end
+function CreateFrame(kind, name, parent, template) local f = stub(kind); f.__gname = name; f.__parent = parent; f.__ftemplate = template; if name then rawset(_G, name, f) end ALLFRAMES[#ALLFRAMES + 1] = f return f end
 function CreateFont(n) local f = stub("Font"); rawset(_G, n, f); return f end
 issecretvalue = nil
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
@@ -2558,6 +2559,64 @@ step("in dungeons and raids, allies' kills are just a chat line unless switched 
   assert(shown["Instances"] and shown["Battlegrounds"] and shown["Dungeons"] and shown["Raids"], "no Instances card")
   P.sync.dungeonfeed = false
   IsInInstance, print = saved[1], saved[2]
+end)
+step("WoW's Settings > AddOns: every page of the window as its own entry", function()
+  local cats, byId, open = {}, {}, nil
+  local function cat(frame, name, parent)
+    local c = { frame = frame, name = name, parent = parent, id = #cats + 1 }
+    function c:GetID() return self.id end
+    cats[#cats + 1], byId[c.id] = c, c
+    return c
+  end
+  local added
+  Settings = {
+    RegisterCanvasLayoutCategory = function(frame, name) return cat(frame, name) end,
+    RegisterCanvasLayoutSubcategory = function(parent, frame, name) return cat(frame, name, parent) end,
+    RegisterAddOnCategory = function(c) added = c end,
+    OpenToCategory = function(id)
+      if open then open:Hide() end
+      open = byId[id].frame
+      open:Show()
+    end,
+  }
+  assert(ns.ui.registerSettings(), "not registered")
+  assert(added == cats[1] and cats[1].name == "Spicy Kill Streaks", "no main entry")
+  -- the entries follow the window's menu, Patch notes last
+  local names = {}
+  for i = 2, #cats do names[#names + 1] = cats[i].name; assert(cats[i].parent == cats[1]) end
+  assert(names[1] == "Voice" and names[#names] == "Patch notes", table.concat(names, ", "))
+  for _, want in ipairs({ "Sharing", "KOS list", "At War", "Challenges", "Records", "Sound board", "About" }) do
+    assert(table.concat(names, ","):find(want, 1, true), "no entry for " .. want)
+  end
+  -- every entry opens its page, with no error
+  local pages = ns.ui.settingsPages()
+  for i, c in ipairs(cats) do
+    Settings.OpenToCategory(c.id)
+    runTimers()
+    local want = i == 1 and (ns.ui.mode() == "classic" and "classic" or "home") or pages[i - 1].id
+    assert(not c.frame.err, c.name .. ": " .. tostring(c.frame.err and c.frame.err.__text))
+    assert(ns.ui.current == want and ns.ui.pageFrame(want), c.name .. " showed " .. tostring(ns.ui.current))
+    assert(ns.ui.visible(), c.name .. " not visible")
+  end
+  -- a link to another page (Home's What's new) opens that entry
+  Settings.OpenToCategory(cats[1].id); runTimers()
+  ns.ui.show("news")
+  runTimers()
+  assert(open == cats[#cats].frame and ns.ui.current == "news", "the link didn't open Patch notes' entry")
+  -- a setting changed here rebuilds the page here
+  ns.ui.show("news", true, true)
+  assert(open == cats[#cats].frame and ns.ui.current == "news")
+  -- search finds a setting on another page and opens its entry
+  local hit = ns.ui.search("kudos")[1]
+  assert(hit, "no search result")
+  ns.ui.jumpTo(hit)
+  runTimers(); runTimers()
+  assert(ns.ui.current == hit.page, "search went to " .. tostring(ns.ui.current))
+  -- /sks: the window takes over
+  if open then open:Hide() end
+  ns.ui.open("kos")
+  assert(ns.ui.current == "kos" and ns.ui.pageFrame("kos"), "the window didn't take over")
+  Settings = nil
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

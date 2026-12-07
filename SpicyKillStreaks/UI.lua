@@ -12,6 +12,10 @@ local function core() return ns.core end
 local function db() return ns.core.db() end
 local function P() return ns.core.db().profile end
 local function S() return ns.core.special end
+-- skin.native: controls being built for WoW's Settings > AddOns, in Blizzard's own style
+-- (checkboxes, red panel buttons, radio buttons, gold headings) instead of the window's
+local skin = { native = false }
+local NATIVE_TEXT, NATIVE_MUTED = { 1, 1, 1 }, { 0.62, 0.62, 0.62 }
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local COLORS = {
@@ -52,6 +56,9 @@ local function text(parent, size, color, layer)
 	local fs = parent:CreateFontString(nil, layer or "OVERLAY")
 	font(fs, size)
 	local c = color or COLORS.text
+	if skin.native then
+		if c == COLORS.text then c = NATIVE_TEXT elseif c == COLORS.muted then c = NATIVE_MUTED end
+	end
 	fs:SetTextColor(c[1], c[2], c[3])
 	fs:SetJustifyH("LEFT")
 	return fs
@@ -65,7 +72,24 @@ local function gradient(tex, r1, g1, b1, r2, g2, b2)
 end
 
 -- A flat button. kind: "primary" (orange), "secondary" (dark, bordered) or "ghost" (text only)
+local function nativeButton(parent, label, onClick, width, height)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	b.text:SetPoint("CENTER", 0, 1)
+	b.text:SetText(label)
+	b:SetSize(width or math.max(90, (b.text:GetStringWidth() or 60) + 28), math.min(height or 22, 24))
+	b:SetScript("OnClick", onClick)
+	function b:SetLabel(t) self.text:SetText(t) end
+	-- (the window's code marks the picked button by its border: here it stays lit)
+	function b:SetBackdropBorderColor(r, g)
+		if r == COLORS.accent[1] and g == COLORS.accent[2] then self:LockHighlight() else self:UnlockHighlight() end
+	end
+	function b:SetBackdropColor() end
+	return b
+end
+
 local function makeButton(parent, label, onClick, kind, width, height)
+	if skin.native and kind ~= "ghost" then return nativeButton(parent, label, onClick, width, height) end
 	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	kind = kind or "secondary"
 	b.text = text(b, 13, kind == "ghost" and COLORS.gold or COLORS.text)
@@ -142,8 +166,46 @@ local function pill(parent, width, height)
 	return p
 end
 
+-- Blizzard's checkbox, the label beside it and the description under it
+local function nativeToggle(label, desc, get, set)
+	local f = CreateFrame("Button", nil, UIParent)
+	local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	cb:SetSize(26, 26)
+	cb:SetPoint("TOPLEFT", -4, 5)
+	local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	title:SetPoint("TOPLEFT", 26, -1)
+	title:SetJustifyH("LEFT")
+	title:SetText(label)
+	local sub
+	if desc then
+		sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		sub:SetTextColor(NATIVE_MUTED[1], NATIVE_MUTED[2], NATIVE_MUTED[3])
+		sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+		sub:SetJustifyH("LEFT")
+		sub:SetText(desc)
+	end
+	local function refresh() cb:SetChecked(get() and true or false) end
+	local function click()
+		set(not get())
+		refresh()
+		changed()
+	end
+	cb:SetScript("OnClick", click)
+	f:SetScript("OnClick", click)
+	refresh()
+	return {
+		frame = f, refresh = refresh, label = label, desc = desc,
+		fit = function(width)
+			title:SetWidth(width - 30)
+			if sub then sub:SetWidth(width - 30) end
+			return sub and (20 + (sub:GetStringHeight() or 11)) or 20
+		end,
+	}
+end
+
 -- A switch with a label and an optional line of description
 local function toggle(label, desc, get, set)
+	if skin.native then return nativeToggle(label, desc, get, set) end
 	local f = CreateFrame("Button", nil, UIParent)
 	local track = pill(f, 34, 18)
 	local knob = circle(f, 14, "OVERLAY")
@@ -224,11 +286,18 @@ local function openPopup(anchor, list, order, current, onPick)
 		popup:SetScript("OnHide", function() if catcher then catcher:Hide() end end)
 	end
 	popup.offset = 0
+	if anchor.native then
+		popup:SetBackdropColor(0, 0, 0, 0.95)
+		popup:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+	else
+		paint(popup, { 0.06, 0.05, 0.04 }, 1)
+	end
 	local function render()
 		for i, row in ipairs(popup.rows) do
 			local key = order[popup.offset + i]
 			if key then
 				row.text:SetText(list[key])
+				if anchor.native then row.text:SetTextColor(1, 1, 1) else row.text:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3]) end
 				row.mark:SetShown(key == current)
 				row:SetScript("OnClick", function()
 					closePopup()
@@ -257,7 +326,8 @@ local function openPopup(anchor, list, order, current, onPick)
 end
 
 local function fieldLabel(f, label)
-	local l = text(f, 11, COLORS.muted)
+	local l = skin.native and f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall") or text(f, 11, COLORS.muted)
+	l:SetJustifyH("LEFT")
 	l:SetPoint("TOPLEFT", 0, 0)
 	l:SetText(label)
 	return l
@@ -268,19 +338,30 @@ local function dropdown(label, list, order, get, set)
 	local f = CreateFrame("Frame", nil, UIParent)
 	fieldLabel(f, label)
 	local b = CreateFrame("Button", nil, f, "BackdropTemplate")
-	paint(b, COLORS.field, 1)
+	local native = skin.native
+	b.native = native
 	b:SetPoint("TOPLEFT", 0, -16)
 	b:SetPoint("TOPRIGHT", 0, -16)
-	b:SetHeight(30)
-	local value = text(b, 13)
+	local value = text(b, native and 12 or 13)
 	value:SetPoint("LEFT", 10, 0)
 	value:SetPoint("RIGHT", -28, 0)
 	value:SetWordWrap(false)
 	local arrow = b:CreateTexture(nil, "OVERLAY")
-	arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-	arrow:SetSize(14, 14)
-	arrow:SetPoint("RIGHT", -8, 0)
-	pcall(arrow.SetRotation, arrow, -math.pi / 2)
+	if native then
+		-- (Blizzard's round down-arrow button at the end of a dark field)
+		paint(b, { 0, 0, 0 }, 0.55, { 0.42, 0.42, 0.42 })
+		b:SetHeight(24)
+		arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+		arrow:SetSize(22, 22)
+		arrow:SetPoint("RIGHT", -1, 0)
+	else
+		paint(b, COLORS.field, 1)
+		b:SetHeight(30)
+		arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+		arrow:SetSize(14, 14)
+		arrow:SetPoint("RIGHT", -8, 0)
+		pcall(arrow.SetRotation, arrow, -math.pi / 2)
+	end
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.05)
@@ -294,7 +375,7 @@ local function dropdown(label, list, order, get, set)
 		end)
 	end)
 	refresh()
-	return { frame = f, height = 48, refresh = refresh, labelled = true, label = label }
+	return { frame = f, height = native and 42 or 48, refresh = refresh, labelled = true, label = label }
 end
 
 -- A slider with its value on the right
@@ -308,13 +389,24 @@ local function slider(label, min, max, step, get, set, isPercent)
 	s:SetOrientation("HORIZONTAL")
 	s:SetPoint("TOPLEFT", 0, -22)
 	s:SetPoint("TOPRIGHT", 0, -22)
-	s:SetHeight(8)
-	paint(s, COLORS.field, 1)
-	s:SetThumbTexture(WHITE)
-	local thumb = s:GetThumbTexture()
-	if thumb then
-		thumb:SetSize(10, 18)
-		thumb:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+	if skin.native then
+		-- (Blizzard's slider bar and its knob)
+		s:SetHeight(17)
+		s:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+			tile = true, tileSize = 8, edgeSize = 8, insets = { left = 3, right = 3, top = 6, bottom = 6 } })
+		local knob = s:CreateTexture(nil, "OVERLAY")
+		knob:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+		knob:SetSize(32, 32)
+		s:SetThumbTexture(knob)
+	else
+		s:SetHeight(8)
+		paint(s, COLORS.field, 1)
+		s:SetThumbTexture(WHITE)
+		local thumb = s:GetThumbTexture()
+		if thumb then
+			thumb:SetSize(10, 18)
+			thumb:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		end
 	end
 	s:SetMinMaxValues(min, max)
 	s:SetValueStep(step)
@@ -346,15 +438,24 @@ end
 local function edit(label, get, set)
 	local f = CreateFrame("Frame", nil, UIParent)
 	fieldLabel(f, label)
-	local e = CreateFrame("EditBox", nil, f, "BackdropTemplate")
-	paint(e, COLORS.field, 1)
-	e:SetPoint("TOPLEFT", 0, -16)
-	e:SetPoint("TOPRIGHT", 0, -16)
-	e:SetHeight(30)
+	local native = skin.native
+	local e = CreateFrame("EditBox", nil, f, native and "InputBoxTemplate" or "BackdropTemplate")
+	if native then
+		-- (the template draws its edges just outside the box)
+		e:SetPoint("TOPLEFT", 6, -16)
+		e:SetPoint("TOPRIGHT", 0, -16)
+		e:SetHeight(24)
+		e:SetFontObject(ChatFontNormal)
+	else
+		paint(e, COLORS.field, 1)
+		e:SetPoint("TOPLEFT", 0, -16)
+		e:SetPoint("TOPRIGHT", 0, -16)
+		e:SetHeight(30)
+		font(e, 13)
+		e:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+		e:SetTextInsets(10, 10, 0, 0)
+	end
 	e:SetAutoFocus(false)
-	font(e, 13)
-	e:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
-	e:SetTextInsets(10, 10, 0, 0)
 	local function save()
 		set(e:GetText())
 		changed()
@@ -364,12 +465,12 @@ local function edit(label, get, set)
 	e:SetScript("OnEscapePressed", function(self) self:SetText(get() or "") self:ClearFocus() end)
 	local function refresh() e:SetText(get() or "") end
 	refresh()
-	return { frame = f, height = 48, refresh = refresh, labelled = true, label = label }
+	return { frame = f, height = native and 42 or 48, refresh = refresh, labelled = true, label = label }
 end
 
 local function button(label, onClick, kind)
 	local b = makeButton(UIParent, label, onClick, kind)
-	return { frame = b, height = 30, stretch = true, button = true, label = label }
+	return { frame = b, height = skin.native and 22 or 30, stretch = true, button = true, label = label }
 end
 
 -- Text that wraps to the card's width
@@ -412,32 +513,36 @@ end
 -- Place a card's items inside `frame` at `width`; returns the card's height
 -- look: the page's { tint, icon } for the title's icon and the divider under it (or nil)
 local function layoutCard(frame, card, width, look)
-	local inner = width - CARD_PAD * 2
-	local y = CARD_PAD
-	if card.title then
-		local x = CARD_PAD
-		if look and look.icon then
+	-- (WoW's settings: no box around a card, so less padding, and Blizzard's heading)
+	local native = look and look.native
+	local pad = native and 4 or CARD_PAD
+	local inner = width - pad * 2
+	local y = pad
+	if card.title and not (native and look.pageLabel == card.title) then
+		local x = pad
+		if look and look.icon and not native then
 			local icon = frame:CreateTexture(nil, "ARTWORK")
 			icon:SetSize(15, 15)
-			icon:SetPoint("TOPLEFT", CARD_PAD, -CARD_PAD + 1)
+			icon:SetPoint("TOPLEFT", pad, -pad + 1)
 			icon:SetTexture(look.icon)
 			icon:SetVertexColor(look.tint[1], look.tint[2], look.tint[3])
 			x = x + 22
 		end
-		local t = text(frame, 15, COLORS.gold)
-		t:SetPoint("TOPLEFT", x, -CARD_PAD + 2)
+		local t = native and frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge") or text(frame, 15, COLORS.gold)
+		t:SetPoint("TOPLEFT", x, -pad + 2)
 		t:SetText(card.title)
 		if card.note then
 			local n = text(frame, 11, COLORS.muted)
-			n:SetPoint("TOPRIGHT", -CARD_PAD, -CARD_PAD + 1)
+			n:SetPoint("TOPRIGHT", -pad, -pad + 1)
 			n:SetText(card.note)
 		end
 		if look then
 			local line = frame:CreateTexture(nil, "ARTWORK")
-			line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6)
+			if native then line:SetColorTexture(1, 1, 1, 0.14)
+			else line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6) end
 			line:SetHeight(1)
-			line:SetPoint("TOPLEFT", CARD_PAD, -(CARD_PAD + 23))
-			line:SetPoint("TOPRIGHT", -CARD_PAD, -(CARD_PAD + 23))
+			line:SetPoint("TOPLEFT", pad, -(pad + 23))
+			line:SetPoint("TOPRIGHT", -pad, -(pad + 23))
 			y = y + 4
 		end
 		y = y + 28
@@ -464,7 +569,7 @@ local function layoutCard(frame, card, width, look)
 		f:SetParent(frame)
 		f:ClearAllPoints()
 		local drop = (item.button and labelledRow[row]) and 16 or 0
-		f:SetPoint("TOPLEFT", frame, "TOPLEFT", CARD_PAD + x, -(y + drop))
+		f:SetPoint("TOPLEFT", frame, "TOPLEFT", pad + x, -(y + drop))
 		local h = item.fit and item.fit(w) or item.height or 24
 		f:SetSize(w, h)
 		f:Show()
@@ -474,7 +579,7 @@ local function layoutCard(frame, card, width, look)
 		used = used + item.width
 		rowHeight = math.max(rowHeight, h + drop)
 	end
-	return y + rowHeight + CARD_PAD
+	return y + rowHeight + pad
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -523,10 +628,16 @@ local function voicePicker(onPick)
 	local f = CreateFrame("Frame", nil, UIParent)
 	local cards = {}
 	local logo = core().fonts and core().fonts.bangers and core().fonts.bangers.path
+	-- (WoW's settings: Blizzard's font and colours, a gold border on the one picked)
+	local native = skin.native
 	local function refresh()
 		for _, b in ipairs(cards) do
 			local on = P().soundpack == b.key
-			if on then
+			if native then
+				b:SetBackdropColor(0, 0, 0, on and 0.6 or 0.35)
+				if on then b:SetBackdropBorderColor(1, 0.82, 0, 1) else b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1) end
+				b.play:SetVertexColor(on and 1 or 0.6, on and 0.82 or 0.6, on and 0 or 0.6)
+			elseif on then
 				b:SetBackdropColor(0.17, 0.11, 0.09, 1)
 				b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b.play:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
@@ -541,15 +652,22 @@ local function voicePicker(onPick)
 		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
 		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
 		b.key = key
-		b.name = b:CreateFontString(nil, "OVERLAY")
-		font(b.name, 20, "OUTLINE", logo)
-		b.name:SetTextColor(1, 1, 1)
-		b.name:SetPoint("TOPLEFT", 10, -8)
-		b.name:SetText(strupper(PACKS[key]))
-		b.sample = b:CreateFontString(nil, "OVERLAY")
-		font(b.sample, 13, "OUTLINE", logo)
-		b.sample:SetTextColor(1, 0.6, 0.15)
-		b.sample:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3)
+		if native then
+			b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			b.name:SetPoint("TOPLEFT", 10, -10)
+			b.name:SetText(PACKS[key])
+			b.sample = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		else
+			b.name = b:CreateFontString(nil, "OVERLAY")
+			font(b.name, 20, "OUTLINE", logo)
+			b.name:SetTextColor(1, 1, 1)
+			b.name:SetPoint("TOPLEFT", 10, -8)
+			b.name:SetText(strupper(PACKS[key]))
+			b.sample = b:CreateFontString(nil, "OVERLAY")
+			font(b.sample, 13, "OUTLINE", logo)
+			b.sample:SetTextColor(1, 0.6, 0.15)
+		end
+		b.sample:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, native and -6 or -3)
 		b.sample:SetPoint("RIGHT", -8, 0)
 		b.sample:SetJustifyH("LEFT")
 		b.sample:SetWordWrap(false)
@@ -597,7 +715,7 @@ local function voicePicker(onPick)
 	return {
 		frame = f, refresh = refresh, label = "Voice pack", desc = "Pick the announcer: click one to hear it",
 		fit = function(width)
-			local per, gapX, h = 4, 8, 82
+			local per, gapX, h = 4, 8, native and 72 or 82
 			local w = math.floor((width - gapX * (per - 1)) / per)
 			for i, b in ipairs(cards) do
 				local col, row = (i - 1) % per, math.floor((i - 1) / per)
@@ -614,7 +732,68 @@ end
 -- A segmented choice (a bundle): one row of buttons, the picked one lit, a line under it saying
 -- what it does. get() returns the picked key, or nil when the settings are a mix of their own
 -- ("Custom"); note(key) returns the line.
+-- Blizzard's radio buttons in a row (the native look of a segmented choice)
+local function nativeRadios(label, options, get, set, note, onHover)
+	local f = CreateFrame("Frame", nil, UIParent)
+	local top = 0
+	if label then
+		fieldLabel(f, label)
+		top = 18
+	end
+	local radios = {}
+	local line = note and text(f, 11, COLORS.muted) or nil
+	local function refresh()
+		local picked = get()
+		for _, r in ipairs(radios) do r.button:SetChecked(r.key == picked) end
+		if line then line:SetText(note(picked)) end
+	end
+	for i, o in ipairs(options) do
+		local r = CreateFrame("Button", nil, f)
+		r.key = o[1]
+		r.button = CreateFrame("CheckButton", nil, r, "UIRadioButtonTemplate")
+		r.button:SetSize(16, 16)
+		r.button:SetPoint("LEFT", 0, 0)
+		r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		r.label:SetPoint("LEFT", r.button, "RIGHT", 4, 0)
+		r.label:SetText(o[2])
+		local function pick()
+			set(o[1])
+			refresh()
+			changed()
+		end
+		r:SetScript("OnClick", pick)
+		r.button:SetScript("OnClick", pick)
+		if onHover then r:SetScript("OnEnter", function() onHover(o[1]) end) end
+		radios[i] = r
+	end
+	refresh()
+	return {
+		frame = f, refresh = refresh, label = label, desc = note and note(get()) or nil,
+		fit = function(width)
+			-- (as many to a row as fit)
+			local x, y = 0, top
+			for _, r in ipairs(radios) do
+				local w = 26 + math.ceil(r.label:GetStringWidth() or 60)
+				if x > 0 and x + w > width then x, y = 0, y + 22 end
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+				r:SetSize(w, 20)
+				x = x + w + 16
+			end
+			local h = y + 20
+			if line then
+				line:ClearAllPoints()
+				line:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(h + 4))
+				line:SetWidth(width)
+				h = h + 4 + math.max(12, line:GetStringHeight() or 12)
+			end
+			return h
+		end,
+	}
+end
+
 local function segmented(label, options, get, set, note, onHover)
+	if skin.native then return nativeRadios(label, options, get, set, note, onHover) end
 	local f = CreateFrame("Frame", nil, UIParent)
 	local top = 0
 	if label then
@@ -861,6 +1040,11 @@ local PREVIEW_H = 132
 
 local win, scroll, navButtons, current
 local preview = {}
+-- Pages are drawn in a host: the settings window, or WoW's own Settings > AddOns panel
+-- (ui.registerSettings). Each has its own scroll frame, preview, built pages and current page;
+-- the one in use is swapped into the locals above (useHost, below the page code).
+local hosts = { window = { preview = preview } }
+local host = hosts.window
 function ui.previewBox() return preview.box end
 local sections = {}
 
@@ -1018,7 +1202,7 @@ local function demo(what)
 end
 
 local function refreshPreview()
-	if not preview.box or not win or not win:IsShown() then return end
+	if not preview.box or not ui.visible() then return end
 	if not preview.kind then return end -- (a page without a preview)
 	local set = PREVIEW_SETS[preview.kind] or SAMPLES
 	local index = preview.index or 1
@@ -1045,16 +1229,18 @@ changed = function()
 	local token = replayToken
 	C_Timer.After(0.1, function()
 		if token ~= replayToken then return end
-		if ns.preview and win and win:IsShown() then ns.preview.use(preview.box) end
+		if ns.preview and ui.visible() and preview.box then ns.preview.use(preview.box) end
 		if ns.preview and ns.preview.playing() then ns.preview.replay() else refreshPreview() end
 	end)
 	C_Timer.After(0.6, function() if token == replayToken and ns.preview then ns.preview.refont() end end)
 end
 
-local function buildPreview(parent)
+-- left, top, right: where it goes in parent (the window's spot by default)
+local function buildPreview(parent, left, top, right)
+	left, top, right = left or CONTENT_X, top or (HEADER_H + 14), right or CONTENT_RIGHT
 	local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-	box:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTENT_X, -(HEADER_H + 14))
-	box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(CONTENT_RIGHT + 186), -(HEADER_H + 14))
+	box:SetPoint("TOPLEFT", parent, "TOPLEFT", left, -top)
+	box:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(right + 186), -top)
 	box:SetHeight(PREVIEW_H)
 	paint(box, { 0.05, 0.065, 0.06 }, 1)
 	-- (the animated stage, Preview.lua; if it fails the window still opens, without it)
@@ -1106,7 +1292,9 @@ local function setPreviewFor(id)
 		preview.real:SetShown(shown)
 		for _, b in ipairs(preview.buttons) do if not shown then b:Hide() end end
 	end
-	if scroll then
+	if host.layout then
+		host.layout(shown)
+	elseif scroll then
 		local top = HEADER_H + 14 + (shown and (PREVIEW_H + 16) or 0)
 		scroll:ClearAllPoints()
 		scroll:SetPoint("TOPLEFT", win, "TOPLEFT", CONTENT_X, -top)
@@ -1510,7 +1698,7 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 		cards[#cards + 1] = c
 		F.onStatus = function()
 			local win = _G.SpicyKillStreaksWindow
-			if ui.current == "friends" and win and win:IsShown() then ui.show("friends", true) end
+			if ui.current == "friends" and ui.visible() then ui.show("friends", true) end
 		end
 	end
 	return cards
@@ -1645,7 +1833,7 @@ sections[#sections + 1] = { id = "kos", label = "KOS list", hint = "Grudges and 
 	end, "primary"), 0.3)
 	-- A new target while this page is open: fill in the new name
 	K.onTarget = function()
-		if ui.current == "kos" and win and win:IsShown() then ui.show("kos", true, true) end
+		if ui.current == "kos" and ui.visible() then ui.show("kos", true, true) end
 	end
 	c:add(para("Target an enemy player to fill in their name: they're added for sure. "
 		.. "A typed name is |cff9a8f86unconfirmed|r until you see a player with that name and say it's them; "
@@ -2106,11 +2294,10 @@ sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-
 	return cards
 end }
 function ui.refreshRecords()
-	if not win then return end
 	for _, b in ipairs(navButtons or {}) do
 		if b.id == "records" and b.badge then b.badge:SetText(b.section.badge()) end
 	end
-	if win:IsShown() and current == "records" then ui.show("records", true, true) end
+	if ui.visible() and current == "records" then ui.show("records", true, true) end
 end
 
 -- Challenges (Challenges.lua): three for today and three for the week, with progress bars
@@ -2206,14 +2393,13 @@ sections[#sections + 1] = { id = "challenges", label = "Challenges", hint = "Dai
 	return cards
 end }
 function ui.refreshChallenges()
-	if not win then return end
 	for _, b in ipairs(navButtons or {}) do
 		if b.badge and b.section and b.section.badge then
 			local ok, note = pcall(b.section.badge)
 			b.badge:SetText(ok and note or "")
 		end
 	end
-	if win:IsShown() and current == "challenges" then ui.show("challenges", true, true) end
+	if ui.visible() and current == "challenges" then ui.show("challenges", true, true) end
 end
 
 -- Stats: your streaks, who you kill most and who kills you most, and the last kills
@@ -2529,6 +2715,21 @@ local sectionById = {}
 for _, s in ipairs(sections) do sectionById[s.id] = s end
 
 local pages = {} -- section id -> content frame (built once; "dynamic" sections are rebuilt)
+hosts.window.pages = pages
+
+-- Draw pages in host h from now on (see hosts)
+local function useHost(h)
+	if host == h then return end
+	host.scroll, host.current = scroll, current
+	host = h
+	scroll, preview, pages, current = h.scroll, h.preview, h.pages, h.current
+	ui.current = current
+end
+-- Is a page showing (in the window, or in WoW's settings)?
+function ui.visible()
+	if host == hosts.window then return win ~= nil and win:IsShown() end
+	return host.stage ~= nil and host.stage:IsVisible() and true or false
+end
 function ui.pageFrame(id) return pages[id] end -- (for the smoke test)
 
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
@@ -2588,6 +2789,8 @@ local function buildPage(section)
 	local content = CreateFrame("Frame", nil, scroll)
 	content:SetWidth(width)
 	local y = 0
+	local native = host.native and true or false
+	skin.native = native
 	local ok, cards = pcall(section.build)
 	if not ok then
 		local c = newCard("Could not build this page")
@@ -2598,7 +2801,7 @@ local function buildPage(section)
 	local tint = NAV_TINT[section.id] or COLORS.muted
 	content.labels = {}
 	local look = { tint = tint, icon = core().MEDIA .. "Icons\\" .. (section.icon or section.id), page = section.id,
-		labels = content.labels }
+		labels = content.labels , native = native, pageLabel = section.label }
 	-- hovering a setting plays its moment in the preview
 	local demos = DEMO_FOR[section.id]
 	if demos then
@@ -2619,14 +2822,16 @@ local function buildPage(section)
 			x = pairedH and (w + 12) or 0
 		end
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
-		paint(f, COLORS.panel, 1)
 		f:SetPoint("TOPLEFT", x, -y)
-		local strip = f:CreateTexture(nil, "ARTWORK")
-		strip:SetColorTexture(tint[1], tint[2], tint[3], 0.85)
-		strip:SetPoint("TOPLEFT", 1, -1)
-		strip:SetPoint("BOTTOMLEFT", 1, 1)
-		strip:SetWidth(3)
-		if not card.title then
+		if not native then
+			paint(f, COLORS.panel, 1)
+			local strip = f:CreateTexture(nil, "ARTWORK")
+			strip:SetColorTexture(tint[1], tint[2], tint[3], 0.85)
+			strip:SetPoint("TOPLEFT", 1, -1)
+			strip:SetPoint("BOTTOMLEFT", 1, 1)
+			strip:SetWidth(3)
+		end
+		if not card.title and not native then
 			local wash = f:CreateTexture(nil, "BORDER")
 			wash:SetPoint("TOPLEFT", 1, -1)
 			wash:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -2649,6 +2854,7 @@ local function buildPage(section)
 	end
 	if pairedH then y = y + pairedH + 14 end
 	content:SetHeight(math.max(y, 10))
+	skin.native = false
 	return content
 end
 
@@ -2659,22 +2865,26 @@ local function updateScrollbar()
 	local size = math.max(30, track * track / (track + range))
 	scroll.thumb:SetHeight(size)
 	scroll.thumb:ClearAllPoints()
-	scroll.thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 10, -(track - size) * (scroll:GetVerticalScroll() / range))
+	scroll.thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", scroll.thumbX or 10, -(track - size) * (scroll:GetVerticalScroll() / range))
 	scroll.thumb:Show()
 end
 
 -- rebuild: build the page again (its numbers changed); keepScroll: stay where the page was scrolled to
 -- The At War page, again, when a war changes while it's open (War.lua)
 function ui.refreshWar()
-	if ui.current == "war" and win and win:IsShown() then ui.show("war", true, true) end
+	if ui.current == "war" and ui.visible() then ui.show("war", true, true) end
 end
 
 function ui.show(id, rebuild, keepScroll)
+	-- (in WoW's settings, another page is another entry in its list)
+	if host.go and host.go(id) then return end
 	local scrolled = keepScroll and scroll and scroll:GetVerticalScroll() or 0
 	current = id
 	ui.current = id
 	closePopup()
-	for _, b in ipairs(navButtons) do styleNav(b, b.id == id) end
+	if host == hosts.window then
+		for _, b in ipairs(navButtons) do styleNav(b, b.id == id) end
+	end
 	setPreviewFor(id)
 	for _, page in pairs(pages) do page:Hide() end
 	for _, s in ipairs(sections) do
@@ -2976,10 +3186,15 @@ end
 -- Open a result: its page, and the control itself
 function ui.jumpTo(e)
 	ui.show(e.page, true)
-	C_Timer.After(0, function()
-		local page = pages[e.page]
+	local tries = 0
+	local function go()
+		local page = current == e.page and pages[e.page]
 		local f = page and page.labels and page.labels[e.label]
-		if not f then return end
+		if not f then
+			tries = tries + 1
+			if tries < 6 then C_Timer.After(0.05, go) end
+			return
+		end
 		local okTop, top = pcall(f.GetTop, f)
 		local okPage, pageTop = pcall(page.GetTop, page)
 		if okTop and okPage and type(top) == "number" and type(pageTop) == "number" then
@@ -2988,36 +3203,48 @@ function ui.jumpTo(e)
 			updateScrollbar()
 		end
 		ui.flash(f)
-	end)
+	end
+	C_Timer.After(0, go)
 end
 
 -- The box and its results list
 local RESULT_ROWS = 8
-function ui.buildSearch(nav)
-	local box = CreateFrame("EditBox", nil, nav, "BackdropTemplate")
-	paint(box, COLORS.field, 1)
-	box:SetPoint("TOPLEFT", 8, -10)
-	box:SetPoint("TOPRIGHT", -8, -10)
-	box:SetHeight(26)
+-- parent: where the box goes; owner: the window (or WoW's settings page) it belongs to; place:
+-- anchors the box (default: the top of the window's menu)
+function ui.buildSearch(parent, owner, place)
+	owner = owner or win
+	local native = skin.native
+	local box = CreateFrame("EditBox", nil, parent, native and "InputBoxTemplate" or "BackdropTemplate")
+	if not native then paint(box, COLORS.field, 1) end
+	if place then
+		place(box)
+	else
+		box:SetPoint("TOPLEFT", 8, -10)
+		box:SetPoint("TOPRIGHT", -8, -10)
+	end
+	box:SetHeight(native and 22 or 26)
 	box:SetAutoFocus(false)
 	font(box, 13)
-	box:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
-	box:SetTextInsets(30, 8, 0, 0)
+	box:SetTextColor(1, 1, 1)
+	if not native then box:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3]) end
+	box:SetTextInsets(native and 20 or 30, 8, 0, 0)
 	local glass = box:CreateTexture(nil, "OVERLAY")
 	glass:SetSize(14, 14)
-	glass:SetPoint("LEFT", 9, 0)
+	glass:SetPoint("LEFT", native and 2 or 9, 0)
 	glass:SetTexture(core().MEDIA .. "Icons\\search")
 	glass:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
-	box:SetScript("OnEditFocusGained", function() box:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1) end)
-	box:SetScript("OnEditFocusLost", function() box:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end)
-	local hint = text(box, 13, COLORS.muted)
-	hint:SetPoint("LEFT", 30, 0)
+	if not native then
+		box:SetScript("OnEditFocusGained", function() box:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1) end)
+		box:SetScript("OnEditFocusLost", function() box:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end)
+	end
+	local hint = text(box, native and 12 or 13, COLORS.muted)
+	hint:SetPoint("LEFT", native and 20 or 30, 0)
 	hint:SetText("Search settings")
-	win.search = box
+	owner.search = box
 
-	local list = CreateFrame("Frame", nil, win, "BackdropTemplate")
+	local list = CreateFrame("Frame", nil, owner, "BackdropTemplate")
 	paint(list, COLORS.panel, 1, COLORS.accent)
-	list:SetFrameStrata("DIALOG")
+	list:SetFrameStrata(owner == win and "DIALOG" or "FULLSCREEN_DIALOG")
 	list:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
 	list:SetWidth(380)
 	list:Hide()
@@ -3047,7 +3274,7 @@ function ui.buildSearch(nav)
 	end
 	list.none = text(list, 12, COLORS.muted)
 	list.none:SetPoint("TOPLEFT", 12, -10)
-	win.searchList = list
+	owner.searchList = list
 
 	local function update()
 		local query = box:GetText() or ""
@@ -3075,17 +3302,19 @@ function ui.buildSearch(nav)
 		if first then ui.jumpTo(first) end
 	end)
 	box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() list:Hide() end)
-	win:HookScript("OnHide", function() list:Hide() end)
+	owner:HookScript("OnHide", function() list:Hide() end)
+	return box, list
 end
 
 -- Show the menu for the mode, and a page that belongs to it
 function ui.applyMode()
-	if not win or not win.menus then return end
 	ui.forgetSearch()
+	if hosts.blizz and hosts.blizz.applyMode then hosts.blizz.applyMode() end
+	if not win or not win.menus then return end
 	local mode = ui.mode()
 	win.menus.modern:SetShown(mode == "modern")
 	win.menus.classic:SetShown(mode == "classic")
-	if win:IsShown() then
+	if win:IsShown() and host == hosts.window then
 		local menu = win.menus[mode]
 		ui.show((current and menu.pages[current]) and current or (mode == "classic" and "classic" or "home"), true)
 	end
@@ -3094,11 +3323,15 @@ end
 -- Forget the window (and its pages): the next ui.open builds it again from scratch
 function ui.reset()
 	if win then pcall(win.Hide, win) end
+	useHost(hosts.window)
 	win, current = nil, nil
 	for id in pairs(pages) do pages[id] = nil end
 end
 
 function ui.open(page)
+	-- (WoW's settings close: one place at a time)
+	if host ~= hosts.window and ui.visible() and SettingsPanel then pcall(HideUIPanel, SettingsPanel) end
+	useHost(hosts.window)
 	if not win then
 		local ok, err = pcall(buildWindow)
 		if not ok then
@@ -3113,6 +3346,174 @@ function ui.open(page)
 		page = (current and menu.pages[current]) and current or (ui.mode() == "classic" and "classic" or "home")
 	end
 	ui.show(page)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- WoW's Settings > AddOns: every page of the window as an entry under Spicy Kill Streaks, drawn
+-- by the same code (so nothing differs). The main entry is Home (Classic in Classic mode), then
+-- the menu's pages in order. One stage (a title bar, the preview and the scrolling page) moves to
+-- whichever entry is open.
+-- ---------------------------------------------------------------------------------------------
+local BLIZZ_HEADER = 46
+local function blizzRoot() return ui.mode() == "classic" and "classic" or "home" end
+
+-- The pages under the main entry, in the window's menu order (Patch notes last)
+function ui.settingsPages()
+	local out, seen, byId = {}, { home = true, classic = true }, {}
+	for _, s in ipairs(sections) do byId[s.id] = s end
+	local function add(s) if s and not seen[s.id] then out[#out + 1] = s seen[s.id] = true end end
+	for _, group in ipairs(NAV_GROUPS) do
+		for _, id in ipairs(group[2]) do add(byId[id]) end
+	end
+	-- (a page not in a group yet, as the window's menu does; Patch notes last)
+	for _, s in ipairs(sections) do if not s.bottom and not s.classicOnly then add(s) end end
+	for _, s in ipairs(sections) do if s.bottom then add(s) end end
+	return out
+end
+
+local function buildStage(B)
+	-- (in Blizzard's style, like its own settings pages: no background of our own)
+	skin.native = true
+	local stage = CreateFrame("Frame", nil, UIParent)
+	B.stage = stage
+	-- The page's name in gold, what it's for under it, the window's actions and search on the right
+	B.title = stage:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	B.title:SetPoint("TOPLEFT", 18, -14)
+	B.hint = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	B.hint:SetTextColor(NATIVE_MUTED[1], NATIVE_MUTED[2], NATIVE_MUTED[3])
+	B.hint:SetPoint("TOPLEFT", B.title, "BOTTOMLEFT", 0, -6)
+	local window = makeButton(stage, "Full window", function() ui.open(current) end, "secondary", 100, 22)
+	window:SetPoint("TOPRIGHT", -18, -10)
+	local debug = makeButton(stage, "Debug log", function() core().debugLog.setEnabled(not core().isDebugOn()) end,
+		"secondary", 90, 22)
+	debug:SetPoint("RIGHT", window, "LEFT", -4, 0)
+	local test = makeButton(stage, "Test a kill", function() core().runTest("kill") end, "primary", 90, 22)
+	test:SetPoint("RIGHT", debug, "LEFT", -4, 0)
+	ui.buildSearch(stage, stage, function(box)
+		box:SetPoint("TOPRIGHT", window, "BOTTOMRIGHT", 0, -6)
+		box:SetWidth(288)
+	end)
+	local line = stage:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 1, 1, 0.14)
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", 18, -(BLIZZ_HEADER + 22))
+	line:SetPoint("TOPRIGHT", -18, -(BLIZZ_HEADER + 22))
+
+	-- The preview, under the title bar (the page moves up when it has none)
+	local top = BLIZZ_HEADER + 34
+	buildPreview(stage, 18, top, 18)
+	scroll = CreateFrame("ScrollFrame", nil, stage)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		local range = self:GetVerticalScrollRange() or 0
+		self:SetVerticalScroll(math.max(0, math.min(range, self:GetVerticalScroll() - delta * 60)))
+		updateScrollbar()
+	end)
+	scroll:SetScript("OnScrollRangeChanged", updateScrollbar)
+	scroll.thumb = stage:CreateTexture(nil, "OVERLAY")
+	scroll.thumbX = 0 -- (in the gap right of the cards)
+	scroll.thumb:SetWidth(4)
+	scroll.thumb:SetColorTexture(0.6, 0.6, 0.6, 0.6)
+	B.scroll = scroll
+	B.layout = function(shown)
+		local y = top + (shown and (PREVIEW_H + 14) or 0)
+		B.scroll:ClearAllPoints()
+		B.scroll:SetPoint("TOPLEFT", stage, "TOPLEFT", 18, -y)
+		B.scroll:SetPoint("BOTTOMRIGHT", stage, "BOTTOMRIGHT", -4, 10)
+	end
+	B.layout(true)
+	skin.native = false
+end
+
+-- An entry was opened: move the stage there and show its page
+local function showEntry(B, canvas)
+	useHost(B)
+	if not B.stage then buildStage(B) end
+	local stage = B.stage
+	stage:SetParent(canvas)
+	stage:ClearAllPoints()
+	stage:SetAllPoints(canvas)
+	stage:SetFrameLevel((canvas:GetFrameLevel() or 1) + 2)
+	stage:Show()
+	local id = canvas.page()
+	B.section = id
+	for _, s in ipairs(sections) do
+		if s.id == id then
+			B.title:SetText(s.label)
+			B.hint:SetText(s.hint or "")
+		end
+	end
+	local tries = 0
+	local function go()
+		if B.section ~= id or not stage:IsVisible() then return end
+		-- (the page is laid out for the scroll frame's width, known once the panel is drawn)
+		if (scroll:GetWidth() or 0) < 100 and tries < 10 then
+			tries = tries + 1
+			C_Timer.After(0, go)
+			return
+		end
+		B.opening = true
+		local ok, err = pcall(ui.show, id, true)
+		B.opening = false
+		if not ok then error(err, 0) end
+	end
+	go()
+end
+
+-- Register the entries. Returns true when WoW's Settings API is there (else the old button stays).
+function ui.registerSettings()
+	if hosts.blizz then return true end
+	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterCanvasLayoutSubcategory
+		and Settings.RegisterAddOnCategory) then return false end
+	local B = { preview = {}, pages = {}, ids = {}, native = true }
+	-- Another page: open its entry (a page that has none opens in the window)
+	B.go = function(id)
+		if B.opening or id == B.section then return false end
+		local target = (id == blizzRoot()) and B.rootID or B.ids[id]
+		if target and Settings.OpenToCategory then
+			Settings.OpenToCategory(target)
+		else
+			ui.open(id)
+		end
+		return true
+	end
+	-- Classic and Modern swap the main entry's page
+	B.applyMode = function()
+		if B.section and B.stage and B.stage:IsVisible() and (B.section == "home" or B.section == "classic") then
+			B.section = nil
+			showEntry(B, B.root)
+		end
+	end
+	local function canvas(page)
+		local f = CreateFrame("Frame")
+		f.page = page
+		-- (WoW's settings call these on its own buttons; nothing to do: every change saves at once)
+		f.OnCommit, f.OnDefault, f.OnRefresh = function() end, function() end, function() end
+		f:SetScript("OnShow", function(self)
+			local ok, err = pcall(showEntry, B, self)
+			if not ok then
+				self.err = self.err or self:CreateFontString(nil, "OVERLAY", "GameFontRedSmall")
+				self.err:SetPoint("TOPLEFT", 16, -16)
+				self.err:SetPoint("RIGHT", -16, 0)
+				self.err:SetJustifyH("LEFT")
+				self.err:SetText("This page failed to load: " .. tostring(err))
+			end
+		end)
+		f:SetScript("OnHide", function() closePopup() if ns.preview and ns.preview.clear then pcall(ns.preview.clear) end end)
+		return f
+	end
+	B.root = canvas(blizzRoot)
+	local category = Settings.RegisterCanvasLayoutCategory(B.root, core().TITLE)
+	for _, s in ipairs(ui.settingsPages()) do
+		local id = s.id
+		local sub = Settings.RegisterCanvasLayoutSubcategory(category, canvas(function() return id end), s.label)
+		B.ids[id] = sub and sub.GetID and sub:GetID() or sub
+	end
+	Settings.RegisterAddOnCategory(category)
+	B.rootID = category.GetID and category:GetID() or category
+	B.category = category
+	hosts.blizz = B
+	return true
 end
 
 -- ---------------------------------------------------------------------------------------------

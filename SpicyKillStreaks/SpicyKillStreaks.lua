@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.5.0"
+local VERSION = "2.6.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -5081,12 +5081,16 @@ local function initialize()
 	local okStreak, streakErr = pcall(SPECIAL.restoreStreak)
 	if not okStreak then chat("Could not restore your streak: " .. tostring(streakErr)) end
 
-	-- (WoW's Options > AddOns: a button to our window. Nothing depends on it working.)
-	local ok, _, category = pcall(function()
+	-- WoW's Settings > AddOns: every page of the window (UI.lua), or on a client without that
+	-- API a button to our window. Nothing depends on it working.
+	local okPages, registered = false, false
+	if SPECIAL.ns.ui and SPECIAL.ns.ui.registerSettings then okPages, registered = pcall(SPECIAL.ns.ui.registerSettings) end
+	if not okPages then debugPrint("settings: WoW's AddOns panel failed:", tostring(registered)) end
+	local ok, _, category = (okPages and registered) and true or pcall(function()
 		LibStub("AceConfigRegistry-3.0"):RegisterOptionsTable(ADDON, buildOptions)
 		return LibStub("AceConfigDialog-3.0"):AddToBlizOptions(ADDON, TITLE)
 	end)
-	if ok then optionsCategory = category end
+	if ok and category then optionsCategory = category end
 
 	pcall(placeAnchor)
 	pcall(registerPrefix)

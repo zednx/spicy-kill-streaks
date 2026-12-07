@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.6.0
+
+- **Settings in WoW's Options:** Options > AddOns > Spicy Kill Streaks now has every page of the settings window (Voice, Callouts, Sharing, KOS list, Challenges, Records, Patch notes and the rest), each as its own entry, drawn in WoW's own classic style: Blizzard buttons, checkboxes, sliders and fonts. Same settings, search, live preview and Test a kill as the window, which is still one click away (Full window, /sks or the minimap button).
+
 ## v2.5.0
 
 - **Limit lowbie kill spam** (Sharing, on by default): after 3 ganks in 2 minutes, the rest aren't shared one by one. They go out together every 5 minutes, as one line with the levels of the players you ganked and a word about the younglings. You get a line in chat when it kicks in. It stops after 5 minutes without a gank.

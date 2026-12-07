@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.6.0", date = "2026-12-07",
+		summary = "Every setting is now in WoW's own Options too.",
+		new = {
+			{ "Settings", "Options > AddOns > Spicy Kill Streaks: every page of the window, in WoW's own classic style" },
+		},
+	},
+	{
 		version = "2.5.0", date = "2026-12-06",
 		summary = "Gank sprees no longer flood your friends' chat.",
 		new = {
