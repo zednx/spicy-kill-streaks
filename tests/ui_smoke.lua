@@ -2581,6 +2581,9 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   }
   assert(ns.ui.registerSettings(), "not registered")
   assert(added == cats[1] and cats[1].name == "Spicy Kill Streaks", "no main entry")
+  -- (in game a new frame starts shown, and Show() on a shown frame fires no OnShow: an entry
+  -- made shown stays blank on its first visit)
+  for _, c in ipairs(cats) do assert(c.frame.__hid, "entry " .. c.name .. " isn't created hidden (blank on first click)") end
   -- the entries follow the window's menu, Patch notes last
   local names = {}
   for i = 2, #cats do names[#names + 1] = cats[i].name; assert(cats[i].parent == cats[1]) end

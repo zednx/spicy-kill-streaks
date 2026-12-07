@@ -3447,7 +3447,7 @@ local function showEntry(B, canvas)
 	local function go()
 		if B.section ~= id or not stage:IsVisible() then return end
 		-- (the page is laid out for the scroll frame's width, known once the panel is drawn)
-		if (scroll:GetWidth() or 0) < 100 and tries < 10 then
+		if (scroll:GetWidth() or 0) < 100 and tries < 30 then
 			tries = tries + 1
 			C_Timer.After(0, go)
 			return
@@ -3486,6 +3486,9 @@ function ui.registerSettings()
 	end
 	local function canvas(page)
 		local f = CreateFrame("Frame")
+		-- (hidden until WoW shows it: a frame made shown gets no OnShow from Show(), so the
+		-- page would stay blank on its first visit)
+		f:Hide()
 		f.page = page
 		-- (WoW's settings call these on its own buttons; nothing to do: every change saves at once)
 		f.OnCommit, f.OnDefault, f.OnRefresh = function() end, function() end, function() end
