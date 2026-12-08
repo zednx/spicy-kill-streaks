@@ -130,8 +130,8 @@ local function finished(entry, def, set, weekly)
 	local s = challenges.state()
 	s.monthDone = (s.monthDone or 0) + 1
 	if P().doscreen then
-		local delay = core().showText("CHALLENGE COMPLETE!", "done") or 0
-		if delay > 0 then C_Timer.After(delay, function() core().celebrate("rank", 3) end) else core().celebrate("rank", 3) end
+		-- (its sparkles when the line shows: it may cascade in after a kill's callouts)
+		core().showText("CHALLENGE COMPLETE!", "done", nil, { onShow = function() core().celebrate("rank", 3) end })
 	end
 	jingle()
 	local left = PER_SET - challenges.doneCount(set)

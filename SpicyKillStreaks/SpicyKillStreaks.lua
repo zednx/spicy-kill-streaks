@@ -1440,33 +1440,55 @@ local function showBanner(text)
 	C_Timer.After(BANNER_SECONDS + 0.1, refreshBanner)
 end
 
--- Several things at once (a kill, a multikill, a record, a challenge) cascade in: each line waits
--- CASCADE seconds after the one before it. A taunt keeps its callout's moment.
+-- Several things at once (a kill, a multikill, a record, a challenge) cascade in. Lines that come
+-- in the same moment are collected and shown CASCADE seconds apart: the voiced callout first (it
+-- goes with the announcer's line, which plays straight away), its taunt with it, then the rest in
+-- order. opts: lead (the voiced callout), onShow (runs when the line shows).
 SPECIAL.CASCADE = 0.3
 SPECIAL.cascadeAt = 0 -- when the last line shows (or will)
-function SPECIAL.cascadeDelay(kind)
-	if SPECIAL.CASCADE <= 0 then return 0 end
+function SPECIAL.cascadeFlush()
+	local burst = SPECIAL.burst
+	SPECIAL.burst = nil
+	if not burst then return end
+	local ordered = {}
+	for i, line in ipairs(burst) do
+		if line.lead then
+			line.taken = true
+			ordered[1] = line
+			local taunt = burst[i + 1]
+			if taunt and taunt.kind == "taunt" then taunt.taken = true ordered[2] = taunt end
+			break
+		end
+	end
+	for _, line in ipairs(burst) do if not line.taken then ordered[#ordered + 1] = line end end
 	local now = GetTime()
-	local at = kind == "taunt" and SPECIAL.cascadeAt or SPECIAL.cascadeAt + SPECIAL.CASCADE
-	local delay = at > now and at - now or 0
-	SPECIAL.cascadeAt = now + delay
-	return delay
+	-- The voiced callout shows now; otherwise after the lines still cascading in
+	local at = ordered[1].lead and now or math.max(now, SPECIAL.cascadeAt + SPECIAL.CASCADE)
+	for i, line in ipairs(ordered) do
+		if i > 1 and line.kind ~= "taunt" then at = at + SPECIAL.CASCADE end
+		if at > now then C_Timer.After(at - now, line.show) else line.show() end
+	end
+	SPECIAL.cascadeAt = at
 end
 
 -- Text on screen in the chosen style. kind: "kill" | "rank" | "multi" | "death" | "other"
--- Returns how long until it shows (when it cascades in after others).
-local function showText(text, kind, level)
-	if SPECIAL.quietScreen() then return 0 end
+local function showText(text, kind, level, opts)
+	if SPECIAL.quietScreen() then return end
 	local function show()
 		if fxConfig().fancytext then
 			fancyText(text, kind, level)
 		else
 			showBanner(text)
 		end
+		if opts and opts.onShow then opts.onShow() end
 	end
-	local delay = SPECIAL.cascadeDelay(kind)
-	if delay > 0 then C_Timer.After(delay, show) else show() end
-	return delay
+	if SPECIAL.CASCADE <= 0 then return show() end
+	if not SPECIAL.burst then
+		SPECIAL.burst = {}
+		C_Timer.After(0, SPECIAL.cascadeFlush)
+	end
+	local burst = SPECIAL.burst
+	burst[#burst + 1] = { kind = kind, lead = opts and opts.lead, show = show }
 end
 
 -- A callout on screen: a pack's own words in rainbow letters (SPECIAL.PACK_TEXT), or the usual
@@ -1475,15 +1497,17 @@ end
 function SPECIAL.screenCallout(text, kind, level, taunt)
 	local pack = kind == "multi" and SPECIAL.multiPack() or db.profile.soundpack
 	local packText = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TEXT[pack]
-	if packText then return showText(SPECIAL.rainbow(packText[text] or text), kind, level) end
+	-- (a rank or multikill callout goes with the announcer's line: it leads a cascade)
+	local lead = (kind == "rank" or kind == "multi") and { lead = true } or nil
+	if packText then return showText(SPECIAL.rainbow(packText[text] or text), kind, level, lead) end
 	local taunts = (kind == "rank" or kind == "multi") and SPECIAL.PACK_TAUNTS[pack]
 	taunt = taunts and (taunt or taunts[text])
 	if taunt then
 		-- the callout first, so the taunt (pushing it up) sits under it
-		showText(text, kind, level)
+		showText(text, kind, level, lead)
 		showText(taunt, "taunt", level)
 	else
-		showText(text, kind, level)
+		showText(text, kind, level, lead)
 	end
 end
 

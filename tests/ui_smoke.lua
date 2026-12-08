@@ -2710,28 +2710,44 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   runTimers()
   dl.setEnabled(false)
 end)
-step("several things at once cascade in, a taunt keeps its callout's moment", function()
+step("several things at once cascade in: the voiced callout first, its taunt with it, then the rest", function()
   local special, core = ns.core.special, ns.core
-  local savedTime, savedCascade = GetTime, special.CASCADE
+  local savedTime, savedCascade, savedAfter = GetTime, special.CASCADE, C_Timer.After
   local clock = 1000
   GetTime = function() return clock end
   special.CASCADE, special.cascadeAt = 0.3, 0
   runTimers()
-  local d1 = core.showText("TRIPLE KILL!", "multi", 3)
-  local d2 = core.showText("A taunt", "taunt", 3)
-  local d3 = core.showText("NEW RECORD: Test!", "rank", 5)
-  local d4 = core.showText("CHALLENGE COMPLETE!", "done")
-  assert(d1 == 0 and d2 == 0, "the first line and its taunt show straight away: " .. d1 .. ", " .. d2)
-  assert(math.abs(d3 - 0.3) < 1e-9 and math.abs(d4 - 0.6) < 1e-9, "then 0.3s apart: " .. d3 .. ", " .. d4)
+  -- record each timer's delay; the 0 one is the burst being collected
+  local delays = {}
+  C_Timer.After = function(d, fn) delays[#delays + 1] = d; savedAfter(d, fn) end
+  local order = {}
+  local function onShow(name) return { onShow = function() order[#order + 1] = name end } end
+  core.showText("Tester killed Victim!", "kill", 1, onShow("kill"))
+  core.showText("TRIPLE KILL!", "multi", 3, { lead = true, onShow = function() order[#order + 1] = "multi" end })
+  core.showText("A taunt", "taunt", 3, onShow("taunt"))
+  core.showText("NEW RECORD: Test!", "rank", 5, onShow("record"))
+  core.showText("CHALLENGE COMPLETE!", "done", nil, onShow("challenge"))
+  assert(#order == 0, "collected first, shown together")
   clearShown()
+  runTimers() -- the burst: the voiced callout and its taunt show now
+  assert(table.concat(order, ",") == "multi,taunt", "first: " .. table.concat(order, ","))
+  local later = {}
+  for _, d in ipairs(delays) do if d > 0 and d < 2 then later[#later + 1] = string.format("%.1f", d) end end
+  assert(table.concat(later, ",") == "0.3,0.6,0.9", "then 0.3s apart: " .. table.concat(later, ","))
   runTimers()
+  assert(table.concat(order, ",") == "multi,taunt,kill,record,challenge", "then the rest in order: " .. table.concat(order, ","))
   local shown = {}
   for _, f in ipairs(FONTSTRINGS) do if f.__text then shown[#shown + 1] = f.__text end end
   shown = table.concat(shown, "|")
-  assert(shown:find("NEW RECORD: Test!", 1, true) and shown:find("CHALLENGE COMPLETE!", 1, true), "the later lines show: " .. shown)
-  clock = clock + 5 -- a while later: no wait
-  assert(core.showText("HEADSHOT!", "rank", 1) == 0, "a lone line waits for nothing")
-  GetTime, special.CASCADE = savedTime, savedCascade
+  assert(shown:find("TRIPLE KILL!", 1, true) and shown:find("CHALLENGE COMPLETE!", 1, true), "on screen: " .. shown)
+  -- a lone line a while later: straight away
+  clock = clock + 5
+  order, delays = {}, {}
+  core.showText("HEADSHOT!", "rank", 1, { lead = true, onShow = function() order[#order + 1] = "headshot" end })
+  runTimers()
+  assert(order[1] == "headshot", "a lone line waits for nothing")
+  for _, d in ipairs(delays) do assert(d == 0 or d >= 2, "a lone line was delayed " .. d) end
+  GetTime, special.CASCADE, C_Timer.After = savedTime, savedCascade, savedAfter
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
