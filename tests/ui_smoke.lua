@@ -272,6 +272,9 @@ step("older setup: the 1.0.0 setup opens once at login", function()
   assert(ns.core.db().global.setup1Done, "setup1Done not saved")
 end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
+-- Lines cascade in (SPECIAL.CASCADE apart) through timers; the steps below check what's on screen
+-- straight away, so they run without it. The cascade has its own step at the end.
+ns.core.special.CASCADE = 0
 -- tools/preview: logged in and set up; now draw a screen instead of running the tests
 if PREVIEW then
   PREVIEW.run({ ns = ns, fire = fire, runTimers = runTimers })
@@ -2677,6 +2680,29 @@ step("Classic WoW theme: Kudos and help cards in WoW's tooltip look", function()
     multi = 0, streak = 1, guid = "Player-1-0042" })
   assert(not spicy.classic and spicy.label.__text:find("ff8a4a"), "Spicy card: " .. spicy.label.__text)
   kudos.clear()
+end)
+step("several things at once cascade in, a taunt keeps its callout's moment", function()
+  local special, core = ns.core.special, ns.core
+  local savedTime, savedCascade = GetTime, special.CASCADE
+  local clock = 1000
+  GetTime = function() return clock end
+  special.CASCADE, special.cascadeAt = 0.3, 0
+  runTimers()
+  local d1 = core.showText("TRIPLE KILL!", "multi", 3)
+  local d2 = core.showText("A taunt", "taunt", 3)
+  local d3 = core.showText("NEW RECORD: Test!", "rank", 5)
+  local d4 = core.showText("CHALLENGE COMPLETE!", "done")
+  assert(d1 == 0 and d2 == 0, "the first line and its taunt show straight away: " .. d1 .. ", " .. d2)
+  assert(math.abs(d3 - 0.3) < 1e-9 and math.abs(d4 - 0.6) < 1e-9, "then 0.3s apart: " .. d3 .. ", " .. d4)
+  clearShown()
+  runTimers()
+  local shown = {}
+  for _, f in ipairs(FONTSTRINGS) do if f.__text then shown[#shown + 1] = f.__text end end
+  shown = table.concat(shown, "|")
+  assert(shown:find("NEW RECORD: Test!", 1, true) and shown:find("CHALLENGE COMPLETE!", 1, true), "the later lines show: " .. shown)
+  clock = clock + 5 -- a while later: no wait
+  assert(core.showText("HEADSHOT!", "rank", 1) == 0, "a lone line waits for nothing")
+  GetTime, special.CASCADE = savedTime, savedCascade
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

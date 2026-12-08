@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.6.2", date = "2026-12-08",
+		summary = "Big moments cascade in instead of piling up.",
+		new = {
+			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
+		},
+	},
+	{
 		version = "2.6.1", date = "2026-12-07",
 		summary = "A Classic WoW theme: fits in with WoW's own UI.",
 		new = {

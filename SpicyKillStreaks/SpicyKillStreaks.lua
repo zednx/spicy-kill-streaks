@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.6.1"
+local VERSION = "2.6.2"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -1401,14 +1401,33 @@ local function showBanner(text)
 	C_Timer.After(BANNER_SECONDS + 0.1, refreshBanner)
 end
 
+-- Several things at once (a kill, a multikill, a record, a challenge) cascade in: each line waits
+-- CASCADE seconds after the one before it. A taunt keeps its callout's moment.
+SPECIAL.CASCADE = 0.3
+SPECIAL.cascadeAt = 0 -- when the last line shows (or will)
+function SPECIAL.cascadeDelay(kind)
+	if SPECIAL.CASCADE <= 0 then return 0 end
+	local now = GetTime()
+	local at = kind == "taunt" and SPECIAL.cascadeAt or SPECIAL.cascadeAt + SPECIAL.CASCADE
+	local delay = at > now and at - now or 0
+	SPECIAL.cascadeAt = now + delay
+	return delay
+end
+
 -- Text on screen in the chosen style. kind: "kill" | "rank" | "multi" | "death" | "other"
+-- Returns how long until it shows (when it cascades in after others).
 local function showText(text, kind, level)
-	if SPECIAL.quietScreen() then return end
-	if fxConfig().fancytext then
-		fancyText(text, kind, level)
-	else
-		showBanner(text)
+	if SPECIAL.quietScreen() then return 0 end
+	local function show()
+		if fxConfig().fancytext then
+			fancyText(text, kind, level)
+		else
+			showBanner(text)
+		end
 	end
+	local delay = SPECIAL.cascadeDelay(kind)
+	if delay > 0 then C_Timer.After(delay, show) else show() end
+	return delay
 end
 
 -- A callout on screen: a pack's own words in rainbow letters (SPECIAL.PACK_TEXT), or the usual

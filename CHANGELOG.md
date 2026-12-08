@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.6.2
+
+- **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. A voice pack's taunt still shows with its callout.
+
 ## v2.6.1
 
 - **Theme: Spicy or Classic WoW.** A new choice at the top of the Home page (and the Classic page), and a new "Pick a look" step in the setup.
