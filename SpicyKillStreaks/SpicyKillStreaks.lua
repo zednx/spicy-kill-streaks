@@ -1442,31 +1442,40 @@ end
 
 -- Several things at once (a kill, a multikill, a record, a challenge) cascade in. Lines that come
 -- in the same moment are collected and shown CASCADE seconds apart: the voiced callout first (it
--- goes with the announcer's line, which plays straight away), its taunt with it, then the rest in
--- order. opts: lead (the voiced callout), onShow (runs when the line shows).
+-- goes with the announcer's line, which plays straight away), with its taunt and the "you killed X"
+-- line, then the rest in order. opts: lead (the voiced callout), onShow (runs when the line shows).
 SPECIAL.CASCADE = 0.3
 SPECIAL.cascadeAt = 0 -- when the last line shows (or will)
 function SPECIAL.cascadeFlush()
 	local burst = SPECIAL.burst
 	SPECIAL.burst = nil
 	if not burst then return end
-	local ordered = {}
+	-- First together: the voiced callout, its taunt and the "you killed X" line (in the order they came)
+	local lead
 	for i, line in ipairs(burst) do
 		if line.lead then
-			line.taken = true
-			ordered[1] = line
+			lead = line
+			line.first = true
 			local taunt = burst[i + 1]
-			if taunt and taunt.kind == "taunt" then taunt.taken = true ordered[2] = taunt end
+			if taunt and taunt.kind == "taunt" then taunt.first = true end
 			break
 		end
 	end
-	for _, line in ipairs(burst) do if not line.taken then ordered[#ordered + 1] = line end end
+	for _, line in ipairs(burst) do if line.kind == "kill" then line.first = true end end
 	local now = GetTime()
-	-- The voiced callout shows now; otherwise after the lines still cascading in
-	local at = ordered[1].lead and now or math.max(now, SPECIAL.cascadeAt + SPECIAL.CASCADE)
-	for i, line in ipairs(ordered) do
-		if i > 1 and line.kind ~= "taunt" then at = at + SPECIAL.CASCADE end
+	-- With a voiced callout they show now; otherwise after the lines still cascading in
+	local at = lead and now or math.max(now, SPECIAL.cascadeAt + SPECIAL.CASCADE)
+	local function show(line)
 		if at > now then C_Timer.After(at - now, line.show) else line.show() end
+	end
+	local any = false
+	for _, line in ipairs(burst) do if line.first then show(line) any = true end end
+	for _, line in ipairs(burst) do
+		if not line.first then
+			if any then at = at + SPECIAL.CASCADE end
+			show(line)
+			any = true
+		end
 	end
 	SPECIAL.cascadeAt = at
 end

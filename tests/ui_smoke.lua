@@ -2710,7 +2710,7 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   runTimers()
   dl.setEnabled(false)
 end)
-step("several things at once cascade in: the voiced callout first, its taunt with it, then the rest", function()
+step("several things at once cascade in: the voiced callout first, with its taunt and the kill line, then the rest", function()
   local special, core = ns.core.special, ns.core
   local savedTime, savedCascade, savedAfter = GetTime, special.CASCADE, C_Timer.After
   local clock = 1000
@@ -2729,13 +2729,13 @@ step("several things at once cascade in: the voiced callout first, its taunt wit
   core.showText("CHALLENGE COMPLETE!", "done", nil, onShow("challenge"))
   assert(#order == 0, "collected first, shown together")
   clearShown()
-  runTimers() -- the burst: the voiced callout and its taunt show now
-  assert(table.concat(order, ",") == "multi,taunt", "first: " .. table.concat(order, ","))
+  runTimers() -- the burst: the kill line, the voiced callout and its taunt show now
+  assert(table.concat(order, ",") == "kill,multi,taunt", "first: " .. table.concat(order, ","))
   local later = {}
   for _, d in ipairs(delays) do if d > 0 and d < 2 then later[#later + 1] = string.format("%.1f", d) end end
-  assert(table.concat(later, ",") == "0.3,0.6,0.9", "then 0.3s apart: " .. table.concat(later, ","))
+  assert(table.concat(later, ",") == "0.3,0.6", "then 0.3s apart: " .. table.concat(later, ","))
   runTimers()
-  assert(table.concat(order, ",") == "multi,taunt,kill,record,challenge", "then the rest in order: " .. table.concat(order, ","))
+  assert(table.concat(order, ",") == "kill,multi,taunt,record,challenge", "then the rest in order: " .. table.concat(order, ","))
   local shown = {}
   for _, f in ipairs(FONTSTRINGS) do if f.__text then shown[#shown + 1] = f.__text end end
   shown = table.concat(shown, "|")
