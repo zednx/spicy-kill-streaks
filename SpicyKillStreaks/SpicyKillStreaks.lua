@@ -3568,6 +3568,8 @@ function SPECIAL.noteTargetAlive()
 	if ok and usableString(name) then
 		-- (the target is remembered first: nothing after this may stop that)
 		SPECIAL.targetAlive = { name = name, at = GetTime() }
+		local okPet, petOn = pcall(UnitIsUnit, "pettarget", "target")
+		SPECIAL.targetAlive.petOn = okPet and petOn or "error"
 		local okShared, shared = pcall(SPECIAL.groupOnTarget)
 		SPECIAL.targetAlive.shared = okShared and shared or false
 	end
@@ -3589,6 +3591,21 @@ function SPECIAL.groupOnTarget()
 		return false
 	end)
 	return ok and shared == true
+end
+
+-- Debug: what we can see of our pet when a hidden killing blow comes (is it the pet's?)
+function SPECIAL.probePet(when, guid)
+	if not debugOn then return end
+	local function get(fn, ...)
+		if type(fn) ~= "function" then return "no API" end
+		local ok, value = pcall(fn, ...)
+		return ok and shown(value) or "error"
+	end
+	debugPrint("probe: pet " .. when .. ": out=" .. get(UnitExists, "pet"),
+		"target=" .. get(GetUnitName, "pettarget", true), "target dead=" .. get(UnitIsDeadOrGhost, "pettarget"),
+		"on our target=" .. get(UnitIsUnit, "pettarget", "target"),
+		"attacker is a player=" .. get(C_PlayerInfo and C_PlayerInfo.GUIDIsPlayer, guid),
+		"attacker is our pet=" .. get(function(g) return g == UnitGUID("pet") end, guid))
 end
 
 -- A hidden killing blow's attacker token: us (true), someone else (false), or can't tell (nil)
@@ -3636,7 +3653,7 @@ function SPECIAL.noteTargetLost()
 	SPECIAL.targetLost = { name = alive.name, at = GetTime(), shared = alive.shared }
 	SPECIAL.lastTargetClear = SPECIAL.targetLost
 	SPECIAL.targetAlive = nil
-	debugPrint("bg guess: our target", alive.name, "just disappeared")
+	debugPrint("bg guess: our target", alive.name, "just disappeared", "- our pet was on it:", shown(alive.petOn))
 	-- A killing blow may be waiting for this
 	local pending = SPECIAL.hiddenPending
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
@@ -3857,6 +3874,7 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
 			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
+			SPECIAL.probePet("at the kill", attackerGUID)
 			return
 		end
 		local us = nil -- (not "okTok and ... or nil": that would turn false into nil)
