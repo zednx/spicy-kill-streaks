@@ -312,7 +312,7 @@ function DebugLog.build()
 	local saved = db.global.debugWindow
 	local w = CreateFrame("Frame", "SpicyKillStreaksDebugLog", UIParent, "BackdropTemplate")
 	DebugLog.window = w
-	w:SetSize(saved.width or 520, saved.height or 300)
+	w:SetSize(math.max(saved.width or 560, 460), saved.height or 300)
 	if saved.point then
 		w:SetPoint(saved.point, UIParent, saved.point, saved.x or 0, saved.y or 0)
 	else
@@ -322,7 +322,7 @@ function DebugLog.build()
 	w:SetClampedToScreen(true)
 	w:SetMovable(true)
 	w:SetResizable(true)
-	if w.SetResizeBounds then w:SetResizeBounds(320, 160) elseif w.SetMinResize then w:SetMinResize(320, 160) end
+	if w.SetResizeBounds then w:SetResizeBounds(460, 160) elseif w.SetMinResize then w:SetMinResize(460, 160) end
 	-- The flat dark style of the settings window (UI.lua's kit), when it is there
 	local kit = SPECIAL.ns.ui and SPECIAL.ns.ui.kit
 	if kit then
@@ -348,6 +348,17 @@ function DebugLog.build()
 	local title = w:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
 	title:SetText(TITLE .. " debug log")
+
+	-- Our killing blows on the scoreboard, live in a battleground. The game hides the number from
+	-- addons there, but it can still be shown: so it's put on screen as it is, never read.
+	local kbLabel = w:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	kbLabel:SetPoint("LEFT", title, "RIGHT", 16, 0)
+	kbLabel:SetText("Scoreboard KB:")
+	local kbValue = w:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	kbValue:SetPoint("LEFT", kbLabel, "RIGHT", 4, 0)
+	local kbCounted = w:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	kbCounted:SetPoint("LEFT", kbValue, "RIGHT", 8, 0)
+	w.kbValue, w.kbCounted = kbValue, kbCounted
 
 	local close
 	if kit then
@@ -399,7 +410,13 @@ function DebugLog.build()
 		hint:SetText("")
 	end)
 	clear:SetPoint("LEFT", selectAll, "RIGHT", 6, 0)
-	hint:SetPoint("LEFT", clear, "RIGHT", 10, 0)
+	local marker = button("Add marker", 100, function()
+		DebugLog.markers = (DebugLog.markers or 0) + 1
+		DebugLog.add("---------- MARKER " .. DebugLog.markers .. " ----------"
+			.. ((inBG or inArena) and (" (addon counted " .. (SPECIAL.hiddenCount or 0) .. " hidden kills this match)") or ""))
+	end)
+	marker:SetPoint("LEFT", clear, "RIGHT", 6, 0)
+	hint:SetPoint("LEFT", marker, "RIGHT", 10, 0)
 	edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) hint:SetText("") end)
 
 	local grip = CreateFrame("Button", nil, w)
@@ -413,14 +430,36 @@ function DebugLog.build()
 	w:Hide()
 end
 
+-- The header's scoreboard readout: our killing blows as the game shows them (a hidden number is
+-- handed to the text as it is), and how many kills the addon counted this match
+function DebugLog.updateKB()
+	local w = DebugLog.window
+	if not w or not w:IsShown() then return end
+	if not (inBG or inArena) then
+		w.kbValue:SetText("-")
+		w.kbCounted:SetText("(not in a battleground)")
+		return
+	end
+	local ok, kb = pcall(SPECIAL.ourScoreKB)
+	if not ok or kb == nil or not pcall(w.kbValue.SetText, w.kbValue, kb) then w.kbValue:SetText("?") end
+	w.kbCounted:SetText("addon counted: " .. (SPECIAL.hiddenCount or 0))
+end
+
 -- Debug on = the window is open and detection writes to it
 function DebugLog.setEnabled(on)
 	debugOn = on and true or false
+	if DebugLog.ticker then DebugLog.ticker:Cancel() DebugLog.ticker = nil end
 	if debugOn then
 		if not DebugLog.window then DebugLog.build() end
 		if #DebugLog.lines == 0 then DebugLog.header() end
 		DebugLog.window:Show()
 		DebugLog.refresh()
+		DebugLog.updateKB()
+		-- In a battleground, ask for fresh scores every few seconds (each answer updates the readout)
+		DebugLog.ticker = C_Timer.NewTicker(3, function()
+			if (inBG or inArena) and type(RequestBattlefieldScoreData) == "function" then pcall(RequestBattlefieldScoreData) end
+			DebugLog.updateKB()
+		end)
 		chat("Debug log on: detection details go to the debug window. /sks debug again (or close it) turns it off.")
 	else
 		if DebugLog.window then DebugLog.window:Hide() end
@@ -3682,6 +3721,7 @@ function SPECIAL.hiddenKillCounts()
 				"and the game won't say whose killing blow it was - counted anyway")
 		end
 		SPECIAL.hiddenCount = (SPECIAL.hiddenCount or 0) + 1
+		if debugOn then DebugLog.updateKB() end
 		debugPrint("bg guess: counted hidden kill #" .. SPECIAL.hiddenCount .. " this match, victim:", lost.name,
 			"- attacker token:", SPECIAL.lastAttackerToken or "?")
 		registerKill(lost.name, false)
@@ -3737,6 +3777,7 @@ function events.PLAYER_PVP_KILLS_CHANGED(unit)
 end
 
 function events.UPDATE_BATTLEFIELD_SCORE()
+	if debugOn then DebugLog.updateKB() end
 	local kb, deathsByEnemy
 	if testScore then
 		kb, deathsByEnemy = testScore.kb, testScore.deaths

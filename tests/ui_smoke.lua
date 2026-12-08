@@ -2681,6 +2681,35 @@ step("Classic WoW theme: Kudos and help cards in WoW's tooltip look", function()
   assert(not spicy.classic and spicy.label.__text:find("ff8a4a"), "Spicy card: " .. spicy.label.__text)
   kudos.clear()
 end)
+step("debug window: scoreboard killing blows in the header (hidden ones shown as they are), and a marker button", function()
+  local dl, sp = ns.core.debugLog, ns.core.special
+  local savedKB, savedInstance = sp.ourScoreKB, IsInInstance
+  dl.setEnabled(true)
+  local w = dl.window
+  assert(w.kbValue and w.kbValue.__text == "-", "outside a battleground: " .. tostring(w.kbValue and w.kbValue.__text))
+  IsInInstance = function() return true, "pvp" end
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  runTimers()
+  local SECRET = setmetatable({}, { __tostring = function() return "<hidden 3>" end })
+  sp.ourScoreKB = function() return SECRET end
+  sp.hiddenCount = 2
+  dl.updateKB()
+  assert(w.kbValue.__text == SECRET, "the hidden number goes to the text as it is")
+  assert(w.kbCounted.__text == "addon counted: 2", tostring(w.kbCounted.__text))
+  local marker
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "Add marker" and fs.__parent and fs.__parent.__scripts.OnClick then marker = fs.__parent end
+  end
+  assert(marker, "no Add marker button")
+  marker.__scripts.OnClick(marker)
+  marker.__scripts.OnClick(marker)
+  local text = dl.text()
+  assert(text:find("MARKER 1 ", 1, true) and text:find("MARKER 2 ", 1, true) and text:find("addon counted 2 hidden kills", 1, true), "markers: " .. text:sub(-300))
+  sp.ourScoreKB, IsInInstance = savedKB, savedInstance
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  runTimers()
+  dl.setEnabled(false)
+end)
 step("several things at once cascade in, a taunt keeps its callout's moment", function()
   local special, core = ns.core.special, ns.core
   local savedTime, savedCascade = GetTime, special.CASCADE
