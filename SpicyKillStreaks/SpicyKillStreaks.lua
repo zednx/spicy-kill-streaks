@@ -3591,28 +3591,6 @@ function SPECIAL.groupOnTarget()
 	return ok and shared == true
 end
 
--- A hidden killing blow with no unit: our pet's? Only if our pet is out and the game says plainly
--- that the attacker isn't a player (a hidden answer counts as no). The debug log shows each answer.
-function SPECIAL.petKill(guid)
-	local okPet, hasPet = pcall(UnitExists, "pet")
-	if not okPet or isSecret(hasPet) or not hasPet then return false end
-	local function ask(fn, ...)
-		if type(fn) ~= "function" then return nil, "no API" end
-		local ok, v = pcall(fn, ...)
-		if not ok then return nil, "error" end
-		return v, shown(v)
-	end
-	local isPlayer, isPlayerShown = ask(C_PlayerInfo and C_PlayerInfo.GUIDIsPlayer, guid)
-	local _, classShown = ask(GetPlayerInfoByGUID, guid)
-	local _, petGUIDShown = ask(UnitGUID, "pet")
-	local _, petTargetShown = ask(GetUnitName, "pettarget", true)
-	local _, petOnTargetShown = ask(UnitIsUnit, "pettarget", "target")
-	debugPrint("probe: no-unit killing blow with our pet out: GUIDIsPlayer=" .. isPlayerShown,
-		"playerInfo=" .. classShown, "petGUID=" .. petGUIDShown, "pet target=" .. petTargetShown,
-		"pet on our target=" .. petOnTargetShown)
-	return not isSecret(isPlayer) and isPlayer == false
-end
-
 -- A hidden killing blow's attacker token: us (true), someone else (false), or can't tell (nil)
 function SPECIAL.attackerIsUs(tok)
 	if tok == nil then return false end
@@ -3878,14 +3856,6 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		if type(UnitTokenFromGUID) == "function" then okTok, tok = pcall(UnitTokenFromGUID, attackerGUID) end
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
-			-- Our pet's killing blows come without a unit too. If the game says the attacker isn't a
-			-- player and our pet is out, it's taken as our pet's (then our target must disappear with it).
-			if SPECIAL.petKill(attackerGUID) then
-				SPECIAL.lastAttackerIsUs, SPECIAL.lastAttackerToken = nil, "our pet?"
-				debugPrint("hidden killing blow: our pet's? (not a player's, and our pet is out)")
-				SPECIAL.hiddenKill()
-				return
-			end
 			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
 			return
 		end
