@@ -3,6 +3,7 @@
 ## v2.6.2
 
 - **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. A voice pack's taunt still shows with its callout.
+- **Hunter and warlock pets in battlegrounds:** your pet's killing blows were taken for a teammate's (the game hides who landed them), so they weren't announced. When the game says the attacker wasn't a player and your pet is out, it now counts as yours. The debug log notes what the game reveals about each such kill.
 
 ## v2.6.1
 

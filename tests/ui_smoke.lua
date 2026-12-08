@@ -1312,6 +1312,23 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   UnitTokenFromGUID = function() return attackerToken end
   clock = clock + 10; target("Ninth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 2, "counted a teammate's kill (no attacker token)")
+  -- no token, but our pet is out and the game says the attacker isn't a player: our pet's kill
+  local savedExists0, savedPlayerInfo = UnitExists, C_PlayerInfo
+  local petOut, guidIsPlayer = true, false
+  UnitExists = function(u) return (u == "target" and hasTarget) or (u == "pet" and petOut) end
+  C_PlayerInfo = { GUIDIsPlayer = function() return guidIsPlayer end }
+  clock = clock + 10; target("PetVictim"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 3, "our pet's kill (not a player, pet out) not counted: " .. tostring(sp.hiddenCount))
+  -- the attacker is a player (a teammate): not ours, pet or not
+  guidIsPlayer = true
+  clock = clock + 10; target("TeamVictim"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 3, "counted a teammate's kill as our pet's")
+  -- not a player, but we have no pet out: someone else's pet
+  guidIsPlayer, petOut = false, false
+  clock = clock + 10; target("OtherPet"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
+  assert(sp.hiddenCount == 3, "counted another player's pet's kill")
+  UnitExists, C_PlayerInfo = savedExists0, savedPlayerInfo
+  sp.hiddenCount = 2
   attackerToken = "player"
   clock = clock + 10; target("Tenth"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); runTimers()
   assert(sp.hiddenCount == 3, "our kill (with a token) not counted")

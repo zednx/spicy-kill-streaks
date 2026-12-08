@@ -10,6 +10,9 @@ ns.patchNotes = {
 		new = {
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
 		},
+		fixed = {
+			{ "Battlegrounds", "Your pet's killing blows count as yours (when the game lets us tell)" },
+		},
 	},
 	{
 		version = "2.6.1", date = "2026-12-07",
