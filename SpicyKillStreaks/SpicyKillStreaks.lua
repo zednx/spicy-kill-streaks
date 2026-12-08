@@ -3607,10 +3607,14 @@ function SPECIAL.noteTargetAlive()
 	if ok and usableString(name) then
 		-- (the target is remembered first: nothing after this may stop that)
 		SPECIAL.targetAlive = { name = name, at = GetTime() }
-		local okPet, petOn = pcall(UnitIsUnit, "pettarget", "target")
-		SPECIAL.targetAlive.petOn = okPet and petOn or "error"
 		local okShared, shared = pcall(SPECIAL.groupOnTarget)
 		SPECIAL.targetAlive.shared = okShared and shared or false
+		-- Our pet on the same enemy? (by name: UnitIsUnit's answer is hidden in a battleground)
+		local okPet, petOn = pcall(function()
+			local petName = GetUnitName("pettarget", true)
+			return usableString(petName) and petName == name
+		end)
+		SPECIAL.targetAlive.petOn = okPet and petOn == true
 	end
 end
 
