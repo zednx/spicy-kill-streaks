@@ -18,7 +18,7 @@ Everything to fill in when creating the project at <https://authors.curseforge.c
 | Game version for the file | WoW Forever |
 | Release type | Release (or Beta for a soft launch) |
 
-Screenshots worth adding: a "KILLING SPREE!" callout with sparkles, a Flamboyant rainbow callout, the settings window with its live preview, the setup, and the guild board.
+Screenshots: `docs/screenshots/` (1920x1080, the Classic WoW theme, plain: no captions). Made with the preview tool, e.g. `node tools/preview/shot.js settings:sound@classic out.png`, scaled to 1920x1080: Voice, Callouts, the BG summary (`match`), Sharing, the Kudos and help cards (`kudos`, cropped and centred), KOS list, At War, Challenges, and the setup's Pick a look (`setup:2`).
 
 ## Automatic uploads
 
