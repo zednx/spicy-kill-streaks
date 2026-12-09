@@ -99,12 +99,8 @@ function PREVIEW.run(env)
 	elseif kind == "whatsnew" then
 		ui.openWhatsNew()
 	elseif kind == "assists" then
-		-- (the demo's third assist on the stage, Blaster picked)
-		local f = ui.openAssistsNews()
-		f.pick.set = "blaster"
-		f.refresh()
-		ns.preview.attach(f.stage)
-		ns.preview.sample({ text = "ASSIST x3!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Another one, within 30 seconds" })
+		-- (as it opens: None picked, a still ASSIST! on the stage)
+		ui.openAssistsNews()
 	elseif kind == "recap" then
 		ui.warRecap({ name = "Bad Company", at = time() - 4 * 86400, ended = time(), ours = 100, why = "kill goal reached",
 			target = 100, people = 14, me = "Cora Nado", myPlace = 3, myKills = 22, myPoints = 260, myScoville = 860,

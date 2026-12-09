@@ -4340,12 +4340,13 @@ end
 -- (or on the Callouts page).
 ui.ASSIST_SETS = { -- the sets shown here, with their callout colour and a line each
 	{ key = "stars", color = { 1, 0.85, 0.35 }, desc = "Bright and sparkly" },
-	{ key = "synth", color = { 0.55, 0.8, 1 }, desc = "Short, punchy power chords" },
-	{ key = "inferno", color = { 1, 0.45, 0.2 }, desc = "A heavy explosion and growl" },
-	{ key = "blaster", color = { 0.75, 0.5, 1 }, desc = "A laser shot with a big boom" },
+	{ key = "synth", color = { 0.55, 0.8, 1 }, desc = "Punchy power chords" },
+	{ key = "inferno", color = { 1, 0.45, 0.2 }, desc = "Explosion and growl" },
+	{ key = "blaster", color = { 0.75, 0.5, 1 }, desc = "Laser shot, big boom" },
+	{ key = "none", color = { 0.62, 0.58, 0.55 }, desc = "Just the callout" },
 }
 function ui.openAssistsNews()
-	if ui.assistsNews then ui.assistsNews:Show() ui.assistsNews.refresh() ui.assistsNews.demo() return ui.assistsNews end
+	if ui.assistsNews then ui.assistsNews:Show() ui.assistsNews.refresh() ui.assistsNews.idle() return ui.assistsNews end
 	local H = 700
 	local f = CreateFrame("Frame", "SpicyKillStreaksAssistsNews", UIParent, "BackdropTemplate")
 	ui.assistsNews = f
@@ -4404,10 +4405,8 @@ function ui.openAssistsNews()
 	f.stage = stage
 
 	-- what we'll turn on: picked here, saved by the button
-	local pick = { set = (P().assistset ~= "none" and P().assistset) or "stars", bg = true, world = false }
-	local found = false
-	for _, v in ipairs(ui.ASSIST_SETS) do if v.key == pick.set then found = true end end
-	if not found then pick.set = "stars" end
+	-- (no sound picked to start with: nothing plays until a card is clicked)
+	local pick = { set = "none", bg = true, world = false }
 	f.pick = pick
 
 	-- Five assists in a row on the stage, with the picked set's sounds (a newer demo stops an older one)
@@ -4424,7 +4423,9 @@ function ui.openAssistsNews()
 				if mine ~= demoRun or not f:IsShown() then return end
 				if attached then
 					ns.preview.attach(stage) -- (back to this stage, if the settings used theirs since)
+					local st = S().assistStyle(level) -- (each lands while the last still shows: a harder punch)
 					ns.preview.sample({ text = S().assistText(level), kind = "assist", color = { 0.55, 0.8, 1 },
+						size = st.size, punch = st.punch,
 						small = level == 1 and "Mage died to a teammate" or "Another one, within 30 seconds" })
 				end
 				if ns.stingers then ns.stingers.play(set, level, true) end
@@ -4432,13 +4433,21 @@ function ui.openAssistsNews()
 		end
 	end
 	f:HookScript("OnHide", function() demoRun = demoRun + 1 end)
+	-- before anything is clicked: a still ASSIST! and what to do
+	function f.idle()
+		if not attached then return end
+		ns.preview.attach(stage)
+		ns.preview.clear()
+		ns.preview.callout("ASSIST!", { kind = "assist", color = { 0.55, 0.8, 1 }, still = true,
+			sub = "Click a sound below to hear five in a row" })
+	end
 
 	local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	heading:SetPoint("TOP", stage, "BOTTOM", 0, -18)
-	heading:SetText("PICK A SOUND  |cff9a8f86(click to hear it climb)|r")
+	heading:SetText("PICK A SOUND  |cff9a8f86(click one to hear it climb)|r")
 
 	-- the sets: four cards across
-	local gap, cw, chh = 14, 190, 96
+	local gap, cw, chh = 14, 160, 96
 	local total = cw * #ui.ASSIST_SETS + gap * (#ui.ASSIST_SETS - 1)
 	local setCards = {}
 	for i, v in ipairs(ui.ASSIST_SETS) do
@@ -4478,8 +4487,7 @@ function ui.openAssistsNews()
 	function f.refresh()
 		for i, v in ipairs(ui.ASSIST_SETS) do
 			setCard(setCards[i], { sample = strupper(ns.stingers and ns.stingers.label(v.key) or v.key), sampleColor = v.color,
-				sampleSize = 30, sampleFont = fontInfo("bangers"), title = "", desc = v.desc,
-				badge = v.key == "stars" and "|cffffd100Default|r" or nil }, pick.set == v.key)
+				sampleSize = 30, sampleFont = fontInfo("bangers"), title = "", desc = v.desc }, pick.set == v.key)
 			setCards[i].desc:ClearAllPoints()
 			setCards[i].desc:SetPoint("TOP", setCards[i].sample, "BOTTOM", 0, -12)
 		end
@@ -4500,7 +4508,7 @@ function ui.openAssistsNews()
 		local p = P()
 		p.doassist, p.doassistworld, p.assistset = pick.bg and true or false, pick.world and true or false, pick.set
 		f:Hide()
-		core().chat("Assists are on (" .. (ns.stingers and ns.stingers.label(pick.set) or pick.set)
+		core().chat("Assists are on (" .. (ns.stingers and ns.stingers.label(pick.set) or "no sound")
 			.. "). Change them any time: |cffffd100/sks|r > Callouts > Assists.")
 	end, "primary", 260, 42)
 	f.turnOn:SetPoint("BOTTOM", 0, 34)
@@ -4511,7 +4519,7 @@ function ui.openAssistsNews()
 	no:SetPoint("LEFT", f.turnOn, "RIGHT", 18, 0)
 	f.refresh()
 	f:Show()
-	f.demo()
+	f.idle()
 	return f
 end
 

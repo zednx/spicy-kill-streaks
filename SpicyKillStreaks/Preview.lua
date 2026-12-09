@@ -213,6 +213,7 @@ function preview.callout(text, o)
 		callHolder:SetAlpha(1)
 	else
 		local size = math.floor((o.size or style.size) * (P().fx.scale or 1) * TEXT_SCALE + 0.5)
+		local punch = o.punch or style.punch
 		callText:SetText("")
 		setFont(callText, size)
 		callText:SetText(text)
@@ -226,7 +227,7 @@ function preview.callout(text, o)
 					local scale, alpha = 1, 1
 					if t < 0.35 then
 						local x = t / 0.35
-						scale = style.punch + (1 - style.punch) * easeOutBack(x)
+						scale = punch + (1 - punch) * easeOutBack(x)
 						alpha = clamp01(x * 3)
 					end
 					if style.pulse and t < 2.4 then
@@ -561,7 +562,7 @@ function preview.sample(s, fx)
 	local taunts = not s.grey and not s.kind and special.PACK_TAUNTS[pack]
 	local taunt = taunts and taunts[s.text]
 	preview.callout(text, { kind = kind, color = color, sub = taunt or s.small,
-		subColor = taunt and { 1, 1, 1 } or nil, size = s.size })
+		subColor = taunt and { 1, 1, 1 } or nil, size = s.size, punch = s.punch })
 	-- sparkles and flash as the game does them
 	if cfg.sparkles then
 		local factor = (kind == "multi" and 1.4) or ((kind == "other" or kind == "assist") and 0.25) or (0.8 + 0.1 * (level or 1))

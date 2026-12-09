@@ -424,7 +424,9 @@ step("Assists: off by default, offered once in a popup after an update (preview,
     for _, p in ipairs(played) do local l = p:match("Stingers\\" .. set .. "\\(%d)%.ogg$") if l then out[#out + 1] = l end end
     return table.concat(out)
   end
-  assert(levels("stars") == "12345", "the popup's demo didn't climb Stars: " .. levels("stars"))
+  -- nothing plays as it opens, and no sound is picked yet
+  assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
+  assert(f.pick.set == "none", "the popup should start on None")
   local blaster = find("BLASTER")
   assert(blaster, "no Blaster card")
   blaster.__scripts.OnClick(blaster); runTimers()
@@ -433,6 +435,12 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   local seen = false
   for _, fs in ipairs(FONTSTRINGS) do if fs.__text == "ASSIST x5!" then seen = true end end
   assert(seen, "the stage didn't show the climb")
+  -- None: the callouts without a sound
+  local none = find("NONE")
+  played = {}
+  none.__scripts.OnClick(none); runTimers()
+  assert(f.pick.set == "none" and #played == 0, "None played a sound")
+  blaster.__scripts.OnClick(blaster); runTimers()
   -- where: battlegrounds on, world off at first; a click flips world on
   assert(f.pick.bg and not f.pick.world)
   local world = find("World PvP")
@@ -1451,6 +1459,13 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
   assert(assistShown("ASSIST x2!"), "the second assist in a row isn't ASSIST x2!")
   assert(stung[2] and stung[2]:find("stars\\2%.ogg$"), "assist 2 didn't play level 2: " .. tostring(stung[2]))
+  assert(sp.assistStack == 1, "an assist 10 seconds later shouldn't stack its punch")
+  -- one more while ASSIST x2! is still on screen: it punches harder
+  clock = clock + 0.4; target("Teamed3"); clock = clock + 0.3; target(nil); clock = clock + 0.1
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 0.4; runTimers(); runTimers()
+  assert(sp.assistStack == 2, "an assist while the last still shows didn't stack: " .. tostring(sp.assistStack))
+  assert(sp.assistStyle(2).punch > sp.assistStyle(1).punch and sp.assistStyle(2).size > sp.assistStyle(1).size, "no harder punch")
+  sp.assistLevel = 2
   -- our own killing blow: no assist on top
   clearShown()
   local tok = "player"

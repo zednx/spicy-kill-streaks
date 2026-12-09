@@ -1106,6 +1106,14 @@ SPECIAL.KUDOS_COLOR = { 1, 0.82, 0.3 }
 SPECIAL.TAUNT_COLOR = { 1, 1, 1 } -- a pack's taunt, white under the coloured callout
 -- Kudos stack: the nth kudos for the same kill is a bit bigger, punchier and warmer than the last
 -- (gold towards spicy orange), pulsing from the 4th. Capped at the 8th.
+-- An assist landing while the last ASSIST! is still on screen punches harder, and a little bigger,
+-- each time (n: how many in that run)
+function SPECIAL.assistStyle(n)
+	n = math.min(math.max(math.floor(tonumber(n) or 1), 1), 6)
+	local base = TEXT_STYLES.assist
+	return { size = base.size * (1 + 0.08 * (n - 1)), punch = base.punch + 0.45 * (n - 1), life = base.life }
+end
+
 function SPECIAL.kudosStyle(n)
 	n = math.min(math.max(math.floor(tonumber(n) or 1), 1), 8)
 	local base = TEXT_STYLES.kudos
@@ -1150,6 +1158,7 @@ local function fancyText(text, kind, level)
 		or (kind == "done" and SPECIAL.DONE_COLOR) or (kind == "assist" and SPECIAL.ASSIST_COLOR)
 		or RANK_COLORS[level or 1] or RANK_COLORS[1]
 	if kind == "kudos" then style, color = SPECIAL.kudosStyle(level) end
+	if kind == "assist" then style = SPECIAL.assistStyle(level) end
 	local size = style.size * fxConfig().scale
 	local holder = acquireTextHolder()
 	setFont(holder.text, size)
@@ -3781,7 +3790,8 @@ end
 -- The settings' Play button: the callouts, sparkles and stingers of five assists in a row
 function SPECIAL.assistPreview()
 	local function show(level)
-		showText(SPECIAL.assistText(level), "assist")
+		-- (a second apart: each lands while the last is still showing, so it punches harder)
+		showText(SPECIAL.assistText(level), "assist", level)
 		celebrate("other")
 	end
 	local stingers = SPECIAL.ns.stingers
@@ -3801,7 +3811,15 @@ function SPECIAL.assist(name)
 	end
 	SPECIAL.assistAt = now
 	local level = SPECIAL.assistLevel
-	if db.profile.doscreen then showText(SPECIAL.assistText(level), "assist") end
+	-- still on screen from the last one: this one punches harder
+	local shown = SPECIAL.assistShownAt
+	if shown and now - shown < SPECIAL.assistStyle(SPECIAL.assistStack).life then
+		SPECIAL.assistStack = (SPECIAL.assistStack or 1) + 1
+	else
+		SPECIAL.assistStack = 1
+	end
+	SPECIAL.assistShownAt = now
+	if db.profile.doscreen then showText(SPECIAL.assistText(level), "assist", SPECIAL.assistStack) end
 	if SPECIAL.ns.stingers then SPECIAL.ns.stingers.play(db.profile.assistset, level) end
 	celebrate("other")
 end
