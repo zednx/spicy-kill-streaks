@@ -1442,10 +1442,10 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 			P().assistset = v
 			ns.stingers.play(v, 1, true)
 		end), 0.7)
-		-- Play: five assists in a row, as they come in game (callouts, sparkles and the climbing sound)
+		-- Play: one assist, as it comes in game; click again to climb a level
 		c:more(button("Play", function() ns.core.special.assistPreview() end), 0.3)
 	end
-	c:more(para("Each assist within 30 seconds of the last plays the next sound up, until you die.", 12, COLORS.muted), 1)
+	c:more(para("Each assist within 30 seconds of the last plays the next sound up, until you die. Click Play again to hear it climb.", 12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Streaks")

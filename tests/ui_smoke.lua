@@ -2870,7 +2870,7 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   runTimers()
   dl.setEnabled(false)
 end)
-step("Assist: a live preview on hover, and Play shows five in a row in game", function()
+step("Assist: a live preview on hover, and Play plays one, climbing a level with each click", function()
   local P = ns.core.db().profile
   P.doscreen, P.assistset = true, "blaster"
   clearShown()
@@ -2878,19 +2878,32 @@ step("Assist: a live preview on hover, and Play shows five in a row in game", fu
   local seen = false
   for _, f in ipairs(FONTSTRINGS) do if f.__text == "ASSIST!" then seen = true end end
   assert(seen, "no ASSIST! in the live preview")
-  clearShown()
+  local sp = ns.core.special
+  local clock = 5000
+  local savedTime, savedPSF = GetTime, PlaySoundFile
+  GetTime = function() return clock end
   local played = {}
-  local savedPSF = PlaySoundFile
   PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
-  ns.core.special.assistPreview()
-  runTimers()
-  PlaySoundFile = savedPSF
-  local texts = {}
-  for _, f in ipairs(FONTSTRINGS) do if f.__text and f.__text:find("^ASSIST") then texts[f.__text] = true end end
-  assert(texts["ASSIST!"] and texts["ASSIST x5!"], "Play didn't show ASSIST! up to x5")
-  local levels = {}
-  for _, f in ipairs(played) do local l = f:match("Stingers\\blaster\\(%d)%.ogg$") if l then levels[#levels + 1] = l end end
-  assert(table.concat(levels) == "12345", "Play didn't climb Blaster 1-5: " .. table.concat(levels, ","))
+  local function shown(t) for _, f in ipairs(FONTSTRINGS) do if f.__text == t then return true end end return false end
+  sp.assistPlay = nil
+  clearShown()
+  sp.assistPreview(); runTimers()
+  assert(shown("ASSIST!") and #played == 1 and played[1]:find("blaster\\1%.ogg$"), "Play didn't play one assist: " .. table.concat(played, " "))
+  -- clicked again while it still shows: a level up, a harder punch
+  clock = clock + 1
+  clearShown()
+  sp.assistPreview(); runTimers()
+  assert(shown("ASSIST x2!") and played[2]:find("blaster\\2%.ogg$"), "a second click didn't climb")
+  assert(sp.assistPlay.stack == 2, "a click while the last still shows didn't punch harder")
+  -- later, but within the window: still climbing, normal punch
+  clock = clock + 10
+  sp.assistPreview(); runTimers()
+  assert(played[3]:find("blaster\\3%.ogg$") and sp.assistPlay.stack == 1, "the third click: " .. tostring(played[3]))
+  -- after the window: back to level 1
+  clock = clock + 40
+  sp.assistPreview(); runTimers()
+  assert(played[4]:find("blaster\\1%.ogg$"), "after a pause Play didn't start again at 1")
+  GetTime, PlaySoundFile = savedTime, savedPSF
   P.assistset = "stars"
 end)
 step("stinger sets: every level's file ships, custom plays from sounds\\custom, and they respect the sound settings", function()

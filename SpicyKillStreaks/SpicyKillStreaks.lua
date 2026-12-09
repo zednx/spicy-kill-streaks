@@ -3787,19 +3787,17 @@ function SPECIAL.assistText(level)
 	return level > 1 and ("ASSIST x" .. level .. "!") or "ASSIST!"
 end
 
--- The settings' Play button: the callouts, sparkles and stingers of five assists in a row
+-- The settings' Play button: one assist, as it comes in game. Clicked again within ASSIST_WINDOW it
+-- climbs a level (ASSIST x2! and the next sound up), and punches harder while the last still shows.
 function SPECIAL.assistPreview()
-	local function show(level)
-		-- (a second apart: each lands while the last is still showing, so it punches harder)
-		showText(SPECIAL.assistText(level), "assist", level)
-		celebrate("other")
-	end
-	local stingers = SPECIAL.ns.stingers
-	if stingers and stingers.label(db.profile.assistset) then
-		stingers.ladder(db.profile.assistset, show)
-	else
-		show(1)
-	end
+	local now, p = GetTime(), SPECIAL.assistPlay or {}
+	SPECIAL.assistPlay = p
+	if p.at and now - p.at <= SPECIAL.ASSIST_WINDOW then p.level = p.level + 1 else p.level = 1 end
+	if p.at and now - p.at < SPECIAL.assistStyle(p.stack).life then p.stack = p.stack + 1 else p.stack = 1 end
+	p.at = now
+	showText(SPECIAL.assistText(p.level), "assist", p.stack)
+	celebrate("other")
+	if SPECIAL.ns.stingers then SPECIAL.ns.stingers.play(db.profile.assistset, p.level, true) end
 end
 
 function SPECIAL.assist(name)
