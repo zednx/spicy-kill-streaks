@@ -3728,7 +3728,7 @@ function SPECIAL.noteTargetLost()
 	SPECIAL.targetAlive = nil
 	debugPrint("bg guess: our target", alive.name, "just disappeared")
 	local lost = SPECIAL.targetLost
-	C_Timer.After(SPECIAL.ASSIST_WAIT, function() SPECIAL.checkAssist(lost) end)
+	SPECIAL.awaitAssist(lost)
 	-- A killing blow may be waiting for this
 	local pending = SPECIAL.hiddenPending
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
@@ -3744,7 +3744,8 @@ end
 -- and in world PvP (doassistworld, outside instances, where our own killing blows are known).
 -- A smaller callout and a stinger (Stingers.lua) a level up for each assist in a row, like
 -- multikills: within SPECIAL.ASSIST_WINDOW of the last, and until we die. It counts for nothing.
-SPECIAL.ASSIST_WAIT = 1.5    -- seconds after the target disappears: room for our killing blow and the honorable kill
+SPECIAL.ASSIST_WAIT = 1.5    -- seconds after the target disappears: the longest we wait for the honorable kill
+SPECIAL.ASSIST_POLL = 0.1
 SPECIAL.ASSIST_WINDOW = 30   -- seconds between assists that still climb a level (as multikills)
 SPECIAL.assistLevel, SPECIAL.assistAt = 0, nil
 
@@ -3755,6 +3756,21 @@ function SPECIAL.assistsHere()
 	if not profile.doassistworld then return false end
 	local ok, inInstance = pcall(IsInInstance)
 	return ok and not isSecret(inInstance) and not inInstance
+end
+
+-- As soon as it can be told: once our own killing blow could no longer claim it (LOST_WINDOW, as
+-- the kill guess allows) and the honorable kill has come; at the latest ASSIST_WAIT, then no.
+function SPECIAL.awaitAssist(lost)
+	local function try()
+		if lost.claimed then return end
+		local hk = SPECIAL.lastHKAt
+		if (hk and hk >= lost.at - 1) or GetTime() - lost.at >= SPECIAL.ASSIST_WAIT then
+			SPECIAL.checkAssist(lost)
+		else
+			C_Timer.After(SPECIAL.ASSIST_POLL, try)
+		end
+	end
+	C_Timer.After(SPECIAL.LOST_WINDOW, try)
 end
 
 function SPECIAL.checkAssist(lost)

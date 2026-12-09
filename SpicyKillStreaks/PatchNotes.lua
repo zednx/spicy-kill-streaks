@@ -12,6 +12,7 @@ ns.patchNotes = {
 			{ "Assists", "Each assist in a row plays the next sound up: Stars, Synth, Inferno or Blaster" },
 			{ "Assists", "Off until you turn them on: a popup after the update shows them off, with a preview" },
 			{ "Assists", "Battlegrounds and arenas, world PvP, or both" },
+			{ "Setup", "The modes are now called Full and Simple (they were Modern and Classic)" },
 			{ "Kudos", "Stacking sound: a stinger set that climbs with each kudos, instead of loot toasts" },
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
 			{ "Theme", "Classic WoW is the default for new players; the Spicy look is now called Modern (yours stays as it was)" },

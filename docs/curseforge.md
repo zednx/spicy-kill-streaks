@@ -48,8 +48,8 @@ Inspired by the classic **dG KillShot**, rebuilt for WoW Forever, which doesn't 
 
 Pick how you want to play in the quick setup, and switch any time.
 
-* **Classic** is just the announcer: kill streaks, multikills, voices and combat text, with everything on one page.
-* **Modern** is the whole thing: everything below.
+* **Simple** is just the announcer: kill streaks, multikills, voices and combat text, with everything on one page.
+* **Full** is the whole thing: everything below.
 
 ## Features
 

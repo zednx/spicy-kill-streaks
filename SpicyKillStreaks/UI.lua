@@ -1669,16 +1669,18 @@ sections[#sections + 1] = { id = "screen", label = "Look", hint = "Text, effects
 	return cards
 end }
 
--- Classic mode: every setting the announcer has, on one page (Modern spreads them over several)
-sections[#sections + 1] = { id = "classic", label = "Classic", hint = "The announcer", icon = "announcer",
+-- Simple mode ("classic" in code): every setting the announcer has, on one page (Full spreads them
+-- over several). Shown as Full and Simple since 2.7.0, so they aren't confused with the Classic WoW
+-- and Modern themes.
+sections[#sections + 1] = { id = "classic", label = "Simple", hint = "The announcer", icon = "announcer",
 	classicOnly = true, dynamic = true, build = function()
 	local cards = {}
 	local c = newCard(nil)
-	c:add(para("|cffffd100Classic mode|r: the announcer and your kill streaks, with voices and combat text. "
+	c:add(para("|cffffd100Simple mode|r: the announcer and your kill streaks, with voices and combat text. "
 		.. "Everything is on this page.", 14), 1)
-	c:add(para("|cffff8a4aModern|r adds Kudos for your friends' kills, a KOS list, guild wars, the guild board "
+	c:add(para("|cffff8a4aFull mode|r adds Kudos for your friends' kills, a KOS list, guild wars, the guild board "
 		.. "and more.", 13, COLORS.muted), 0.7)
-	c:add(button("Switch to Modern", function() ui.setMode("modern") end, "primary"), 0.3)
+	c:add(button("Switch to Full", function() ui.setMode("modern") end, "primary"), 0.3)
 	cards[#cards + 1] = c
 
 	c = newCard("Theme")
@@ -2830,7 +2832,7 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 		ui.updateMinimap()
 	end), 1)
 	c:add(button("Run the setup again", function() win:Hide() ui.openSetup() end, "primary"), 0.33)
-	c:add(button("Classic mode (just the announcer)", function() ui.setMode("classic") end), 0.66)
+	c:add(button("Simple mode (just the announcer)", function() ui.setMode("classic") end), 0.66)
 	c:add(button("Stats", function() ui.show("stats") end), 0.33)
 	c:add(button("Patch notes", function() ui.show("news") end), 0.33)
 	cards[#cards + 1] = c
@@ -3843,20 +3845,20 @@ local function bulletLines(b, lines)
 	end
 end
 
--- The first choice: Modern (everything; recommended) or Classic (just the announcer)
+-- The first choice: Full ("modern": everything; recommended) or Simple ("classic": just the announcer)
 STEPS[1] = {
 	title = "How do you want to play?",
 	subtitle = "Pick one to get going. You can switch any time in /sks.",
 	primary = "Next",
-	hint = "Modern is the recommended way to use Spicy Kill Streaks.",
+	hint = "Full is the recommended way to use Spicy Kill Streaks.",
 	build = function(page)
 		local cards = cardRow(page, 2, 0, 250, 410)
 		local info = {
-			{ key = "modern", sample = "MODERN", sampleColor = COLORS.accent, badge = "|cffffd100Recommended|r",
+			{ key = "modern", sample = "FULL", sampleColor = COLORS.accent, badge = "|cffffd100Recommended|r",
 				bullets = { "Announcer for killing blows, kill streaks and deaths", "Multiple effects options",
 					"Kudos - react to friends' victories or failures", "Kill On Sight, Nemesis and Guild Wars",
 					"Monthly guild scoreboard", "Share your kills with your party, guild and friends" } },
-			{ key = "classic", sample = "CLASSIC", sampleColor = { 0.85, 0.80, 0.75 },
+			{ key = "classic", sample = "SIMPLE", sampleColor = { 0.85, 0.80, 0.75 },
 				bullets = { "Announcer for killing blows, streaks and deaths", "Voices and combat text options",
 					"Simplified settings" } },
 		}
@@ -4160,8 +4162,8 @@ STEPS[6] = {
 			local info = ui.mode() == "classic" and {
 				{ title = "Settings", desc = "All of the announcer's settings, on one page", sample = "/sks", sampleColor = COLORS.gold },
 				{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
-				{ title = "Want more?", desc = "Switch to Modern any time in /sks for Kudos, the KOS list and more",
-					sample = "Modern", sampleColor = COLORS.accent },
+				{ title = "Want more?", desc = "Switch to Full any time in /sks for Kudos, the KOS list and more",
+					sample = "Full", sampleColor = COLORS.accent },
 			} or {
 				{ title = "Settings", desc = "Everything, with a live preview", sample = "/sks", sampleColor = COLORS.gold },
 				{ title = "Need quiet?", desc = "Sounds off for 30 minutes", sample = "/sks snooze", sampleColor = COLORS.gold },
