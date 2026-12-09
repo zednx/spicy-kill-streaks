@@ -1108,7 +1108,16 @@ step("Classic WoW theme: the setup, What's new, Assists, match summary and war r
   ms:Hide()
   local wr = ns.ui.warRecap({ name = "Bad Company", at = 0, ended = 0, members = {} })
   assert(dialog(wr), "war recap not in the dialog look")
-  wr:Hide()
+  -- a new theme shows at once: what's open is built again in it (picks kept)
+  local an2 = ns.ui.openAssistsNews()
+  an2.pick.set, an2.pick.world = "blaster", true
+  ns.ui.setTheme("spicy")
+  local wr2 = rawget(_G, "SpicyKillStreaksWarRecap")
+  assert(wr2 ~= wr and wr2.__shown and not wr.__shown and not dialog(wr2), "war recap not rebuilt at once")
+  local an3 = ns.ui.assistsNews
+  assert(an3 ~= an2 and an3.__shown and not dialog(an3), "Assists popup not rebuilt at once")
+  assert(an3.pick.set == "blaster" and an3.pick.world, "Assists picks lost")
+  an3:Hide() wr2:Hide()
   ns.ui.setTheme(was or "spicy")
 end)
 step("Assists: picking another sound starts Play from level 1 again", function()
@@ -2876,6 +2885,16 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   SlashCmdList.SPICYKILLSTREAKS("")
   InCombatLockdown = oldCombat
   assert(open == nil and rawget(_G, "SpicyKillStreaksWindow").__shown, "in combat, /sks should open the window")
+  P.theme = nil
+  -- picking a theme shows at once: Classic WoW moves the window's page to WoW's Options, Spicy back
+  ns.ui.open("kos")
+  ns.ui.setTheme("classic")
+  runTimers()
+  assert(open and open ~= cats[1].frame, "Classic WoW didn't move the KOS page to WoW's Options")
+  assert(not rawget(_G, "SpicyKillStreaksWindow").__shown, "the window should close for Classic WoW")
+  ns.ui.setTheme("spicy")
+  runTimers()
+  assert(rawget(_G, "SpicyKillStreaksWindow").__shown and ns.ui.current == "kos", "Spicy didn't bring the window back on the KOS page")
   P.theme = nil
   Settings = nil
 end)

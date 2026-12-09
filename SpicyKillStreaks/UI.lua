@@ -967,7 +967,11 @@ end
 -- AddOns, see ui.openPreferred, and the Kudos and help cards take WoW's tooltip look, Kudos.lua).
 -- Not the same thing as Classic *mode* (ui.mode: fewer features).
 function ui.theme() return P().theme == "classic" and "classic" or "spicy" end
-function ui.setTheme(theme) P().theme = theme == "classic" and "classic" or nil end
+function ui.setTheme(theme)
+	local before = ui.theme()
+	P().theme = theme == "classic" and "classic" or nil
+	if ui.theme() ~= before and ui.applyTheme then ui.applyTheme() end
+end
 local function themeChoice()
 	return segmented(nil, { { "spicy", "Spicy" }, { "classic", "Classic WoW" } }, ui.theme, ui.setTheme, function(key)
 		if key == "classic" then
@@ -2341,6 +2345,7 @@ function ui.warRecap(h)
 	if not h then return end
 	if recap then recap:Hide() end
 	recap = inLook(ui.theme() == "classic", buildWarRecap, h)
+	recap.h, recap.look = h, ui.theme()
 	recap:Show()
 	return recap
 end
@@ -4189,8 +4194,8 @@ STEPS[9] = {
 			for i, b in ipairs(cards) do
 				local v = info[i]
 				local function pick()
-					ui.setTheme(v.key)
-					if setup.look ~= ui.theme() then ui.reskinSetup() else setup.refresh() end
+					ui.setTheme(v.key) -- (a new look builds the setup again in it: ui.applyTheme)
+					setup.refresh()
 				end
 				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor, keepFont = true,
 					sampleSize = v.key == "spicy" and 40 or 30, sampleFont = v.font }, ui.theme() == v.key)
@@ -5212,6 +5217,52 @@ function ui.matchSummary(match)
 	f.shareGuild:SetShown(core().inGuild())
 	layoutSummary(f, rows)
 	f:Show()
+end
+
+-- A new theme shows at once: whatever is open is built again in the new look, where it was, and the
+-- settings move between our window and WoW's Options > AddOns, on the same page
+function ui.applyTheme()
+	local look = ui.theme()
+	local function keepSpot(old, new)
+		if not (old and new) or old == new then return end
+		local point = { pcall(old.GetPoint, old) }
+		if point[1] and point[2] then
+			new:ClearAllPoints()
+			new:SetPoint(point[2], UIParent, point[4] or point[2], point[5] or 0, point[6] or 0)
+		end
+	end
+	if setup and setup:IsShown() and setup.look ~= look then ui.reskinSetup() end
+	if whatsNew and whatsNew:IsShown() and whatsNew.look ~= look then
+		local old = whatsNew
+		keepSpot(old, ui.openWhatsNew())
+	end
+	local an = ui.assistsNews
+	if an and an:IsShown() and an.look ~= look then
+		local picked = an.pick
+		an:Hide()
+		local new = ui.openAssistsNews()
+		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked)
+		new.refresh()
+		keepSpot(an, new)
+	end
+	if summary and summary:IsShown() and summary.look ~= look and summary.match then
+		local old = summary
+		ui.matchSummary(old.match)
+		keepSpot(old, summary)
+	end
+	if recap and recap:IsShown() and recap.look ~= look and recap.h then
+		local old = recap
+		keepSpot(old, ui.warRecap(old.h))
+	end
+	-- the settings: Classic WoW opens WoW's Options (out of combat), Spicy our window. Done just after
+	-- the click that changed it, so the page that has the switch finishes with it first.
+	local page = ui.current
+	local inWindow, inOptions = win and win:IsShown(), ui.inSettingsPanel()
+	if (look == "classic" and inWindow) or (look ~= "classic" and inOptions) then
+		C_Timer.After(0, function()
+			if look == "classic" then ui.openPreferred(page) else ui.open(page) end
+		end)
+	end
 end
 
 function ui.updateMinimap()
