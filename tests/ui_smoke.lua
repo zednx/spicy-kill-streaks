@@ -1075,6 +1075,39 @@ for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friend
     ns.ui.open()
   end)
 end
+step("Assists: picking another sound starts Play from level 1 again", function()
+  local P, sp = ns.core.db().profile, ns.core.special
+  local savedTheme, savedSet, savedPSF = P.theme, P.assistset, PlaySoundFile
+  P.theme, P.assistset = "spicy", "blaster"
+  local played = {}
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  sp.assistPlay = { at = GetTime(), level = 3, stack = 1 } -- (three clicks into Blaster)
+  local before = #ALLFRAMES
+  ns.ui.open("announcer")
+  ns.ui.show("announcer", true)
+  local box
+  for i = before + 1, #ALLFRAMES do
+    local f = ALLFRAMES[i]
+    if f.__scripts.OnClick then
+      for _, fs in ipairs(FONTSTRINGS) do if fs.__parent == f and fs.__text == "Blaster" then box = f end end
+    end
+  end
+  assert(box, "no Assist sound dropdown showing Blaster (page: " .. tostring(ns.ui.current) .. ")")
+  box.__scripts.OnClick(box, "LeftButton")
+  local list = rawget(_G, "SpicyKillStreaksDropdown")
+  local picked = false
+  for _, row in ipairs(list.rows) do
+    for _, fs in ipairs(FONTSTRINGS) do
+      if fs.__parent == row and fs.__text == "Synth" then row.__scripts.OnClick(row); picked = true break end
+    end
+    if picked then break end
+  end
+  assert(picked and P.assistset == "synth", "couldn't pick Synth: " .. tostring(P.assistset))
+  sp.assistPreview(); runTimers()
+  assert(played[#played]:find("synth\\1%.ogg$"), "after a new sound Play didn't start at 1: " .. tostring(played[#played]))
+  PlaySoundFile, P.theme, P.assistset = savedPSF, savedTheme, savedSet
+  sp.assistPlay = nil
+end)
 step("resize handle lays the page out again", function()
   local win = rawget(_G, "SpicyKillStreaksWindow")
   local grip

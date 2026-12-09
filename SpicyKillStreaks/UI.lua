@@ -1440,6 +1440,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 		local list, order = ns.stingers.choices()
 		c:more(dropdown("Assist sound", list, order, function() return P().assistset or "stars" end, function(v)
 			P().assistset = v
+			ns.core.special.assistPlay = nil -- (Play starts this set from level 1)
 			ns.stingers.play(v, 1, true)
 		end), 0.7)
 		-- Play: one assist, as it comes in game; click again to climb a level
