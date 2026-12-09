@@ -22,6 +22,7 @@ ns.patchNotes = {
 		fixed = {
 			{ "Battlegrounds", "Killing blows the addon couldn't see (like your pet's) count for challenges at match end" },
 			{ "Callouts", "The Custom button did nothing: gone. A mix of your own shows under the two choices" },
+			{ "Home", "Run the setup again works from WoW's Options > AddOns" },
 		},
 	},
 	{

@@ -2943,6 +2943,20 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   ns.ui.setTheme("spicy")
   runTimers()
   assert(rawget(_G, "SpicyKillStreaksWindow").__shown and ns.ui.current == "kos", "Spicy didn't bring the window back on the KOS page")
+  -- Run the setup again from Home in WoW's Options, with the window never opened this session
+  ns.ui.reset()
+  Settings.OpenToCategory(cats[1].id); runTimers()
+  local run
+  for i = #FONTSTRINGS, 1, -1 do
+    local fs = FONTSTRINGS[i]
+    if fs.__text == "Run the setup again" and fs.__parent and fs.__parent.__scripts.OnClick then run = fs.__parent break end
+  end
+  assert(run, "no Run the setup again on Home in WoW's Options")
+  local setupFrame = rawget(_G, "SpicyKillStreaksSetup")
+  if setupFrame then setupFrame:Hide() end
+  run.__scripts.OnClick(run)
+  assert(rawget(_G, "SpicyKillStreaksSetup").__shown, "Run the setup again didn't open the setup from WoW's Options")
+  rawget(_G, "SpicyKillStreaksSetup"):Hide()
   P.theme = "spicy"
   Settings = nil
 end)

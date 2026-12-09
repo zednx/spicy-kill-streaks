@@ -2830,7 +2830,7 @@ sections[#sections + 1] = { id = "about", label = "About", hint = "Who made it, 
 		db().global.minimap.hide = not v
 		ui.updateMinimap()
 	end), 1)
-	c:add(button("Run the setup again", function() win:Hide() ui.openSetup() end, "primary"), 0.33)
+	c:add(button("Run the setup again", function() ui.openSetup() end, "primary"), 0.33)
 	c:add(button("Simple mode (just the announcer)", function() ui.setMode("classic") end), 0.66)
 	c:add(button("Stats", function() ui.show("stats") end), 0.33)
 	c:add(button("Patch notes", function() ui.show("news") end), 0.33)
@@ -4375,7 +4375,9 @@ end
 function ui.openSetup(atSharing)
 	if setup and setup.look ~= ui.theme() then setup:Hide() setup = nil end
 	if not setup then newSetup() end
+	-- (one place at a time: the window, or WoW's Options when the page is showing there)
 	if win then win:Hide() end
+	if ui.inSettingsPanel() and SettingsPanel then pcall(HideUIPanel, SettingsPanel) end
 	setup:Show()
 	ui.setupStep(atSharing and SHARING_STEP or 1)
 end
