@@ -1180,6 +1180,8 @@ local DEMO_FOR = {
 		["Got ganked"] = { text = "You got ganked by Orcbro (60).", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Pancake"] = { text = "You just PANCAKED from falling or drowning.", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Flag captures"] = { text = "FLAG CAPTURED!", level = 5, small = "Warsong Gulch" },
+		["Takedowns"] = { text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
+		["Takedown sound"] = { text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
 		["Kill sounds"] = SAMPLES[2],
 	},
 	sound = { ["Multikills in"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!" } },
@@ -1434,8 +1436,10 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 			P().takedownsound = v
 			if v ~= "none" then sp.playTakedown(v, true) end
 		end), 0.7)
+		-- Play: the real thing on screen, with its sound
 		c:more(button("Play", function()
 			if (P().takedownsound or "chime") ~= "none" then sp.playTakedown(P().takedownsound or "chime", true) end
+			sp.takedownPreview()
 		end), 0.3)
 	end
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)

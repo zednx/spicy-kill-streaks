@@ -2736,6 +2736,20 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   runTimers()
   dl.setEnabled(false)
 end)
+step("Takedown: a live preview on hover, and Play shows it in game", function()
+  local P = ns.core.db().profile
+  P.doscreen = true
+  clearShown()
+  ns.preview.sample({ text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" })
+  local seen = false
+  for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then seen = true end end
+  assert(seen, "no TAKEDOWN! in the live preview")
+  clearShown()
+  ns.core.special.takedownPreview()
+  seen = false
+  for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then seen = true end end
+  assert(seen, "Play didn't show TAKEDOWN!")
+end)
 step("match end: killing blows the addon couldn't see (a pet's) top up kill challenges, quietly", function()
   local sp = ns.core.special
   local savedFeat = sp.feat

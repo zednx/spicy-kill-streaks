@@ -21,6 +21,7 @@ local CONFETTI = { { 1, 0.25, 0.25 }, { 1, 0.75, 0.2 }, { 0.3, 0.9, 0.4 }, { 0.3
 local STYLES = { -- as the game's: size, how big it starts (punch)
 	kill = { size = 26, punch = 2.2 }, rank = { size = 36, punch = 3.0 }, multi = { size = 42, punch = 3.2, pulse = true },
 	death = { size = 26, punch = 1 }, other = { size = 20, punch = 1.6 },
+	takedown = { size = 28, punch = 2.0 },
 }
 local MULTI_COLOR, OTHER_COLOR, DEATH_COLOR = { 1, 0.85, 0.2 }, { 0.55, 0.8, 1 }, { 1, 0.3, 0.3 }
 
@@ -563,7 +564,7 @@ function preview.sample(s, fx)
 		subColor = taunt and { 1, 1, 1 } or nil, size = s.size })
 	-- sparkles and flash as the game does them
 	if cfg.sparkles then
-		local factor = (kind == "multi" and 1.4) or (kind == "other" and 0.25) or (0.8 + 0.1 * (level or 1))
+		local factor = (kind == "multi" and 1.4) or ((kind == "other" or kind == "takedown") and 0.25) or (0.8 + 0.1 * (level or 1))
 		preview.sparkles(color, cfg.count * factor * 0.6, kind == "multi" or kind == "rank")
 	end
 	if cfg.flash and (kind == "multi" or (kind == "rank" and (level or 1) >= 3)) then preview.flash(color) end

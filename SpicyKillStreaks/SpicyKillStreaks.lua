@@ -3768,6 +3768,13 @@ function SPECIAL.checkTakedown(lost)
 	SPECIAL.takedown(lost.name)
 end
 
+-- The settings' Play button: the callout and sparkles as they come in a battleground (the sound
+-- is played by the button)
+function SPECIAL.takedownPreview()
+	showText("TAKEDOWN!", "takedown")
+	celebrate("other")
+end
+
 function SPECIAL.takedown(name)
 	if db.profile.doscreen then showText("TAKEDOWN!", "takedown") end
 	if db.profile.takedownsound ~= "none" then SPECIAL.playTakedown(db.profile.takedownsound) end
