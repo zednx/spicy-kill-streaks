@@ -1,7 +1,7 @@
 -- tools/preview/scene.lua: loads the addon in the smoke test's fake WoW (tests/ui_smoke.lua),
 -- opens one screen, and writes everything drawn to a JSON scene for tools/preview/render.js.
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
--- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew,
+-- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew, assists,
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
@@ -98,6 +98,13 @@ function PREVIEW.run(env)
 		ui.setupStep(tonumber(name) or 1)
 	elseif kind == "whatsnew" then
 		ui.openWhatsNew()
+	elseif kind == "assists" then
+		-- (the demo's third assist on the stage, Blaster picked)
+		local f = ui.openAssistsNews()
+		f.pick.set = "blaster"
+		f.refresh()
+		ns.preview.attach(f.stage)
+		ns.preview.sample({ text = "ASSIST x3!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Another one, within 30 seconds" })
 	elseif kind == "recap" then
 		ui.warRecap({ name = "Bad Company", at = time() - 4 * 86400, ended = time(), ours = 100, why = "kill goal reached",
 			target = 100, people = 14, me = "Cora Nado", myPlace = 3, myKills = 22, myPoints = 260, myScoville = 860,

@@ -10,7 +10,8 @@ ns.patchNotes = {
 		new = {
 			{ "Assists", "ASSIST! when an enemy you fought dies to a teammate or your pet, in battlegrounds and arenas" },
 			{ "Assists", "Each assist in a row plays the next sound up: Stars, Synth, Inferno or Blaster" },
-			{ "Assists", "Also in world PvP if you like (off by default)" },
+			{ "Assists", "Off until you turn them on: a popup after the update shows them off, with a preview" },
+			{ "Assists", "Battlegrounds and arenas, world PvP, or both" },
 			{ "Kudos", "Stacking sound: a stinger set that climbs with each kudos, instead of loot toasts" },
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
 		},

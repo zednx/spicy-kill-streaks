@@ -93,7 +93,8 @@ local defaults = {
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
 		doflagsounds = true,     -- announcer lines for flags taken, dropped, returned and captured
 		dobgguess = true,        -- battlegrounds: count hidden killing blows that look like ours (see SPECIAL.hiddenKill)
-		doassist = true,         -- battlegrounds and arenas: "ASSIST!" when an enemy we fought dies and the killing blow isn't ours
+		doassist = false,        -- battlegrounds and arenas: "ASSIST!" when an enemy we fought dies and the killing blow isn't ours
+		                         -- (off until turned on: the Assists popup after the update, or the Callouts page)
 		doassistworld = false,   -- the same in world PvP (outside instances)
 		assistset = "stars",     -- its stinger set (Stingers.lua), a level up for each assist in a row; or "none"
 		dozonechange = false,
@@ -4699,20 +4700,48 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		end)
 	end
 	-- After an update: a short note in chat with what's new (a new install doesn't need it)
+	local ui = SPECIAL.ns.ui
 	if db.global.notesSeen ~= VERSION then
 		if db.global.setup1Done then
 			-- From 1.x to 2.0: the What's new window, once (UI.lua); otherwise a few lines in chat
 			local before = tonumber(strmatch(db.global.notesSeen or "1", "^(%d+)")) or 1
 			local now = tonumber(strmatch(VERSION, "^(%d+)")) or 1
-			local ui = SPECIAL.ns.ui
 			if before < 2 and now >= 2 and ui and ui.openWhatsNew then
+				SPECIAL.whatsNewThisSession = true
 				C_Timer.After(4, function() pcall(ui.openWhatsNew) end)
 			else
 				for _, line in ipairs(SPECIAL.whatsNew(db.global.notesSeen)) do chat(line) end
 			end
+			-- Updated from before Assists: offer them (once; a new install doesn't get it)
+			if db.global.assistsOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.ASSISTS_SINCE) then
+				db.global.assistsOffer = "pending"
+			end
 		end
 		db.global.notesSeen = VERSION
 	end
+	-- (not in the session of the big What's new window: next login then)
+	if db.global.assistsOffer == "pending" and not SPECIAL.whatsNewThisSession and not SPECIAL.assistsOfferQueued and ui and ui.openAssistsNews then
+		SPECIAL.assistsOfferQueued = true
+		C_Timer.After(5, function()
+			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
+			db.global.assistsOffer = "shown"
+			pcall(ui.openAssistsNews)
+		end)
+	end
+end
+
+-- Is version a (like "2.6.1") older than b?
+SPECIAL.ASSISTS_SINCE = "2.7.0"
+function SPECIAL.versionBefore(a, b)
+	local function parts(v)
+		local x, y, z = strmatch(tostring(v or ""), "^(%d+)%.?(%d*)%.?(%d*)")
+		return tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0
+	end
+	local a1, a2, a3 = parts(a)
+	local b1, b2, b3 = parts(b)
+	if a1 ~= b1 then return a1 < b1 end
+	if a2 ~= b2 then return a2 < b2 end
+	return a3 < b3
 end
 
 -- The update note: the new features in every version since the one we last saw (PatchNotes.lua),

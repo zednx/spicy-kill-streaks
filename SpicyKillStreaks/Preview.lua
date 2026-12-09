@@ -644,7 +644,14 @@ function preview.playNow(what, fx)
 			preview.FX and preview.FX[level])
 	elseif DEMOS[what] then
 		DEMOS[what]()
+	elseif type(what) == "function" then
+		what()
 	end
+end
+
+-- What Replay plays on this stage (a function: a moment played some other way, such as the Assists popup's climb)
+function preview.setReplay(what)
+	current = { what = what }
 end
 
 function preview.replay()

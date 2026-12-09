@@ -4335,6 +4335,186 @@ function ui.openWhatsNew()
 	return f
 end
 
+-- The Assists popup (once, after updating to 2.7.0 or later from an older version): what an assist
+-- is, a live preview, a pick of stinger set and where it plays. Assists stay off unless turned on here
+-- (or on the Callouts page).
+ui.ASSIST_SETS = { -- the sets shown here, with their callout colour and a line each
+	{ key = "stars", color = { 1, 0.85, 0.35 }, desc = "Bright and sparkly" },
+	{ key = "synth", color = { 0.55, 0.8, 1 }, desc = "Short, punchy power chords" },
+	{ key = "inferno", color = { 1, 0.45, 0.2 }, desc = "A heavy explosion and growl" },
+	{ key = "blaster", color = { 0.75, 0.5, 1 }, desc = "A laser shot with a big boom" },
+}
+function ui.openAssistsNews()
+	if ui.assistsNews then ui.assistsNews:Show() ui.assistsNews.refresh() ui.assistsNews.demo() return ui.assistsNews end
+	local H = 700
+	local f = CreateFrame("Frame", "SpicyKillStreaksAssistsNews", UIParent, "BackdropTemplate")
+	ui.assistsNews = f
+	f:SetSize(SETUP_W, H)
+	f:SetPoint("CENTER")
+	f:SetFrameStrata("HIGH")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	paint(f, COLORS.bg, 0.98)
+	tinsert(UISpecialFrames, "SpicyKillStreaksAssistsNews")
+	-- the banner, as in What's new
+	local bannerH = 110
+	local banner = f:CreateTexture(nil, "BORDER")
+	banner:SetPoint("TOPLEFT", 1, -1)
+	banner:SetPoint("TOPRIGHT", -1, -1)
+	banner:SetHeight(bannerH)
+	gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
+	local line = f:CreateTexture(nil, "ARTWORK")
+	line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
+	line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
+	line:SetHeight(2)
+	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
+	local chilli = f:CreateTexture(nil, "ARTWORK")
+	chilli:SetTexture(core().MEDIA .. "Chilli")
+	chilli:SetSize(76, 76)
+	chilli:SetPoint("TOPLEFT", 40, -17)
+	local name = f:CreateFontString(nil, "OVERLAY")
+	font(name, 46, "OUTLINE", fontInfo("bangers"))
+	name:SetPoint("LEFT", chilli, "RIGHT", 18, 8)
+	name:SetText("NEW: |cff8ccdffASSISTS|r")
+	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 2, -2)
+	tagline:SetTextColor(0.85, 0.80, 0.75)
+	tagline:SetText("Your share of the kill, even when the killing blow isn't yours.")
+	local close = makeClose(f, function() f:Hide() end)
+	close:SetPoint("TOPRIGHT", -8, -8)
+
+	local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	intro:SetPoint("TOP", f, "TOP", 0, -(bannerH + 20))
+	intro:SetWidth(SETUP_W - 120)
+	intro:SetJustifyH("CENTER")
+	intro:SetText("When an enemy you were fighting dies to a teammate or your pet, you get an |cff8ccdffASSIST!|r "
+		.. "and a sound. Each one in a row climbs a level: |cff8ccdffASSIST x2!|r, |cff8ccdffx3!|r and up, with the next sound up.")
+
+	-- the live preview
+	local stage = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	stage:SetSize(560, 140)
+	stage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 66))
+	paint(stage, { 0.05, 0.065, 0.06 }, 1)
+	local attached = ns.preview and ns.preview.attach(stage)
+	f.stage = stage
+
+	-- what we'll turn on: picked here, saved by the button
+	local pick = { set = (P().assistset ~= "none" and P().assistset) or "stars", bg = true, world = false }
+	local found = false
+	for _, v in ipairs(ui.ASSIST_SETS) do if v.key == pick.set then found = true end end
+	if not found then pick.set = "stars" end
+	f.pick = pick
+
+	-- Five assists in a row on the stage, with the picked set's sounds (a newer demo stops an older one)
+	local demoRun = 0
+	function f.demo()
+		demoRun = demoRun + 1
+		local mine, set = demoRun, pick.set
+		if attached then
+			ns.preview.attach(stage)
+			ns.preview.setReplay(function() f.demo() end)
+		end
+		for level = 1, 5 do
+			C_Timer.After((level - 1) * (ns.stingers and ns.stingers.LADDER_GAP or 1.1), function()
+				if mine ~= demoRun or not f:IsShown() then return end
+				if attached then
+					ns.preview.attach(stage) -- (back to this stage, if the settings used theirs since)
+					ns.preview.sample({ text = S().assistText(level), kind = "assist", color = { 0.55, 0.8, 1 },
+						small = level == 1 and "Mage died to a teammate" or "Another one, within 30 seconds" })
+				end
+				if ns.stingers then ns.stingers.play(set, level, true) end
+			end)
+		end
+	end
+	f:HookScript("OnHide", function() demoRun = demoRun + 1 end)
+
+	local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	heading:SetPoint("TOP", stage, "BOTTOM", 0, -18)
+	heading:SetText("PICK A SOUND  |cff9a8f86(click to hear it climb)|r")
+
+	-- the sets: four cards across
+	local gap, cw, chh = 14, 190, 96
+	local total = cw * #ui.ASSIST_SETS + gap * (#ui.ASSIST_SETS - 1)
+	local setCards = {}
+	for i, v in ipairs(ui.ASSIST_SETS) do
+		local b = makeCard(f)
+		b:SetSize(cw, chh)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - total) / 2 + (i - 1) * (cw + gap), -(bannerH + 250))
+		b:SetScript("OnClick", function()
+			pick.set = v.key
+			f.refresh()
+			f.demo()
+		end)
+		setCards[i] = b
+	end
+
+	-- where: two switch cards
+	local where = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	where:SetPoint("TOP", f, "TOP", 0, -(bannerH + 362))
+	where:SetText("WHERE")
+	local wcw, wch = 300, 76
+	local wtotal = wcw * 2 + gap
+	local whereInfo = {
+		{ key = "bg", title = "Battlegrounds and arenas", desc = "Where most assists happen" },
+		{ key = "world", title = "World PvP", desc = "Outside instances too" },
+	}
+	local whereCards = {}
+	for i, w in ipairs(whereInfo) do
+		local b = makeCard(f)
+		b:SetSize(wcw, wch)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 386))
+		b:SetScript("OnClick", function()
+			pick[w.key] = not pick[w.key]
+			f.refresh()
+		end)
+		whereCards[i] = b
+	end
+
+	function f.refresh()
+		for i, v in ipairs(ui.ASSIST_SETS) do
+			setCard(setCards[i], { sample = strupper(ns.stingers and ns.stingers.label(v.key) or v.key), sampleColor = v.color,
+				sampleSize = 30, sampleFont = fontInfo("bangers"), title = "", desc = v.desc,
+				badge = v.key == "stars" and "|cffffd100Default|r" or nil }, pick.set == v.key)
+			setCards[i].desc:ClearAllPoints()
+			setCards[i].desc:SetPoint("TOP", setCards[i].sample, "BOTTOM", 0, -12)
+		end
+		for i, w in ipairs(whereInfo) do
+			local b = whereCards[i]
+			setCard(b, { title = w.title, desc = w.desc }, pick[w.key])
+			b.title:ClearAllPoints()
+			b.title:SetPoint("TOP", b, "TOP", 0, -16)
+			b.desc:ClearAllPoints()
+			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
+		end
+		f.turnOn:SetEnabled(pick.bg or pick.world)
+		f.turnOn:SetAlpha((pick.bg or pick.world) and 1 or 0.5)
+	end
+
+	-- Turn on (with the picks), or leave them off
+	f.turnOn = makeButton(f, "Turn on assists", function()
+		local p = P()
+		p.doassist, p.doassistworld, p.assistset = pick.bg and true or false, pick.world and true or false, pick.set
+		f:Hide()
+		core().chat("Assists are on (" .. (ns.stingers and ns.stingers.label(pick.set) or pick.set)
+			.. "). Change them any time: |cffffd100/sks|r > Callouts > Assists.")
+	end, "primary", 260, 42)
+	f.turnOn:SetPoint("BOTTOM", 0, 34)
+	local no = makeButton(f, "No thanks", function()
+		f:Hide()
+		core().chat("Assists stay off. Turn them on any time: |cffffd100/sks|r > Callouts > Assists.")
+	end, "ghost", 120, 32)
+	no:SetPoint("LEFT", f.turnOn, "RIGHT", 18, 0)
+	f.refresh()
+	f:Show()
+	f.demo()
+	return f
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Minimap button
 -- ---------------------------------------------------------------------------------------------

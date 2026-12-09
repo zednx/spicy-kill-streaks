@@ -392,6 +392,76 @@ step("an update says where the patch notes are, once", function()
   ns.patchNotes = saved
   assert(#lines == 1 and lines[1]:find("(fixes)", 1, true), table.concat(lines, " / "))
 end)
+step("Assists: off by default, offered once in a popup after an update (preview, sound pick, where)", function()
+  local g, P = ns.core.db().global, ns.core.db().profile
+  assert(ns.core.defaults.profile.doassist == false and ns.core.defaults.profile.doassistworld == false, "assists should be off by default")
+  local sp = ns.core.special
+  assert(sp.versionBefore("2.6.1", "2.7.0") and sp.versionBefore("1.8.3", "2.7.0") and not sp.versionBefore("2.7.0", "2.7.0")
+    and not sp.versionBefore("2.10.0", "2.7.0") and sp.versionBefore(nil, "2.7.0"), "versionBefore")
+  local function popup() return rawget(_G, "SpicyKillStreaksAssistsNews") end
+  local function find(textValue)
+    for _, fs in ipairs(FONTSTRINGS) do
+      if fs.__text == textValue and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+    end
+  end
+  -- the 1.x -> 2.x What's new window came up in the step before: the popup waits for the next login
+  assert(g.assistsOffer == "pending", "updating from 1.x didn't leave the assists popup pending: " .. tostring(g.assistsOffer))
+  assert(not (popup() and popup().__shown), "the assists popup opened on top of What's new")
+  local w = rawget(_G, "SpicyKillStreaksWhatsNew")
+  if w then w:Hide() end
+  sp.assistsOfferQueued, sp.whatsNewThisSession = false, nil -- (a new session)
+  P.doassist, P.doassistworld, P.assistset = false, false, "stars"
+  local played = {}
+  local savedPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  runTimers(); runTimers() -- (the popup opens from a timer, and its demo runs on timers)
+  local f = popup()
+  assert(f and f.__shown and g.assistsOffer == "shown", "no assists popup at the next login")
+  -- it demos Stars climbing; a card picks a set and plays its climb on the stage
+  local function levels(set)
+    local out = {}
+    for _, p in ipairs(played) do local l = p:match("Stingers\\" .. set .. "\\(%d)%.ogg$") if l then out[#out + 1] = l end end
+    return table.concat(out)
+  end
+  assert(levels("stars") == "12345", "the popup's demo didn't climb Stars: " .. levels("stars"))
+  local blaster = find("BLASTER")
+  assert(blaster, "no Blaster card")
+  blaster.__scripts.OnClick(blaster); runTimers()
+  assert(levels("blaster") == "12345", "picking Blaster didn't play its climb: " .. levels("blaster"))
+  assert(f.pick.set == "blaster")
+  local seen = false
+  for _, fs in ipairs(FONTSTRINGS) do if fs.__text == "ASSIST x5!" then seen = true end end
+  assert(seen, "the stage didn't show the climb")
+  -- where: battlegrounds on, world off at first; a click flips world on
+  assert(f.pick.bg and not f.pick.world)
+  local world = find("World PvP")
+  world.__scripts.OnClick(world)
+  assert(f.pick.world, "World PvP card didn't switch on")
+  -- nothing saved until the button
+  assert(P.doassist == false and P.assistset == "stars", "the popup changed settings before Turn on")
+  local on = find("Turn on assists")
+  on.__scripts.OnClick(on)
+  assert(P.doassist and P.doassistworld and P.assistset == "blaster", "Turn on didn't save the picks")
+  assert(not f.__shown, "the popup didn't close")
+  -- only once
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  assert(not f.__shown, "the assists popup came back")
+  -- No thanks leaves them off
+  P.doassist, P.doassistworld = false, false
+  ns.ui.openAssistsNews()
+  local no = find("No thanks")
+  no.__scripts.OnClick(no)
+  assert(P.doassist == false and not f.__shown, "No thanks turned assists on")
+  -- a new install never sees it
+  local savedSeen, savedDone = g.notesSeen, g.setup1Done
+  g.notesSeen, g.setup1Done, g.assistsOffer = nil, false, nil
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  assert(g.assistsOffer == nil and not f.__shown, "a new install got the assists popup")
+  g.notesSeen, g.setup1Done, g.assistsOffer = savedSeen, savedDone, "shown"
+  PlaySoundFile = savedPSF
+  P.doassist, P.doassistworld, P.assistset = false, false, "stars"
+end)
 step("Show in game matches the chosen sample", function()
   ns.ui.open(); ns.ui.show("screen")
   local P = ns.core.db().profile
