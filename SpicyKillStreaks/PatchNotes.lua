@@ -9,6 +9,7 @@ ns.patchNotes = {
 		summary = "Big moments cascade in instead of piling up.",
 		new = {
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
+			{ "Battlegrounds", "TAKEDOWN! when an enemy you fought dies to a teammate or your pet" },
 		},
 		fixed = {
 			{ "Battlegrounds", "Killing blows the addon couldn't see (like your pet's) count for challenges at match end" },

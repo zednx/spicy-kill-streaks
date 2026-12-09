@@ -93,6 +93,8 @@ local defaults = {
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
 		doflagsounds = true,     -- announcer lines for flags taken, dropped, returned and captured
 		dobgguess = true,        -- battlegrounds: count hidden killing blows that look like ours (see SPECIAL.hiddenKill)
+		dotakedown = true,       -- battlegrounds: "TAKEDOWN!" when an enemy we fought dies and the killing blow isn't ours
+		takedownsound = "chime", -- its sound (SPECIAL.TAKEDOWN_SOUNDS), or "none"
 		dozonechange = false,
 		-- sound
 		dosound = true,
@@ -1093,7 +1095,9 @@ local TEXT_STYLES = {
 	kudos = { size = 18, punch = 1.3, life = 2.2 }, -- a kudos a friend sent us: visible, not spicy
 	done = { size = 34, punch = 2.6, life = 3.0 },  -- CHALLENGE COMPLETE! (green)
 	note = { size = 15, punch = 1.2, life = 2.8 },  -- a small line in blue: a friend finished a challenge
+	takedown = { size = 28, punch = 2.0, life = 2.4 }, -- TAKEDOWN! (steel blue): an enemy we fought died, not our killing blow
 }
+SPECIAL.TAKEDOWN_COLOR = { 0.55, 0.8, 1 }
 SPECIAL.DONE_COLOR = { 0.35, 1, 0.48 }
 SPECIAL.KUDOS_COLOR = { 1, 0.82, 0.3 }
 SPECIAL.TAUNT_COLOR = { 1, 1, 1 } -- a pack's taunt, white under the coloured callout
@@ -1140,7 +1144,7 @@ local function fancyText(text, kind, level)
 	if kind == "rank" or kind == "kill" or kind == "taunt" then level = SPECIAL.LEVEL[level] or level end
 	local color = (kind == "multi" and MULTI_COLOR) or (kind == "death" and DEATH_COLOR)
 		or ((kind == "other" or kind == "note") and OTHER_COLOR) or (kind == "taunt" and SPECIAL.TAUNT_COLOR)
-		or (kind == "done" and SPECIAL.DONE_COLOR)
+		or (kind == "done" and SPECIAL.DONE_COLOR) or (kind == "takedown" and SPECIAL.TAKEDOWN_COLOR)
 		or RANK_COLORS[level or 1] or RANK_COLORS[1]
 	if kind == "kudos" then style, color = SPECIAL.kudosStyle(level) end
 	local size = style.size * fxConfig().scale
@@ -3709,12 +3713,65 @@ function SPECIAL.noteTargetLost()
 	SPECIAL.lastTargetClear = SPECIAL.targetLost
 	SPECIAL.targetAlive = nil
 	debugPrint("bg guess: our target", alive.name, "just disappeared")
+	local lost = SPECIAL.targetLost
+	C_Timer.After(SPECIAL.TAKEDOWN_WAIT, function() SPECIAL.checkTakedown(lost) end)
 	-- A killing blow may be waiting for this
 	local pending = SPECIAL.hiddenPending
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
 		SPECIAL.hiddenPending = nil
 		SPECIAL.hiddenKillCounts()
 	end
+end
+
+-- TAKEDOWN!: an enemy we were fighting died, and the killing blow wasn't one we could see as ours
+-- (a teammate's, or our pet's: the game never tells addons about a pet's). Our target disappeared,
+-- an honorable kill for us came around then (so it died, not stealthed or ran off), no killing
+-- blow of ours claimed it, and we're alive and in combat. A smaller callout and a sound of the
+-- game's; it counts for nothing.
+SPECIAL.TAKEDOWN_WAIT = 1.5   -- seconds after the target disappears: room for our killing blow and the honorable kill
+SPECIAL.TAKEDOWN_SOUNDS = {
+	{ key = "chime", label = "Chime", file = 4191882 }, -- sound/ui/content_tracking_objective_tracking_start
+	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
+	{ key = "pvp", label = "PvP update", kit = "IG_PVP_UPDATE" },
+	{ key = "coin", label = "Coins", kit = "LOOT_WINDOW_COIN_SOUND" },
+	{ key = "stinger", label = "Mission success", kit = "UI_GARRISON_COMMAND_TABLE_MISSION_SUCCESS_STINGER" },
+}
+function SPECIAL.playTakedown(key, forced)
+	if not forced and (not db.profile.dosound or SPECIAL.soundMuted()) then return end
+	local channel = db.profile.soundchannel or "Master"
+	for _, snd in ipairs(SPECIAL.TAKEDOWN_SOUNDS) do
+		if snd.key == key then
+			if snd.file then pcall(PlaySoundFile, snd.file, channel) end
+			local id = snd.kit and type(SOUNDKIT) == "table" and SOUNDKIT[snd.kit]
+			if type(id) == "number" then pcall(PlaySound, id, channel) end
+			return
+		end
+	end
+end
+
+function SPECIAL.checkTakedown(lost)
+	if not lost or lost.claimed or not db.profile.dotakedown or not (inBG or inArena) then return end
+	local hk = SPECIAL.lastHKAt
+	local ok, dead, fighting = pcall(function()
+		return UnitIsDeadOrGhost("player") and true or false, UnitAffectingCombat("player") and true or false
+	end)
+	if not ok or dead then return end
+	if not hk or hk < lost.at - 1 then
+		debugPrint("takedown: no -", lost.name, "disappeared with no honorable kill for us (stealth or out of range?)")
+		return
+	end
+	if not fighting then
+		debugPrint("takedown: no -", lost.name, "died but we're out of combat")
+		return
+	end
+	debugPrint("takedown:", lost.name, "died (honorable kill", string.format("%+.1fs", hk - lost.at) .. "), not our killing blow")
+	SPECIAL.takedown(lost.name)
+end
+
+function SPECIAL.takedown(name)
+	if db.profile.doscreen then showText("TAKEDOWN!", "takedown") end
+	if db.profile.takedownsound ~= "none" then SPECIAL.playTakedown(db.profile.takedownsound) end
+	celebrate("other")
 end
 
 -- Our target also disappears when WE die (the client clears it), and a teammate's hidden killing
@@ -3724,6 +3781,7 @@ function SPECIAL.hiddenKillCounts()
 	local lost = SPECIAL.targetLost
 	SPECIAL.targetLost = nil
 	if not lost then return end
+	lost.claimed = true -- (a killing blow of ours: no Takedown for it)
 	C_Timer.After(SPECIAL.CONFIRM_WAIT, function()
 		local ok, dead = pcall(UnitIsDeadOrGhost, "player")
 		if not ok or isSecret(dead) or dead then
@@ -3779,6 +3837,7 @@ end
 function events.PLAYER_PVP_KILLS_CHANGED(unit)
 	-- Also fires for our raid unit ("raid9") and for other players; only "player" is counted
 	if isSecret(unit) or (unit ~= nil and unit ~= "player") then return end
+	SPECIAL.lastHKAt = GetTime() -- (a Takedown waits for this)
 	-- An honorable kill: whatever we are waiting on was not a gank
 	for pending in pairs(SPECIAL.pendingGanks or {}) do pending.honor = true end
 	requestScoreData()

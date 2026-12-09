@@ -980,10 +980,10 @@ end
 BUNDLES.callouts = {
 	options = { { "classic", "Classic" }, { "all", "All the spice" }, { "custom", "Custom" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" },
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "dotakedown" },
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
-		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, flag sounds and the match summary.",
+		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, takedowns, flag sounds and the match summary.",
 		custom = "Your own mix: pick each one below.",
 	},
 }
@@ -1425,6 +1425,19 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
 	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
 	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
+	c:more(ptoggle("dotakedown", "Takedowns", "\"TAKEDOWN!\" when an enemy you fought dies to a teammate or your pet"), 0.5)
+	do
+		local sp = ns.core.special
+		local list, order = { none = "None" }, { "none" }
+		for _, snd in ipairs(sp.TAKEDOWN_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
+		c:more(dropdown("Takedown sound", list, order, function() return P().takedownsound or "chime" end, function(v)
+			P().takedownsound = v
+			if v ~= "none" then sp.playTakedown(v, true) end
+		end), 0.7)
+		c:more(button("Play", function()
+			if (P().takedownsound or "chime") ~= "none" then sp.playTakedown(P().takedownsound or "chime", true) end
+		end), 0.3)
+	end
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)

@@ -1356,6 +1356,32 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
+  -- TAKEDOWN!: our target died (an honorable kill came) and the killing blow wasn't ours
+  local P = ns.core.db().profile
+  P.doscreen, P.dotakedown = true, true
+  local function takedownShown()
+    for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then return true end end
+    return false
+  end
+  local before = sp.hiddenCount
+  clearShown()
+  clock = clock + 10; target("Teamed"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(takedownShown(), "no TAKEDOWN! for an enemy we fought that a teammate killed")
+  assert(sp.hiddenCount == before, "a takedown counted as a kill")
+  -- our own killing blow: no takedown on top
+  clearShown()
+  local tok = "player"
+  UnitTokenFromGUID = function() return tok end
+  clock = clock + 10; target("Mine"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil)
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.6; runTimers(); runTimers()
+  assert(sp.hiddenCount == before + 1, "our kill wasn't counted")
+  assert(not takedownShown(), "a TAKEDOWN! on top of our own kill")
+  UnitTokenFromGUID = nil
+  -- our target vanished with no honorable kill (stealth, out of range): nothing
+  clearShown()
+  clock = clock + 10; target("Stealthy"); clock = clock + 0.5; target(nil); clock = clock + 1.6; runTimers(); runTimers()
+  assert(not takedownShown(), "a TAKEDOWN! for a target that just vanished")
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
   fire("PLAYER_ENTERING_WORLD", false, false)
