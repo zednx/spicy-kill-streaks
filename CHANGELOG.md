@@ -3,8 +3,7 @@
 ## v2.6.2
 
 - **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. The callout the announcer is saying comes first, together with its voice line, the "you killed" line and a voice pack's taunt, then the rest.
-- **Battlegrounds: your pet's kills count.** The game sends addons nothing when a hunter's or warlock's pet lands the killing blow, so they were missed. Now, when your target dies while your pet is attacking it (and no killing blow of yours claims it), it counts as your pet's. It's a best guess like the other battleground kills: a teammate finishing your pet's target can count too (in testing, 4 right out of 5). Part of the Battleground kills switch.
-- **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log.
+- **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log. On trial: the log notes kills that look like your pet's (they aren't counted yet) and compares them with the scoreboard when the match ends.
 
 ## v2.6.1
 

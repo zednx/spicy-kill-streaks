@@ -413,7 +413,8 @@ function DebugLog.build()
 	local marker = button("Add marker", 100, function()
 		DebugLog.markers = (DebugLog.markers or 0) + 1
 		DebugLog.add("---------- MARKER " .. DebugLog.markers .. " ----------"
-			.. ((inBG or inArena) and (" (addon counted " .. (SPECIAL.hiddenCount or 0) .. " hidden kills this match)") or ""))
+			.. ((inBG or inArena) and (" (addon counted " .. (SPECIAL.hiddenCount or 0) .. " hidden kills this match, pet guesses "
+				.. (SPECIAL.petGuesses or 0) .. ")") or ""))
 	end)
 	marker:SetPoint("LEFT", clear, "RIGHT", 6, 0)
 	hint:SetPoint("LEFT", marker, "RIGHT", 10, 0)
@@ -442,7 +443,7 @@ function DebugLog.updateKB()
 	end
 	local ok, kb = pcall(SPECIAL.ourScoreKB)
 	if not ok or kb == nil or not pcall(w.kbValue.SetText, w.kbValue, kb) then w.kbValue:SetText("?") end
-	w.kbCounted:SetText("addon counted: " .. (SPECIAL.hiddenCount or 0))
+	w.kbCounted:SetText("addon counted: " .. (SPECIAL.hiddenCount or 0) .. "   pet guesses: " .. (SPECIAL.petGuesses or 0))
 end
 
 -- Debug on = the window is open and detection writes to it
@@ -3739,8 +3740,8 @@ function SPECIAL.noteTargetLost()
 	end
 	-- Our pet was attacking it: its killing blows come with no event of ours (sometimes with a
 	-- teammate's, sometimes with none), so the game can't tell them from a teammate finishing the
-	-- pet's target. Counted as our pet's (seen in game: right 4 times out of 5), unless a killing
-	-- blow of ours claims it in the meantime.
+	-- pet's target. On trial: not counted, only noted in the debug log ("pet guess"), and the
+	-- match-over line compares them with the scoreboard, to see how often they'd be right.
 	if alive.petOn and db.profile.dobgguess then
 		local lost = SPECIAL.targetLost
 		C_Timer.After(SPECIAL.LOST_WINDOW + 0.05, function()
@@ -3750,9 +3751,13 @@ function SPECIAL.noteTargetLost()
 				debugPrint("bg guess: our pet was on", lost.name, "but we're not in combat - not counted")
 				return
 			end
-			debugPrint("bg guess: our pet was on", lost.name, "and no killing blow of ours came: counted as our pet's (a guess)")
-			SPECIAL.lastAttackerToken, SPECIAL.lastAttackerIsUs = "our pet (a guess)", nil
-			SPECIAL.hiddenKillCounts()
+			SPECIAL.targetLost = nil
+			local okDead, dead = pcall(UnitIsDeadOrGhost, "player")
+			if not okDead or isSecret(dead) or dead then return end
+			SPECIAL.petGuesses = (SPECIAL.petGuesses or 0) + 1
+			debugPrint("PET GUESS #" .. SPECIAL.petGuesses .. ": our pet was on", lost.name,
+				"and no killing blow of ours came - would count as our pet's (on trial: not counted)")
+			if debugOn then DebugLog.updateKB() end
 		end)
 	end
 end
@@ -4554,6 +4559,17 @@ function SPECIAL.matchEnd(fromScoreboard)
 		if not okRead then debugPrint("match read:", tostring(err)) end
 		debugPrint("match over:", match.zone, "- addon counted", match.kills, "killing blows; scoreboard:",
 			match.scoreKB, "- best streak", match.best)
+		-- The pet guesses on trial, against what the scoreboard says the addon missed
+		local kb = match.scoreKB
+		if usableNumber(kb) then
+			local missed, guesses = kb - match.kills, SPECIAL.petGuesses or 0
+			local verdict = guesses > missed and (guesses - missed) .. " too many"
+				or guesses < missed and (missed - guesses) .. " too few" or "exactly right"
+			debugPrint("PET TRIAL: scoreboard " .. kb .. ", addon counted " .. match.kills .. ", missed " .. missed
+				.. ", pet guesses " .. guesses .. " (" .. verdict .. "; a /reload mid-match makes the addon's count low)")
+		else
+			debugPrint("PET TRIAL: scoreboard killing blows hidden - pet guesses", SPECIAL.petGuesses or 0)
+		end
 		if not db.profile.dobgsummary then return end
 		local ui = SPECIAL.ns.ui
 		if ui and ui.matchSummary then pcall(ui.matchSummary, match) end
@@ -4608,6 +4624,7 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 	playerGUID = UnitGUID("player")
 	playerName = UnitName("player")
 	SPECIAL.hiddenCount, SPECIAL.hiddenPending, SPECIAL.targetLost, SPECIAL.targetAlive = 0, nil, nil, nil
+	SPECIAL.petGuesses = 0
 	updatePvPInstanceState()
 	-- New zone, new scoreboard: the killing blows already on it are the baseline
 	kbBaseline = nil

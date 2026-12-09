@@ -1356,7 +1356,8 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
-  -- our pet on our target: its killing blow sends no event of ours, so the target dying counts
+  -- our pet on our target: its killing blow sends no event of ours; on trial, the target dying is
+  -- only a "pet guess" in the debug log
   local petTarget
   local savedName = GetUnitName
   GetUnitName = function(u, ...)
@@ -1364,24 +1365,25 @@ step("battleground best guess: our enemy target disappears with the hidden killi
     return savedName(u, ...)
   end
   petTarget = "PetPrey"
+  sp.petGuesses = 0
   clock = clock + 10; target("PetPrey"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 7, "our pet's kill (no event, pet on the target) not counted: " .. tostring(sp.hiddenCount))
+  assert(sp.hiddenCount == 6 and sp.petGuesses == 1, "on trial: a pet guess, not counted: " .. tostring(sp.hiddenCount) .. ", " .. tostring(sp.petGuesses))
   -- the pet on another enemy: our target disappearing isn't counted
   petTarget = "Someone"
   clock = clock + 10; target("Runner"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 7, "counted a target the pet wasn't on")
+  assert(sp.hiddenCount == 6 and sp.petGuesses == 1, "a guess for a target the pet wasn't on")
   -- our own killing blow with the pet on it too: counted once
   petTarget = "Shared"
   attackerToken = "player"
   UnitTokenFromGUID = function() return attackerToken end
   clock = clock + 10; target("Shared"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 8, "our kill with the pet on it counted " .. tostring(sp.hiddenCount - 7) .. " times")
+  assert(sp.hiddenCount == 7 and sp.petGuesses == 1, "our kill with the pet on it: " .. tostring(sp.hiddenCount) .. ", guesses " .. tostring(sp.petGuesses))
   -- out of combat: not counted
   petTarget = "Calm"
   UnitTokenFromGUID = nil
   UnitAffectingCombat = function() return false end
   clock = clock + 10; target("Calm"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 8, "counted a pet's target out of combat")
+  assert(sp.hiddenCount == 7 and sp.petGuesses == 1, "a guess out of combat")
   UnitAffectingCombat = function() return true end
   GetUnitName = savedName
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
@@ -2723,7 +2725,7 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   sp.hiddenCount = 2
   dl.updateKB()
   assert(w.kbValue.__text == SECRET, "the hidden number goes to the text as it is")
-  assert(w.kbCounted.__text == "addon counted: 2", tostring(w.kbCounted.__text))
+  assert(w.kbCounted.__text == "addon counted: 2   pet guesses: 0", tostring(w.kbCounted.__text))
   local marker
   for _, fs in ipairs(FONTSTRINGS) do
     if fs.__text == "Add marker" and fs.__parent and fs.__parent.__scripts.OnClick then marker = fs.__parent end
