@@ -41,7 +41,35 @@ local NAV_TINT = {
 -- ---------------------------------------------------------------------------------------------
 -- Drawing helpers
 -- ---------------------------------------------------------------------------------------------
+-- The Classic WoW look for the popups (setup, What's new, Assists, match summary, war recap). While
+-- one is built in it (inLook), paint gives WoW's dialog frame for the window and the tooltip edge for
+-- panels and cards, text takes WoW's colours, buttons are Blizzard's (skin.native) and headings are
+-- gold Friz instead of Bangers (headFont).
+local DIALOG_BACKDROP = {
+	bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+	tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 11, top = 11, bottom = 11 },
+}
+local TOOLTIP_BACKDROP = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+}
+local CLASSIC_GOLD, CLASSIC_EDGE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }
+
 local function paint(frame, color, alpha, border)
+	if skin.classic then
+		frame.classicLook = true
+		if color == COLORS.bg then
+			frame:SetBackdrop(DIALOG_BACKDROP)
+			frame:SetBackdropColor(1, 1, 1, 1)
+			frame:SetBackdropBorderColor(1, 1, 1, 1)
+		else
+			frame:SetBackdrop(TOOLTIP_BACKDROP)
+			frame:SetBackdropColor(0.03, 0.03, 0.07, 0.92 * (alpha or 1))
+			local b = border == COLORS.accent and CLASSIC_GOLD or CLASSIC_EDGE
+			frame:SetBackdropBorderColor(b[1], b[2], b[3], 1)
+		end
+		return
+	end
 	frame:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
 	frame:SetBackdropColor(color[1], color[2], color[3], alpha or 0.97)
 	local b = border or COLORS.border
@@ -59,6 +87,7 @@ local function text(parent, size, color, layer)
 	if skin.native then
 		if c == COLORS.text then c = NATIVE_TEXT elseif c == COLORS.muted then c = NATIVE_MUTED end
 	end
+	if skin.classic and c == COLORS.gold then c = CLASSIC_GOLD end
 	fs:SetTextColor(c[1], c[2], c[3])
 	fs:SetJustifyH("LEFT")
 	return fs
@@ -122,6 +151,76 @@ local function makeClose(parent, onClick)
 	b:SetScript("OnLeave", function() b.text:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3]) end)
 	b:SetScript("OnClick", onClick)
 	return b
+end
+
+-- Run fn (with its arguments) with the Classic WoW look on or off, then put the skin back
+local function inLook(classic, fn, ...)
+	local native, was = skin.native, skin.classic
+	skin.native, skin.classic = classic and true or native, classic and true or false
+	local res = { pcall(fn, ...) }
+	skin.native, skin.classic = native, was
+	if not res[1] then error(res[2], 0) end
+	return unpack(res, 2)
+end
+
+-- A heading: Bangers with an outline, or (Classic WoW) WoW's gold Friz with a shadow, a bit smaller
+local function headFont(fs, size, path, color)
+	if skin.classic then
+		font(fs, math.floor(size * 0.66 + 0.5), "")
+		local c = color or CLASSIC_GOLD
+		fs:SetTextColor(c[1], c[2], c[3])
+		fs:SetShadowOffset(1, -1)
+		if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
+	else
+		font(fs, size, "OUTLINE", path)
+		if color then fs:SetTextColor(color[1], color[2], color[3]) end
+	end
+end
+
+-- A popup's banner: the gradient, the chilli and a Bangers title over a tagline (Spicy), or the chilli
+-- and a gold title on WoW's dark dialog with a faint gold line under them (Classic WoW).
+-- o = { height, chilli = size, x = the chilli's left, title, classicTitle, tagline, titleSize, close }
+local function popupBanner(f, o)
+	local chilli = f:CreateTexture(nil, "ARTWORK")
+	chilli:SetTexture(core().MEDIA .. "Chilli")
+	local name = f:CreateFontString(nil, "OVERLAY")
+	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	if skin.classic then
+		local size = math.floor(o.chilli * 0.7)
+		chilli:SetSize(size, size)
+		chilli:SetPoint("TOPLEFT", o.x + 10, -math.floor((o.height - size) / 2))
+		headFont(name, o.titleSize)
+		name:SetPoint("LEFT", chilli, "RIGHT", 18, 10)
+		name:SetText(o.classicTitle or o.title)
+		tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 2, -6)
+		local line = f:CreateTexture(nil, "ARTWORK")
+		line:SetPoint("TOPLEFT", 24, -o.height)
+		line:SetPoint("TOPRIGHT", -24, -o.height)
+		line:SetHeight(1)
+		line:SetColorTexture(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3], 0.3)
+	else
+		local banner = f:CreateTexture(nil, "BORDER")
+		banner:SetPoint("TOPLEFT", 1, -1)
+		banner:SetPoint("TOPRIGHT", -1, -1)
+		banner:SetHeight(o.height)
+		gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
+		local line = f:CreateTexture(nil, "ARTWORK")
+		line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
+		line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
+		line:SetHeight(2)
+		gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
+		chilli:SetSize(o.chilli, o.chilli)
+		chilli:SetPoint("TOPLEFT", o.x, -math.floor((o.height - o.chilli) / 2))
+		font(name, o.titleSize, "OUTLINE", core().fonts and core().fonts.bangers and core().fonts.bangers.path)
+		name:SetPoint("LEFT", chilli, "RIGHT", o.chilli > 90 and 24 or 18, o.chilli > 90 and 10 or 8)
+		name:SetText(o.title)
+		tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", o.chilli > 90 and 4 or 2, o.chilli > 90 and -4 or -2)
+		tagline:SetTextColor(0.85, 0.80, 0.75)
+	end
+	tagline:SetText(o.tagline or "")
+	local close = makeClose(f, o.close)
+	close:SetPoint("TOPRIGHT", skin.classic and -12 or -8, skin.classic and -12 or -8)
+	return name, tagline
 end
 
 -- For the debug log window in SpicyKillStreaks.lua
@@ -2110,9 +2209,7 @@ local function when(at) return type(at) == "number" and date("%b %d", at) or "" 
 -- The At War recap: when a war ends (War.lua's endWar), for everyone in the guild; again from
 -- Past wars. h: a history entry.
 local recap
-function ui.warRecap(h)
-	if not h then return end
-	if recap then recap:Hide() end
+local function buildWarRecap(h)
 	local f = CreateFrame("Frame", "SpicyKillStreaksWarRecap", UIParent, "BackdropTemplate")
 	recap = f
 	f:SetSize(600, 372)
@@ -2125,26 +2222,45 @@ function ui.warRecap(h)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-	f:SetBackdropColor(0.105, 0.075, 0.063, 0.97)
-	f:SetBackdropBorderColor(0.42, 0.16, 0.10, 1)
-	local wash = f:CreateTexture(nil, "BORDER")
-	wash:SetPoint("TOPLEFT", 1, -1)
-	wash:SetPoint("TOPRIGHT", -1, -1)
-	wash:SetHeight(120)
-	gradient(wash, 0.10, 0.07, 0.06, 0.17, 0.07, 0.05)
+	local classic = skin.classic
+	-- a tile: dark with a red-brown line, or WoW's tooltip edge
+	local function tile(b, border)
+		if classic then
+			b:SetBackdrop(TOOLTIP_BACKDROP)
+			b:SetBackdropColor(0.03, 0.03, 0.07, 0.92)
+			local c = border or CLASSIC_EDGE
+			b:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+		else
+			b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+			b:SetBackdropColor(0, 0, 0, 0.25)
+			local c = border or { 0.29, 0.16, 0.13 }
+			b:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+		end
+	end
+	if classic then
+		paint(f, COLORS.bg)
+	else
+		f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		f:SetBackdropColor(0.105, 0.075, 0.063, 0.97)
+		f:SetBackdropBorderColor(0.42, 0.16, 0.10, 1)
+		local wash = f:CreateTexture(nil, "BORDER")
+		wash:SetPoint("TOPLEFT", 1, -1)
+		wash:SetPoint("TOPRIGHT", -1, -1)
+		wash:SetHeight(120)
+		gradient(wash, 0.10, 0.07, 0.06, 0.17, 0.07, 0.05)
+	end
 	tinsert(UISpecialFrames, "SpicyKillStreaksWarRecap")
 	local close = makeClose(f, function() f:Hide() end)
-	close:SetPoint("TOPRIGHT", -6, -6)
+	close:SetPoint("TOPRIGHT", classic and -12 or -6, classic and -12 or -6)
 
 	local W = ns.war
 	local title = f:CreateFontString(nil, "OVERLAY")
-	font(title, 30, "OUTLINE", bangers())
-	title:SetPoint("TOPLEFT", 18, -16)
+	headFont(title, classic and 30 or 30, bangers())
+	title:SetPoint("TOPLEFT", 18, classic and -22 or -16)
 	title:SetPoint("RIGHT", -40, 0)
 	title:SetJustifyH("LEFT")
 	title:SetWordWrap(false)
-	title:SetText("WAR WITH " .. strupper(h.name or "?") .. " IS OVER")
+	title:SetText(classic and ("The war with " .. (h.name or "?") .. " is over") or ("WAR WITH " .. strupper(h.name or "?") .. " IS OVER"))
 	local sub = text(f, 11, COLORS.muted)
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 	local why = h.why and (h.why:sub(1, 1):upper() .. h.why:sub(2)) or "Ended"
@@ -2162,17 +2278,15 @@ function ui.warRecap(h)
 	local sw = (600 - 36 - 3 * 10) / 4
 	for i, st in ipairs(stats) do
 		local b = CreateFrame("Frame", nil, f, "BackdropTemplate")
-		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-		b:SetBackdropColor(0, 0, 0, 0.25)
-		b:SetBackdropBorderColor(0.29, 0.16, 0.13, 1)
+		tile(b)
 		b:SetSize(sw, 62)
 		b:SetPoint("TOPLEFT", 18 + (i - 1) * (sw + 10), -84)
 		local v = b:CreateFontString(nil, "OVERLAY")
-		font(v, 28, "OUTLINE", bangers())
+		local c = st[3] or { 1, 1, 1 }
+		if classic and c == COLORS.gold then c = CLASSIC_GOLD end
+		headFont(v, classic and 34 or 28, bangers(), c)
 		v:SetPoint("TOPLEFT", 10, -8)
 		v:SetText(st[1])
-		local c = st[3] or { 1, 1, 1 }
-		v:SetTextColor(c[1], c[2], c[3])
 		local k = text(b, 11, COLORS.muted)
 		k:SetPoint("TOPLEFT", v, "BOTTOMLEFT", 0, -3)
 		k:SetText(st[2])
@@ -2185,18 +2299,15 @@ function ui.warRecap(h)
 	for slot, place in ipairs({ 2, 1, 3 }) do
 		local e = members[place]
 		local b = CreateFrame("Frame", nil, f, "BackdropTemplate")
-		b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-		b:SetBackdropColor(0, 0, 0, 0.25)
 		local m = medal[place]
-		if place == 1 then b:SetBackdropBorderColor(m[1], m[2], m[3], 1) else b:SetBackdropBorderColor(0.29, 0.16, 0.13, 1) end
+		tile(b, place == 1 and m or nil)
 		local hgt = place == 1 and 84 or 70
 		b:SetSize(pw, hgt)
 		b:SetPoint("TOPLEFT", 18 + (slot - 1) * (pw + 8), -(158 + (84 - hgt)))
 		local n = b:CreateFontString(nil, "OVERLAY")
-		font(n, 24, "OUTLINE", bangers())
+		headFont(n, classic and 30 or 24, bangers(), m)
 		n:SetPoint("TOP", 0, -8)
 		n:SetText(tostring(place))
-		n:SetTextColor(m[1], m[2], m[3])
 		local who = text(b, 13)
 		who:SetPoint("TOP", n, "BOTTOM", 0, -2)
 		who:SetWidth(pw - 12)
@@ -2221,8 +2332,17 @@ function ui.warRecap(h)
 	post:SetPoint("BOTTOMLEFT", 18, 18)
 	local shut = makeButton(f, "Close", function() f:Hide() end, "secondary", 100, 30)
 	shut:SetPoint("LEFT", post, "RIGHT", 8, 0)
-	f:Show()
+	if classic then post:SetPoint("BOTTOMLEFT", 20, 22) end
 	return f
+end
+
+-- Built in the theme's look (Spicy, or Classic WoW's dialog)
+function ui.warRecap(h)
+	if not h then return end
+	if recap then recap:Hide() end
+	recap = inLook(ui.theme() == "classic", buildWarRecap, h)
+	recap:Show()
+	return recap
 end
 
 -- Records (Records.lua): all-time bests for this character. Big tiles for the main ones, then
@@ -3610,7 +3730,7 @@ local function makeCard(parent)
 	b.sample = b:CreateFontString(nil, "OVERLAY")
 	font(b.sample, 22, "OUTLINE")
 	b.sample:SetPoint("TOP", 0, -26)
-	b.title = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	b.title = b:CreateFontString(nil, "OVERLAY", skin.classic and "GameFontNormalLarge" or "GameFontHighlightLarge")
 	b.title:SetPoint("TOP", b.sample, "BOTTOM", 0, -12)
 	b.desc = b:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
@@ -3637,10 +3757,14 @@ local function setCard(b, info, selected)
 	b.desc:SetWidth(b:GetWidth() - 24)
 	b.desc:SetText(info.desc or "")
 	if info.sample then
-		font(b.sample, info.sampleSize or 22, "OUTLINE", info.sampleFont)
+		local size, path, c = info.sampleSize or 22, info.sampleFont, info.sampleColor or { 1, 1, 1 }
+		if b.classicLook and path and core().fonts.bangers and path == core().fonts.bangers.path and not info.keepFont then
+			-- (Classic WoW: a Bangers sample in WoW's gold Friz, as the other headings)
+			size, path, c = math.floor(size * 0.6 + 0.5), nil, CLASSIC_GOLD
+		end
+		font(b.sample, size, b.classicLook and not path and "" or "OUTLINE", path)
 		b.sample:SetText("")
 		b.sample:SetText(info.sample)
-		local c = info.sampleColor or { 1, 1, 1 }
 		b.sample:SetTextColor(c[1], c[2], c[3])
 		b.sample:Show()
 		b.title:SetPoint("TOP", b.sample, "BOTTOM", 0, -12)
@@ -3650,7 +3774,11 @@ local function setCard(b, info, selected)
 	end
 	b.badge:SetText(info.badge or "")
 	b.check:SetShown(selected and true or false)
-	if selected then
+	if b.classicLook then -- (WoW's tooltip edge: gold when picked)
+		local c = selected and CLASSIC_GOLD or CLASSIC_EDGE
+		b:SetBackdropColor(selected and 0.12 or 0.03, selected and 0.09 or 0.03, selected and 0.02 or 0.07, 0.92)
+		b:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+	elseif selected then
 		b:SetBackdropColor(0.17, 0.11, 0.09, 1)
 		b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 	else
@@ -4062,9 +4190,9 @@ STEPS[9] = {
 				local v = info[i]
 				local function pick()
 					ui.setTheme(v.key)
-					setup.refresh()
+					if setup.look ~= ui.theme() then ui.reskinSetup() else setup.refresh() end
 				end
-				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor,
+				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor, keepFont = true,
 					sampleSize = v.key == "spicy" and 40 or 30, sampleFont = v.font }, ui.theme() == v.key)
 				bulletLines(b, v.bullets)
 				-- a friend's kill, as it would pop up
@@ -4113,66 +4241,54 @@ local function buildSetup()
 	tinsert(UISpecialFrames, "SpicyKillStreaksSetup")
 
 	-- Banner
-	local banner = setup:CreateTexture(nil, "BORDER")
-	banner:SetPoint("TOPLEFT", 1, -1)
-	banner:SetPoint("TOPRIGHT", -1, -1)
-	banner:SetHeight(BANNER_H)
-	gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
-	local line = setup:CreateTexture(nil, "ARTWORK")
-	line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
-	line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
-	line:SetHeight(2)
-	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
-	local chilli = setup:CreateTexture(nil, "ARTWORK")
-	chilli:SetTexture(core().MEDIA .. "Chilli")
-	chilli:SetSize(104, 104)
-	chilli:SetPoint("TOPLEFT", 150, -24)
-	local name = setup:CreateFontString(nil, "OVERLAY")
-	font(name, 58, "OUTLINE", fontInfo("bangers"))
-	name:SetPoint("LEFT", chilli, "RIGHT", 24, 10)
-	name:SetText("SPICY |cffe8552aKILL STREAKS|r")
-	local tagline = setup:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 4, -4)
-	tagline:SetTextColor(0.85, 0.80, 0.75)
-	tagline:SetText("Announcer voices for your killing blows in WoW Forever")
-	local close = makeClose(setup, function() finish(true) end)
-	close:SetPoint("TOPRIGHT", -8, -8)
+	popupBanner(setup, { height = BANNER_H, chilli = 104, x = 150, titleSize = 58,
+		title = "SPICY |cffe8552aKILL STREAKS|r", classicTitle = "Spicy Kill Streaks",
+		tagline = "Announcer voices for your killing blows in WoW Forever", close = function() finish(true) end })
 
 	-- Step line, title and subtitle
 	setup.stepLine = setup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	setup.stepLine:SetPoint("TOP", setup, "TOP", 0, -(BANNER_H + 16))
-	setup.stepLine:SetTextColor(0.66, 0.61, 0.56)
+	setup.stepLine:SetTextColor(unpack(skin.classic and NATIVE_MUTED or COLORS.muted))
 	setup.title = setup:CreateFontString(nil, "OVERLAY")
 	font(setup.title, 30)
+	if skin.classic then setup.title:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) setup.title:SetShadowOffset(1, -1) end
 	setup.title:SetPoint("TOP", setup.stepLine, "BOTTOM", 0, -8)
 	setup.subtitle = setup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	setup.subtitle:SetPoint("TOP", setup.title, "BOTTOM", 0, -8)
 	setup.subtitle:SetWidth(SETUP_W - 120)
-	setup.subtitle:SetTextColor(0.80, 0.76, 0.72)
+	if not skin.classic then setup.subtitle:SetTextColor(0.80, 0.76, 0.72) end
 
 	-- Footer: the big button, its hint, Back and Skip
-	local primary = CreateFrame("Button", nil, setup, "BackdropTemplate")
-	primary:SetSize(340, 46)
-	primary:SetPoint("BOTTOM", 0, 44)
-	primary:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-	primary:SetBackdropColor(0.76, 0.27, 0.12, 1)
-	primary:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
-	local phl = primary:CreateTexture(nil, "HIGHLIGHT")
-	phl:SetAllPoints()
-	phl:SetColorTexture(1, 1, 1, 0.08)
-	primary.text = primary:CreateFontString(nil, "OVERLAY")
-	font(primary.text, 18)
-	primary.text:SetPoint("CENTER")
-	primary:SetScript("OnClick", function()
+	local function goNext()
 		if setupStep >= #flow() then finish(false) else ui.setupStep(setupStep + 1) end
-	end)
+	end
+	local primary
+	if skin.classic then
+		primary = nativeButton(setup, "", goNext, 240, 24)
+		primary:SetPoint("BOTTOM", 0, 52)
+	else
+		primary = CreateFrame("Button", nil, setup, "BackdropTemplate")
+		primary:SetSize(340, 46)
+		primary:SetPoint("BOTTOM", 0, 44)
+		primary:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+		primary:SetBackdropColor(0.76, 0.27, 0.12, 1)
+		primary:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		local phl = primary:CreateTexture(nil, "HIGHLIGHT")
+		phl:SetAllPoints()
+		phl:SetColorTexture(1, 1, 1, 0.08)
+		primary.text = primary:CreateFontString(nil, "OVERLAY")
+		font(primary.text, 18)
+		primary.text:SetPoint("CENTER")
+		primary:SetScript("OnClick", goNext)
+	end
 	setup.primary = primary
 	setup.hint = setup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	setup.hint:SetPoint("TOP", primary, "BOTTOM", 0, -10)
 	setup.hint:SetWidth(SETUP_W - 120)
-	setup.hint:SetTextColor(0.66, 0.61, 0.56)
+	setup.hint:SetTextColor(unpack(skin.classic and NATIVE_MUTED or COLORS.muted))
 
 	local function textButton(text, onClick)
+		if skin.classic then return nativeButton(setup, text, onClick, 120, 22) end
 		local b = CreateFrame("Button", nil, setup)
 		b:SetSize(120, 30)
 		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -4186,12 +4302,12 @@ local function buildSetup()
 	setup.back = textButton("<  Back", function() ui.setupStep(math.max(1, setupStep - 1)) end)
 	setup.back:SetPoint("RIGHT", primary, "LEFT", -24, 0)
 	setup.skip = textButton("Skip setup", function() finish(true) end)
-	setup.skip:SetPoint("BOTTOMRIGHT", -16, 14)
+	setup.skip:SetPoint("BOTTOMRIGHT", skin.classic and -20 or -16, skin.classic and 20 or 14)
 
 	setup.pages = {}
 	setup.refresh = function()
 		local page = setup.pages[flow()[setupStep]]
-		if page and page.refresh then page.refresh() end
+		if page and page.refresh then inLook(setup.look == "classic", page.refresh) end
 	end
 end
 
@@ -4205,13 +4321,13 @@ function ui.setupStep(n)
 		page = CreateFrame("Frame", nil, setup)
 		page:SetPoint("TOPLEFT", setup, "TOPLEFT", 30, -PAGE_TOP)
 		page:SetSize(PAGE_W, SETUP_H - PAGE_TOP - 120)
-		local ok, refresh = pcall(STEPS[id].build, page)
+		local ok, refresh = inLook(setup.look == "classic", pcall, STEPS[id].build, page)
 		if not ok then pageText(page, "|cffff5555Could not build this step:|r " .. tostring(refresh), 20) end
 		page.refresh = ok and refresh or nil
 		setup.pages[id] = page
 	end
 	page:Show()
-	if page.refresh then page.refresh() end
+	if page.refresh then inLook(setup.look == "classic", page.refresh) end
 	local step = STEPS[id]
 	setup.stepLine:SetText(("S T E P   %d   O F   %d"):format(n, #flow()))
 	setup.title:SetText(step.title)
@@ -4221,8 +4337,31 @@ function ui.setupStep(n)
 	setup.back:SetShown(n > 1)
 end
 
+-- Built in the theme's look (Spicy or Classic WoW); built again when the theme has changed since
+local function newSetup()
+	local look = ui.theme()
+	inLook(look == "classic", buildSetup)
+	setup.look = look
+end
+
+-- Picking a look on the theme step: the setup is built again in it, on the same step and spot
+function ui.reskinSetup()
+	if not setup or setup.look == ui.theme() then return end
+	local old, step = setup, setupStep
+	local point = { pcall(old.GetPoint, old) }
+	old:Hide()
+	newSetup()
+	if point[1] and point[2] then
+		setup:ClearAllPoints()
+		setup:SetPoint(point[2], UIParent, point[4] or point[2], point[5] or 0, point[6] or 0)
+	end
+	setup:Show()
+	ui.setupStep(step)
+end
+
 function ui.openSetup(atSharing)
-	if not setup then buildSetup() end
+	if setup and setup.look ~= ui.theme() then setup:Hide() setup = nil end
+	if not setup then newSetup() end
 	if win then win:Hide() end
 	setup:Show()
 	ui.setupStep(atSharing and SHARING_STEP or 1)
@@ -4241,8 +4380,7 @@ local WHATS_NEW = {
 	{ icon = "sound", page = "sound", title = "Voices", desc = "Zealot is complete, and multikills can have a voice of their own." },
 }
 local whatsNew
-function ui.openWhatsNew()
-	if whatsNew then whatsNew:Show() return whatsNew end
+local function buildWhatsNew()
 	local f = CreateFrame("Frame", "SpicyKillStreaksWhatsNew", UIParent, "BackdropTemplate")
 	whatsNew = f
 	f:SetSize(SETUP_W, 600)
@@ -4258,30 +4396,9 @@ function ui.openWhatsNew()
 	paint(f, COLORS.bg, 0.98)
 	tinsert(UISpecialFrames, "SpicyKillStreaksWhatsNew")
 	-- the banner, as in the setup
-	local banner = f:CreateTexture(nil, "BORDER")
-	banner:SetPoint("TOPLEFT", 1, -1)
-	banner:SetPoint("TOPRIGHT", -1, -1)
-	banner:SetHeight(BANNER_H)
-	gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
-	local line = f:CreateTexture(nil, "ARTWORK")
-	line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
-	line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
-	line:SetHeight(2)
-	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
-	local chilli = f:CreateTexture(nil, "ARTWORK")
-	chilli:SetTexture(core().MEDIA .. "Chilli")
-	chilli:SetSize(104, 104)
-	chilli:SetPoint("TOPLEFT", 150, -24)
-	local name = f:CreateFontString(nil, "OVERLAY")
-	font(name, 58, "OUTLINE", fontInfo("bangers"))
-	name:SetPoint("LEFT", chilli, "RIGHT", 24, 10)
-	name:SetText("SPICY |cffe8552aKILL STREAKS|r 2.0")
-	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 4, -4)
-	tagline:SetTextColor(0.85, 0.80, 0.75)
-	tagline:SetText("The biggest update yet. Here's what's new.")
-	local close = makeClose(f, function() f:Hide() end)
-	close:SetPoint("TOPRIGHT", -8, -8)
+	popupBanner(f, { height = BANNER_H, chilli = 104, x = 150, titleSize = 58,
+		title = "SPICY |cffe8552aKILL STREAKS|r 2.0", classicTitle = "Spicy Kill Streaks 2.0",
+		tagline = "The biggest update yet. Here's what's new.", close = function() f:Hide() end })
 
 	-- the features: three across, two down
 	local gap, cw, ch = 14, math.floor((SETUP_W - 60 - 2 * 14) / 3), 128
@@ -4302,12 +4419,12 @@ function ui.openWhatsNew()
 		icon:SetTexture(core().MEDIA .. "Icons\\" .. item.icon)
 		icon:SetVertexColor(tint[1], tint[2], tint[3])
 		local title = b:CreateFontString(nil, "OVERLAY")
-		font(title, 20, "OUTLINE", fontInfo("bangers"))
+		headFont(title, 20, fontInfo("bangers"))
 		title:SetPoint("LEFT", tile, "RIGHT", 12, 0)
 		title:SetPoint("RIGHT", -12, 0)
 		title:SetJustifyH("LEFT")
-		title:SetText(strupper(item.title))
-		local desc = text(b, 13, { 0.80, 0.76, 0.72 })
+		title:SetText(skin.classic and item.title or strupper(item.title))
+		local desc = text(b, 13, skin.classic and NATIVE_TEXT or { 0.80, 0.76, 0.72 })
 		desc:SetPoint("TOPLEFT", 16, -62)
 		desc:SetPoint("RIGHT", -16, 0)
 		desc:SetJustifyH("LEFT")
@@ -4319,8 +4436,10 @@ function ui.openWhatsNew()
 		hl:SetPoint("TOPLEFT", 1, -1)
 		hl:SetPoint("BOTTOMRIGHT", -1, 1)
 		hl:SetColorTexture(1, 1, 1, 0.04)
-		b:SetScript("OnEnter", function() b:SetBackdropBorderColor(tint[1], tint[2], tint[3], 1) end)
-		b:SetScript("OnLeave", function() b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end)
+		local on, off = tint, COLORS.border
+		if b.classicLook then on, off = CLASSIC_GOLD, CLASSIC_EDGE end
+		b:SetScript("OnEnter", function() b:SetBackdropBorderColor(on[1], on[2], on[3], 1) end)
+		b:SetScript("OnLeave", function() b:SetBackdropBorderColor(off[1], off[2], off[3], 1) end)
 		b:SetScript("OnClick", function()
 			f:Hide()
 			ui.open(item.page)
@@ -4328,12 +4447,23 @@ function ui.openWhatsNew()
 	end
 
 	-- Let's go, and the full notes
-	local primary = makeButton(f, "Let's go", function() f:Hide() end, "primary", 300, 44)
-	primary:SetPoint("BOTTOM", 0, 34)
+	local primary = makeButton(f, "Let's go", function() f:Hide() end, "primary", skin.classic and 200 or 300, 44)
+	primary:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
 	local notes = makeButton(f, "All the patch notes", function() f:Hide() ui.open("news") end, "secondary", 180, 32)
 	notes:SetPoint("BOTTOMRIGHT", -24, 40)
-	f:Show()
 	return f
+end
+
+-- Built in the theme's look, and again if the theme has changed since
+function ui.openWhatsNew()
+	if whatsNew and whatsNew.look ~= ui.theme() then whatsNew:Hide() whatsNew = nil end
+	if not whatsNew then
+		local look = ui.theme()
+		inLook(look == "classic", buildWhatsNew)
+		whatsNew.look = look
+	end
+	whatsNew:Show()
+	return whatsNew
 end
 
 -- The Assists popup (once, after updating to 2.7.0 or later from an older version): what an assist
@@ -4346,8 +4476,7 @@ ui.ASSIST_SETS = { -- the sets shown here, with their callout colour and a line 
 	{ key = "blaster", color = { 0.75, 0.5, 1 }, desc = "Laser shot, big boom" },
 	{ key = "none", color = { 0.62, 0.58, 0.55 }, desc = "Just the callout" },
 }
-function ui.openAssistsNews()
-	if ui.assistsNews then ui.assistsNews:Show() ui.assistsNews.refresh() ui.assistsNews.idle() return ui.assistsNews end
+local function buildAssistsNews()
 	local H = 700
 	local f = CreateFrame("Frame", "SpicyKillStreaksAssistsNews", UIParent, "BackdropTemplate")
 	ui.assistsNews = f
@@ -4365,30 +4494,9 @@ function ui.openAssistsNews()
 	tinsert(UISpecialFrames, "SpicyKillStreaksAssistsNews")
 	-- the banner, as in What's new
 	local bannerH = 110
-	local banner = f:CreateTexture(nil, "BORDER")
-	banner:SetPoint("TOPLEFT", 1, -1)
-	banner:SetPoint("TOPRIGHT", -1, -1)
-	banner:SetHeight(bannerH)
-	gradient(banner, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
-	local line = f:CreateTexture(nil, "ARTWORK")
-	line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
-	line:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
-	line:SetHeight(2)
-	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
-	local chilli = f:CreateTexture(nil, "ARTWORK")
-	chilli:SetTexture(core().MEDIA .. "Chilli")
-	chilli:SetSize(76, 76)
-	chilli:SetPoint("TOPLEFT", 40, -17)
-	local name = f:CreateFontString(nil, "OVERLAY")
-	font(name, 46, "OUTLINE", fontInfo("bangers"))
-	name:SetPoint("LEFT", chilli, "RIGHT", 18, 8)
-	name:SetText("NEW: |cff8ccdffASSISTS|r")
-	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 2, -2)
-	tagline:SetTextColor(0.85, 0.80, 0.75)
-	tagline:SetText("Your share of the kill, even when the killing blow isn't yours.")
-	local close = makeClose(f, function() f:Hide() end)
-	close:SetPoint("TOPRIGHT", -8, -8)
+	popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
+		title = "NEW: |cff8ccdffASSISTS|r", classicTitle = "New: Assists",
+		tagline = "Your share of the kill, even when the killing blow isn't yours.", close = function() f:Hide() end })
 
 	local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	intro:SetPoint("TOP", f, "TOP", 0, -(bannerH + 20))
@@ -4445,7 +4553,7 @@ function ui.openAssistsNews()
 
 	local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	heading:SetPoint("TOP", stage, "BOTTOM", 0, -18)
-	heading:SetText("PICK A SOUND  |cff9a8f86(click one to hear it climb)|r")
+	heading:SetText("PICK A SOUND  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click one to hear it climb)|r")
 
 	-- the sets: four cards across
 	local gap, cw, chh = 14, 160, 96
@@ -4485,10 +4593,14 @@ function ui.openAssistsNews()
 		whereCards[i] = b
 	end
 
+	local classic = skin.classic -- (set names in Bangers, or WoW's gold Friz)
 	function f.refresh()
 		for i, v in ipairs(ui.ASSIST_SETS) do
-			setCard(setCards[i], { sample = strupper(ns.stingers and ns.stingers.label(v.key) or v.key), sampleColor = v.color,
-				sampleSize = 30, sampleFont = fontInfo("bangers"), title = "", desc = v.desc }, pick.set == v.key)
+			local label = ns.stingers and ns.stingers.label(v.key) or v.key
+			label = label:sub(1, 1):upper() .. label:sub(2)
+			setCard(setCards[i], { sample = classic and label or strupper(label), sampleColor = classic and CLASSIC_GOLD or v.color,
+				sampleSize = classic and 20 or 30, sampleFont = not classic and fontInfo("bangers") or nil, title = "", desc = v.desc },
+				pick.set == v.key)
 			setCards[i].desc:ClearAllPoints()
 			setCards[i].desc:SetPoint("TOP", setCards[i].sample, "BOTTOM", 0, -12)
 		end
@@ -4511,13 +4623,25 @@ function ui.openAssistsNews()
 		f:Hide()
 		core().chat("Assists are on (" .. (ns.stingers and ns.stingers.label(pick.set) or "no sound")
 			.. "). Change them any time: |cffffd100/sks|r > Callouts > Assists.")
-	end, "primary", 260, 42)
-	f.turnOn:SetPoint("BOTTOM", 0, 34)
+	end, "primary", skin.classic and 200 or 260, 42)
+	f.turnOn:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
 	local no = makeButton(f, "No thanks", function()
 		f:Hide()
 		core().chat("Assists stay off. Turn them on any time: |cffffd100/sks|r > Callouts > Assists.")
 	end, "ghost", 120, 32)
 	no:SetPoint("LEFT", f.turnOn, "RIGHT", 18, 0)
+	return f
+end
+
+-- Built in the theme's look, and again if the theme has changed since. Nothing plays on opening.
+function ui.openAssistsNews()
+	local f = ui.assistsNews
+	if f and f.look ~= ui.theme() then f:Hide() f = nil end
+	if not f then
+		local look = ui.theme()
+		f = inLook(look == "classic", buildAssistsNews)
+		f.look = look
+	end
 	f.refresh()
 	f:Show()
 	f.idle()
@@ -4735,12 +4859,13 @@ local function statBox(parent, label, accent, width)
 	paint(box, COLORS.field, 1)
 	box:SetSize(width, 90)
 	local strip = box:CreateTexture(nil, "ARTWORK")
-	strip:SetPoint("TOPLEFT", 1, -1)
-	strip:SetPoint("TOPRIGHT", -1, -1)
-	strip:SetHeight(3)
+	local inset = skin.classic and 4 or 1
+	strip:SetPoint("TOPLEFT", inset, -inset)
+	strip:SetPoint("TOPRIGHT", -inset, -inset)
+	strip:SetHeight(skin.classic and 2 or 3)
 	strip:SetColorTexture(accent[1], accent[2], accent[3], 1)
 	box.value = text(box, 34, { 1, 1, 1 })
-	font(box.value, 34, "OUTLINE", fontInfo("bangers"))
+	headFont(box.value, 34, fontInfo("bangers"), { 1, 1, 1 })
 	box.value:SetPoint("TOP", 0, -12)
 	box.value:SetJustifyH("CENTER")
 	box.label = text(box, 11, COLORS.muted)
@@ -4775,7 +4900,8 @@ local function summaryColumn(parent, title, icon, tint, note)
 	line:SetPoint("TOPLEFT", 0, -24)
 	line:SetPoint("TOPRIGHT", 0, -24)
 	line:SetHeight(1)
-	line:SetColorTexture(0.23, 0.19, 0.16, 1)
+	if skin.classic then line:SetColorTexture(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3], 0.3)
+	else line:SetColorTexture(0.23, 0.19, 0.16, 1) end
 	col.rows = {}
 	for i = 1, SUMMARY_ROWS do
 		local y = -24 - (i - 1) * SUMMARY_ROW_H
@@ -4789,7 +4915,7 @@ local function summaryColumn(parent, title, icon, tint, note)
 		row.line:SetPoint("TOPLEFT", 0, y - SUMMARY_ROW_H)
 		row.line:SetPoint("TOPRIGHT", 0, y - SUMMARY_ROW_H)
 		row.line:SetHeight(1)
-		row.line:SetColorTexture(0.165, 0.133, 0.114, 1)
+		if skin.classic then row.line:SetColorTexture(1, 1, 1, 0.08) else row.line:SetColorTexture(0.165, 0.133, 0.114, 1) end
 		col.rows[i] = row
 	end
 	col.empty = text(col, 12, COLORS.muted)
@@ -4854,19 +4980,26 @@ local function buildSummary()
 	band:SetPoint("TOPLEFT", 1, -1)
 	band:SetPoint("TOPRIGHT", -1, -1)
 	band:SetHeight(58)
-	gradient(band, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
 	local line = f:CreateTexture(nil, "ARTWORK")
-	line:SetPoint("TOPLEFT", band, "BOTTOMLEFT")
-	line:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT")
 	line:SetHeight(1)
-	line:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.6)
+	if skin.classic then -- (no band on WoW's dialog: a faint gold line under the header)
+		band:Hide()
+		line:SetPoint("TOPLEFT", 16, -62)
+		line:SetPoint("TOPRIGHT", -16, -62)
+		line:SetColorTexture(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3], 0.3)
+	else
+		gradient(band, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
+		line:SetPoint("TOPLEFT", band, "BOTTOMLEFT")
+		line:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT")
+		line:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.6)
+	end
 	local chilli = f:CreateTexture(nil, "ARTWORK")
 	chilli:SetTexture(core().MEDIA .. "Chilli")
 	chilli:SetSize(30, 30)
 	chilli:SetPoint("TOPLEFT", SUMMARY_PAD - 4, -14)
 	f.title = text(f, 22, COLORS.gold)
-	font(f.title, 22, "OUTLINE", fontInfo("bangers"))
-	f.title:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -9)
+	headFont(f.title, skin.classic and 27 or 22, fontInfo("bangers"))
+	f.title:SetPoint("TOPLEFT", SUMMARY_PAD + 32, skin.classic and -14 or -9)
 	f.title:SetPoint("RIGHT", f, "RIGHT", -190, 0)
 	f.title:SetWordWrap(false)
 	-- the result: a filled badge (VICTORY green, DEFEAT red), or a plain "Match summary"
@@ -4875,17 +5008,17 @@ local function buildSummary()
 	f.badge.bg = f.badge:CreateTexture(nil, "ARTWORK")
 	f.badge.bg:SetAllPoints()
 	f.badge.text = text(f.badge, 13, { 0.05, 0.04, 0.035 })
-	font(f.badge.text, 13, nil, fontInfo("bangers"))
+	if skin.classic then font(f.badge.text, 12, "") f.badge.text:SetShadowOffset(1, -1) else font(f.badge.text, 13, nil, fontInfo("bangers")) end
 	f.badge.text:SetPoint("CENTER", 0, 0)
 	f.sub = text(f, 11, COLORS.muted)
 	f.sub:SetPoint("TOPLEFT", SUMMARY_PAD + 32, -37)
 	local close = makeClose(f, function() f:Hide() end)
-	close:SetPoint("TOPRIGHT", -8, -15)
+	close:SetPoint("TOPRIGHT", skin.classic and -10 or -8, -15)
 	local function meta(label)
 		local m = CreateFrame("Frame", nil, f)
 		m:SetSize(70, 44)
 		m.value = text(m, 22, { 1, 1, 1 })
-		font(m.value, 22, "OUTLINE", fontInfo("bangers"))
+		headFont(m.value, skin.classic and 27 or 22, fontInfo("bangers"), { 1, 1, 1 })
 		m.value:SetPoint("TOP", 0, -2)
 		m.value:SetJustifyH("CENTER")
 		m.label = text(m, 10, COLORS.muted)
@@ -4927,7 +5060,8 @@ local function buildSummary()
 	-- Footer: a divider, the status on the left, the share buttons on the right
 	f.divider = f:CreateTexture(nil, "ARTWORK")
 	f.divider:SetHeight(1)
-	f.divider:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+	if skin.classic then f.divider:SetColorTexture(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3], 0.3)
+	else f.divider:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1) end
 	f.status = text(f, 11, COLORS.on)
 	local function share(channel)
 		if not f.match or not channel then return end
@@ -4953,8 +5087,9 @@ end
 local function layoutSummary(f, rows)
 	local footerY = 186 + 24 + math.max(1, rows) * SUMMARY_ROW_H + 18
 	f.divider:ClearAllPoints()
-	f.divider:SetPoint("TOPLEFT", 1, -footerY)
-	f.divider:SetPoint("TOPRIGHT", -1, -footerY)
+	local edge = f.look == "classic" and 16 or 1
+	f.divider:SetPoint("TOPLEFT", edge, -footerY)
+	f.divider:SetPoint("TOPRIGHT", -edge, -footerY)
 	-- buttons packed from the right
 	local x = -SUMMARY_PAD
 	for _, b in ipairs({ f.shareGroup, f.shareGuild, f.shareParty }) do
@@ -4966,7 +5101,7 @@ local function layoutSummary(f, rows)
 	end
 	f.status:ClearAllPoints()
 	f.status:SetPoint("TOPLEFT", SUMMARY_PAD, -(footerY + 20))
-	f:SetHeight(footerY + 12 + 28 + 14)
+	f:SetHeight(footerY + 12 + 28 + (f.look == "classic" and 20 or 14))
 end
 
 -- "TRIPLE KILL!" -> "Triple kill"
@@ -4977,7 +5112,13 @@ local function multiName(t)
 end
 
 function ui.matchSummary(match)
-	summary = summary or buildSummary()
+	-- (built in the theme's look, and again if the theme has changed since)
+	if summary and summary.look ~= ui.theme() then summary:Hide() summary = nil end
+	if not summary then
+		local look = ui.theme()
+		summary = inLook(look == "classic", buildSummary)
+		summary.look = look
+	end
 	local f = summary
 	f.match = match
 	f.title:SetText(match.zone)
@@ -4987,7 +5128,13 @@ function ui.matchSummary(match)
 	f.sub:SetShown(not f.badge:IsShown())
 	if f.badge:IsShown() then
 		local c = result == "win" and COLORS.on or { 1, 0.29, 0.29 }
-		f.badge.bg:SetColorTexture(c[1], c[2], c[3], 1)
+		if f.look == "classic" then -- (no fill: green or red text, as WoW writes it)
+			c = result == "win" and { 0.1, 1, 0.1 } or { 1, 0.13, 0.13 }
+			f.badge.bg:SetColorTexture(0, 0, 0, 0)
+			f.badge.text:SetTextColor(c[1], c[2], c[3])
+		else
+			f.badge.bg:SetColorTexture(c[1], c[2], c[3], 1)
+		end
 		f.badge.text:SetText(result == "win" and "VICTORY" or "DEFEAT")
 		f.badge:SetSize((f.badge.text:GetStringWidth() or 50) + 14, 18)
 	else

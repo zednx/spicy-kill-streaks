@@ -7,6 +7,7 @@
 - **Stinger sounds:** four new sets of five sounds that climb a level each time, made for Spicy Kill Streaks: **Stars** (bright and sparkly), **Synth** (short power chords), **Inferno** (a heavy explosion and growl) and **Blaster** (a laser shot with a big boom). Pick one for assists, or put your own five files in `sounds\custom\stingers\` (1.ogg to 5.ogg) and pick **Custom**.
 - **Kudos: Stacking sound.** Kudos for the same kill can now play a stinger set, a level up with each one, instead of the loot toasts at 3 and 5 (still the default).
 - **Battlegrounds: killing blows the addon couldn't see still count for challenges.** The game hides some killing blows from addons (your pet's are never shown). When the match ends, the final scoreboard is read, and any it missed count quietly toward kill challenges and today's kills (no callouts). Not after a /reload mid-match, when the addon's own count is short.
+- **Classic WoW theme: the popups match.** The setup, What's new, the Assists popup, the battleground match summary and the war recap now come in WoW's own dialog frame when the theme is Classic WoW: gold headings in WoW's font, cards with tooltip edges (gold when picked) and Blizzard buttons. Picking a look in the setup switches the setup to it straight away.
 - **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log.
 
 ## v2.6.1

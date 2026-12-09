@@ -404,7 +404,16 @@ function layout() {
       const tooltipEdge = o.backdrop && /ui-tooltip-border/i.test(o.backdrop.edgeFile || '');
       if (o.bdc && !native) el.style.background = css(o.bdc);
       const edge = (o.backdrop && o.backdrop.edgeSize) || 0;
-      if (tooltipEdge && !native) {
+      const dialogEdge = o.backdrop && /ui-dialogbox-border/i.test(o.backdrop.edgeFile || '');
+      if (dialogEdge && !native) {
+        // WoW's dialog frame (StaticPopup): a thick bevelled grey-gold edge round a near-black fill
+        const s = scaleOf(o);
+        el.style.background = 'radial-gradient(ellipse at 50% 30%, #15151a 0%, #08080b 70%)';
+        el.style.borderRadius = `${7 * s}px`;
+        el.style.boxShadow = [`inset 0 0 0 ${2 * s}px #2b2620`, `inset 0 0 0 ${4 * s}px #8f8471`, `inset 0 0 0 ${6 * s}px #cfc3a6`,
+          `inset 0 0 0 ${8 * s}px #6f6555`, `inset 0 0 0 ${10 * s}px #26221c`, `inset 0 0 ${14 * s}px ${10 * s}px rgba(0,0,0,.6)`,
+          `0 0 0 ${1 * s}px #000`].join(',');
+      } else if (tooltipEdge && !native) {
         // WoW's tooltip edge: a rounded, bevelled grey line (tinted by the border colour)
         const s = scaleOf(o), b = o.bdb || [1, 1, 1, 1];
         const g = v => css([b[0] * v, b[1] * v, b[2] * v, 1]);
