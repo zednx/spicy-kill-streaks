@@ -971,10 +971,19 @@ step("bundles: the defaults match one, picking one sets its switches, a mix is C
   button("Loud").__scripts.OnClick(button("Loud"))
   -- Callouts
   ns.ui.show("announcer", true)
-  button("Classic").__scripts.OnClick(button("Classic"))
-  assert(P.doheadshot and P.doretribution and not P.dogank and not P.dobiggame, "Classic callouts")
+  assert(not button("Custom"), "the callouts still have a Custom button")
+  -- a new profile is All the spice (assists, off until turned on, aren't part of it)
+  local d = ns.core.defaults.profile
+  for _, k in ipairs(ns.ui.bundles.callouts.classic) do assert(d[k], "default off: " .. k) end
+  for _, k in ipairs(ns.ui.bundles.callouts.extra) do assert(d[k], "default off: " .. k) end
+  button("The basics").__scripts.OnClick(button("The basics"))
+  assert(P.doheadshot and P.doretribution and not P.dogank and not P.dobiggame, "The basics callouts")
   button("All the spice").__scripts.OnClick(button("All the spice"))
   assert(P.dogank and P.dobiggame and P.doflagsounds, "All the spice")
+  -- a switch of your own: neither lit, and the note says so
+  P.dogank = false
+  ns.ui.show("announcer", true)
+  assert(noteSays("Your own mix, set below."), "a callouts mix should say so")
   P.doscreen, P.fx.fancytext, P.fx.sparkles, P.fx.flash, P.sync.shareparty, P.sync.shareguild, P.sync.sharefriends,
     P.sync.party.sound, P.sync.guild.text, P.dogank, P.dobiggame = unpack(saved)
 end)

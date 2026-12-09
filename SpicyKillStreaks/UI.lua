@@ -1082,13 +1082,15 @@ function BUNDLES.theirs.set(key)
 end
 
 BUNDLES.callouts = {
-	options = { { "classic", "Classic" }, { "all", "All the spice" }, { "custom", "Custom" } },
+	-- (a mix of your own lights neither and says so, as the other bundles do: no Custom button,
+	-- which had nothing to do when clicked)
+	options = { { "classic", "The basics" }, { "all", "All the spice" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "doassist" },
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" }, -- (not assists: off until turned on, with their own switches)
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
-		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, assists, flag sounds and the match summary.",
-		custom = "Your own mix: pick each one below.",
+		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, flag sounds and the match summary.",
+		custom = "Your own mix, set below.",
 	},
 }
 function BUNDLES.callouts.get()
@@ -1103,9 +1105,6 @@ function BUNDLES.callouts.get()
 end
 function BUNDLES.callouts.set(key)
 	local p = P()
-	if key == "custom" then
-		return
-	end
 	for _, k in ipairs(BUNDLES.callouts.classic) do p[k] = true end
 	for _, k in ipairs(BUNDLES.callouts.extra) do p[k] = (key == "all") end
 end
