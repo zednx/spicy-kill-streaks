@@ -52,10 +52,13 @@ def hit(L,R,root,at,dur,k,big=1.0):
         place(ch,big*.55*hp(np.random.default_rng(seed+int(root)).standard_normal(int(SR*.06)),1500)*ex(.06,60,.001),at)
         place(ch,.12*lp(shimmer(min(dur,1.2),k*2.2,seed+7),9000),at)
         place(ch,.5*chord(root,dur,k,side),at+.008)
+# 25% softer than the announcer voices (the voices peak near full scale)
+GAIN=.75
+
 def render(L,R,name,wet=.35):
     out=[]
     for ch,seed in [(L,3),(R,4)]: out.append(ch+wet*reverb(ch,seed))
-    x=np.stack(out,1); x=np.tanh(1.3*x/np.abs(x).max()); x=x/np.abs(x).max()*.95
+    x=np.stack(out,1); x=np.tanh(1.3*x/np.abs(x).max()); x=x/np.abs(x).max()*.95*GAIN
     f=int(SR*.05); x[-f:]*=np.linspace(1,0,f)[:,None]
     with wave.open(name+'.wav','wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x*32767).astype(np.int16).tobytes())
