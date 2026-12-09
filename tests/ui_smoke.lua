@@ -1356,6 +1356,34 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
+  -- our pet on our target: its killing blow sends no event of ours, so the target dying counts
+  local petTarget
+  local savedName = GetUnitName
+  GetUnitName = function(u, ...)
+    if u == "pettarget" then return petTarget end
+    return savedName(u, ...)
+  end
+  petTarget = "PetPrey"
+  clock = clock + 10; target("PetPrey"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
+  assert(sp.hiddenCount == 7, "our pet's kill (no event, pet on the target) not counted: " .. tostring(sp.hiddenCount))
+  -- the pet on another enemy: our target disappearing isn't counted
+  petTarget = "Someone"
+  clock = clock + 10; target("Runner"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
+  assert(sp.hiddenCount == 7, "counted a target the pet wasn't on")
+  -- our own killing blow with the pet on it too: counted once
+  petTarget = "Shared"
+  attackerToken = "player"
+  UnitTokenFromGUID = function() return attackerToken end
+  clock = clock + 10; target("Shared"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); clock = clock + 0.6; runTimers(); runTimers()
+  assert(sp.hiddenCount == 8, "our kill with the pet on it counted " .. tostring(sp.hiddenCount - 7) .. " times")
+  -- out of combat: not counted
+  petTarget = "Calm"
+  UnitTokenFromGUID = nil
+  UnitAffectingCombat = function() return false end
+  clock = clock + 10; target("Calm"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
+  assert(sp.hiddenCount == 8, "counted a pet's target out of combat")
+  UnitAffectingCombat = function() return true end
+  GetUnitName = savedName
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
   fire("PLAYER_ENTERING_WORLD", false, false)

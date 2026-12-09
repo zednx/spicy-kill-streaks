@@ -1424,7 +1424,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("dogank", "Shame ganks", "Killing a grey-level player (worth no honor)"), 0.5)
 	c:more(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
 	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
-	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
+	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; counts your pet's too, and may count a teammate's"), 0.5)
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)

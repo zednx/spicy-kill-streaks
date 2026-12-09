@@ -3735,6 +3735,25 @@ function SPECIAL.noteTargetLost()
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
 		SPECIAL.hiddenPending = nil
 		SPECIAL.hiddenKillCounts()
+		return
+	end
+	-- Our pet was attacking it: its killing blows come with no event of ours (sometimes with a
+	-- teammate's, sometimes with none), so the game can't tell them from a teammate finishing the
+	-- pet's target. Counted as our pet's (seen in game: right 4 times out of 5), unless a killing
+	-- blow of ours claims it in the meantime.
+	if alive.petOn and db.profile.dobgguess then
+		local lost = SPECIAL.targetLost
+		C_Timer.After(SPECIAL.LOST_WINDOW + 0.05, function()
+			if SPECIAL.targetLost ~= lost then return end -- (a killing blow of ours took it)
+			local okFight, fighting = pcall(UnitAffectingCombat, "player")
+			if not okFight or isSecret(fighting) or not fighting then
+				debugPrint("bg guess: our pet was on", lost.name, "but we're not in combat - not counted")
+				return
+			end
+			debugPrint("bg guess: our pet was on", lost.name, "and no killing blow of ours came: counted as our pet's (a guess)")
+			SPECIAL.lastAttackerToken, SPECIAL.lastAttackerIsUs = "our pet (a guess)", nil
+			SPECIAL.hiddenKillCounts()
+		end)
 	end
 end
 
