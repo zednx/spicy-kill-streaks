@@ -272,6 +272,11 @@ step("older setup: the 1.0.0 setup opens once at login", function()
   assert(ns.core.db().global.setup1Done, "setup1Done not saved")
 end)
 step("core exported", function() assert(ns.core and ns.core.db(), "no core/db") end)
+step("theme: Classic WoW is the default; the steps below start in Modern", function()
+  assert(ns.ui.theme() == "classic", "a new profile isn't Classic WoW: " .. tostring(ns.ui.theme()))
+  ns.ui.setTheme("spicy")
+  assert(ns.core.db().profile.theme == "spicy", "Modern not saved")
+end)
 -- Lines cascade in (SPECIAL.CASCADE apart) through timers; the steps below check what's on screen
 -- straight away, so they run without it. The cascade has its own step at the end.
 ns.core.special.CASCADE = 0
@@ -986,9 +991,9 @@ step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my ki
   assert(classicCard and classicCard.__parent.__scripts.OnClick, "no Classic WoW card")
   classicCard.__parent.__scripts.OnClick(classicCard.__parent)
   assert(ns.ui.theme() == "classic", "Classic WoW didn't set the theme")
-  local spicyCard = shown("SPICY")
+  local spicyCard = shown("MODERN")
   spicyCard.__parent.__scripts.OnClick(spicyCard.__parent)
-  assert(ns.ui.theme() == "spicy" and P.theme == nil, "Spicy didn't set the theme back")
+  assert(ns.ui.theme() == "spicy" and P.theme == "spicy", "Modern didn't set the theme back")
   ns.ui.setupStep(5)
   assert(shown("Who sees your kills?"), "step 5 isn't Who sees your kills")
   local party = shown("Party")
@@ -1075,6 +1080,23 @@ for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friend
     ns.ui.open()
   end)
 end
+step("theme: players updating from before 2.7.0 keep their look (Modern, unless they had picked Classic WoW)", function()
+  local g, P, sp = ns.core.db().global, ns.core.db().profile, ns.core.special
+  local was = { g.notesSeen, g.assistsOffer, P.theme, sp.assistsOfferQueued }
+  SpicyKillStreaksDB.profiles = SpicyKillStreaksDB.profiles or {}
+  local picked, blank = { theme = "classic" }, {}
+  SpicyKillStreaksDB.profiles["Test - A"], SpicyKillStreaksDB.profiles["Test - B"] = picked, blank
+  g.notesSeen, g.assistsOffer, P.theme, sp.assistsOfferQueued = "2.6.1", "shown", nil, true
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  assert(P.theme == "spicy" and blank.theme == "spicy", "an existing player's look changed to Classic WoW")
+  assert(picked.theme == "classic", "a player who picked Classic WoW lost it")
+  -- once only: Classic WoW picked after the update stays
+  ns.ui.setTheme("classic")
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  assert(ns.ui.theme() == "classic", "the update moved the theme again")
+  SpicyKillStreaksDB.profiles["Test - A"], SpicyKillStreaksDB.profiles["Test - B"] = nil, nil
+  g.notesSeen, g.assistsOffer, P.theme, sp.assistsOfferQueued = was[1], was[2], was[3], was[4]
+end)
 step("Classic WoW theme: the setup, What's new, Assists, match summary and war recap use WoW's dialog look", function()
   local function dialog(f) return f and f.__backdrop and tostring(f.__backdrop.edgeFile):find("DialogBox") ~= nil end
   local was = ns.core.db().profile.theme
@@ -2885,7 +2907,7 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   SlashCmdList.SPICYKILLSTREAKS("")
   InCombatLockdown = oldCombat
   assert(open == nil and rawget(_G, "SpicyKillStreaksWindow").__shown, "in combat, /sks should open the window")
-  P.theme = nil
+  P.theme = "spicy"
   -- picking a theme shows at once: Classic WoW moves the window's page to WoW's Options, Spicy back
   ns.ui.open("kos")
   ns.ui.setTheme("classic")
@@ -2895,7 +2917,7 @@ step("WoW's Settings > AddOns: every page of the window as its own entry", funct
   ns.ui.setTheme("spicy")
   runTimers()
   assert(rawget(_G, "SpicyKillStreaksWindow").__shown and ns.ui.current == "kos", "Spicy didn't bring the window back on the KOS page")
-  P.theme = nil
+  P.theme = "spicy"
   Settings = nil
 end)
 step("Classic WoW theme: Kudos and help cards in WoW's tooltip look", function()
@@ -2922,7 +2944,7 @@ step("Classic WoW theme: Kudos and help cards in WoW's tooltip look", function()
   assert(help.classic and help.button and help.button.__ftemplate == "UIPanelButtonTemplate", "no Blizzard Need help! button")
   assert(help.height == 94, "room for the timer bar: " .. tostring(help.height))
   kudos.clear()
-  P.theme = nil
+  P.theme = "spicy"
   -- and Spicy again
   local spicy = kudos.offer({ kind = "K", sender = "Bob", channel = "GUILD", who = "Bob", other = "Foe", rank = 0,
     multi = 0, streak = 1, guid = "Player-1-0042" })

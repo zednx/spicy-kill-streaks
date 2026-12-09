@@ -966,18 +966,19 @@ end
 -- The theme: Spicy (our window and cards) or Classic WoW ("classic": /sks opens WoW's Options >
 -- AddOns, see ui.openPreferred, and the Kudos and help cards take WoW's tooltip look, Kudos.lua).
 -- Not the same thing as Classic *mode* (ui.mode: fewer features).
-function ui.theme() return P().theme == "classic" and "classic" or "spicy" end
+-- Classic WoW is the default (nil); Modern is saved as "spicy", its name before 2.7.0
+function ui.theme() return P().theme == "spicy" and "spicy" or "classic" end
 function ui.setTheme(theme)
 	local before = ui.theme()
-	P().theme = theme == "classic" and "classic" or nil
+	P().theme = theme == "spicy" and "spicy" or nil
 	if ui.theme() ~= before and ui.applyTheme then ui.applyTheme() end
 end
 local function themeChoice()
-	return segmented(nil, { { "spicy", "Spicy" }, { "classic", "Classic WoW" } }, ui.theme, ui.setTheme, function(key)
+	return segmented(nil, { { "classic", "Classic WoW" }, { "spicy", "Modern" } }, ui.theme, ui.setTheme, function(key)
 		if key == "classic" then
 			return "Fits in with WoW's own UI: /sks opens Options > AddOns, and Kudos and help cards look like WoW's tooltips."
 		end
-		return "Our own window with bold Spicy cards. /sks opens this window."
+		return "Our own window with bold, colourful cards. /sks opens this window."
 	end)
 end
 
@@ -4174,7 +4175,7 @@ STEPS[6] = {
 	end,
 }
 
--- The theme: Spicy or Classic WoW, each with a Kudos card drawn in its look
+-- The theme: Classic WoW (the default) or Modern ("spicy"), each with a Kudos card drawn in its look
 STEPS[9] = {
 	title = "Pick a look",
 	subtitle = "How Spicy Kill Streaks fits into your UI.",
@@ -4183,12 +4184,12 @@ STEPS[9] = {
 	build = function(page)
 		local cards = cardRow(page, 2, 0, 298, 410)
 		local info = {
-			{ key = "spicy", sample = "SPICY", sampleColor = COLORS.accent, font = fontInfo("bangers"),
-				bullets = { "Our own settings window, with a live preview", "/sks and the minimap button open it",
-					"Bold Spicy cards for Kudos and help" } },
 			{ key = "classic", sample = "CLASSIC WOW", sampleColor = { 1, 0.82, 0 }, font = STANDARD_TEXT_FONT,
 				bullets = { "Settings in WoW's Options > AddOns", "/sks and the minimap button open them there",
 					"Kudos and help cards in WoW's tooltip style" } },
+			{ key = "spicy", sample = "MODERN", sampleColor = COLORS.accent, font = fontInfo("bangers"),
+				bullets = { "Our own settings window, with a live preview", "/sks and the minimap button open it",
+					"Bold, colourful cards for Kudos and help" } },
 		}
 		return function()
 			for i, b in ipairs(cards) do
@@ -4342,7 +4343,7 @@ function ui.setupStep(n)
 	setup.back:SetShown(n > 1)
 end
 
--- Built in the theme's look (Spicy or Classic WoW); built again when the theme has changed since
+-- Built in the theme's look (Classic WoW or Modern); built again when the theme has changed since
 local function newSetup()
 	local look = ui.theme()
 	inLook(look == "classic", buildSetup)
@@ -4500,8 +4501,8 @@ local function buildAssistsNews()
 	-- the banner, as in What's new
 	local bannerH = 110
 	popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
-		title = "NEW: |cff8ccdffASSISTS|r", classicTitle = "New: Assists",
-		tagline = "Your share of the kill, even when the killing blow isn't yours.", close = function() f:Hide() end })
+		title = "NEW IN |cff8ccdff2.7|r", classicTitle = "New in 2.7",
+		tagline = "Assists: your share of the kill. And a new look that fits in with WoW.", close = function() f:Hide() end })
 
 	local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	intro:SetPoint("TOP", f, "TOP", 0, -(bannerH + 20))
@@ -4512,7 +4513,7 @@ local function buildAssistsNews()
 
 	-- the live preview
 	local stage = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	stage:SetSize(560, 140)
+	stage:SetSize(560, 110)
 	stage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 66))
 	paint(stage, { 0.05, 0.065, 0.06 }, 1)
 	local attached = ns.preview and ns.preview.attach(stage)
@@ -4561,13 +4562,13 @@ local function buildAssistsNews()
 	heading:SetText("PICK A SOUND  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click one to hear it climb)|r")
 
 	-- the sets: four cards across
-	local gap, cw, chh = 14, 160, 96
+	local gap, cw, chh = 14, 160, 88
 	local total = cw * #ui.ASSIST_SETS + gap * (#ui.ASSIST_SETS - 1)
 	local setCards = {}
 	for i, v in ipairs(ui.ASSIST_SETS) do
 		local b = makeCard(f)
 		b:SetSize(cw, chh)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - total) / 2 + (i - 1) * (cw + gap), -(bannerH + 250))
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - total) / 2 + (i - 1) * (cw + gap), -(bannerH + 214))
 		b:SetScript("OnClick", function()
 			pick.set = v.key
 			f.refresh()
@@ -4578,9 +4579,9 @@ local function buildAssistsNews()
 
 	-- where: two switch cards
 	local where = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	where:SetPoint("TOP", f, "TOP", 0, -(bannerH + 362))
+	where:SetPoint("TOP", f, "TOP", 0, -(bannerH + 314))
 	where:SetText("WHERE")
-	local wcw, wch = 300, 76
+	local wcw, wch = 300, 64
 	local wtotal = wcw * 2 + gap
 	local whereInfo = {
 		{ key = "bg", title = "Battlegrounds and arenas", desc = "Where most assists happen" },
@@ -4590,7 +4591,7 @@ local function buildAssistsNews()
 	for i, w in ipairs(whereInfo) do
 		local b = makeCard(f)
 		b:SetSize(wcw, wch)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 386))
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 336))
 		b:SetScript("OnClick", function()
 			pick[w.key] = not pick[w.key]
 			f.refresh()
@@ -4599,7 +4600,33 @@ local function buildAssistsNews()
 	end
 
 	local classic = skin.classic -- (set names in Bangers, or WoW's gold Friz)
+	-- the look: Classic WoW (the default from 2.7.0) or Modern (what players from before keep). A click
+	-- switches at once, so this popup shows it straight away (ui.applyTheme builds it again).
+	local lookHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	lookHead:SetPoint("TOP", f, "TOP", 0, -(bannerH + 412))
+	lookHead:SetText("LOOK  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click to switch now)|r")
+	local lookInfo = {
+		{ key = "classic", title = "Classic WoW", desc = "WoW's own style. Settings in Options > AddOns" },
+		{ key = "spicy", title = "Modern", desc = "Our own window and bold, colourful cards" },
+	}
+	local lookCards = {}
+	for i, l in ipairs(lookInfo) do
+		local b = makeCard(f)
+		b:SetSize(wcw, wch)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 434))
+		b:SetScript("OnClick", function() ui.setTheme(l.key) end)
+		lookCards[i] = b
+	end
+
 	function f.refresh()
+		for i, l in ipairs(lookInfo) do
+			local b = lookCards[i]
+			setCard(b, { title = l.title, desc = l.desc }, ui.theme() == l.key)
+			b.title:ClearAllPoints()
+			b.title:SetPoint("TOP", b, "TOP", 0, -13)
+			b.desc:ClearAllPoints()
+			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
+		end
 		for i, v in ipairs(ui.ASSIST_SETS) do
 			local label = ns.stingers and ns.stingers.label(v.key) or v.key
 			label = label:sub(1, 1):upper() .. label:sub(2)
@@ -4613,7 +4640,7 @@ local function buildAssistsNews()
 			local b = whereCards[i]
 			setCard(b, { title = w.title, desc = w.desc }, pick[w.key])
 			b.title:ClearAllPoints()
-			b.title:SetPoint("TOP", b, "TOP", 0, -16)
+			b.title:SetPoint("TOP", b, "TOP", 0, -13)
 			b.desc:ClearAllPoints()
 			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
 		end

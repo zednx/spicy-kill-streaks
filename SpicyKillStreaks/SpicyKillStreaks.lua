@@ -4732,6 +4732,15 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 			if db.global.assistsOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.ASSISTS_SINCE) then
 				db.global.assistsOffer = "pending"
 			end
+			-- Classic WoW became the default theme in 2.7.0: players from before keep the look they
+			-- had (Modern, saved as "spicy") unless they had picked Classic WoW
+			if SPECIAL.versionBefore(db.global.notesSeen or "1", "2.7.0") then
+				for _, prof in pairs(type(SpicyKillStreaksDB) == "table" and type(SpicyKillStreaksDB.profiles) == "table"
+					and SpicyKillStreaksDB.profiles or {}) do
+					if type(prof) == "table" and prof.theme == nil then prof.theme = "spicy" end
+				end
+				if db.profile.theme == nil then db.profile.theme = "spicy" end
+			end
 		end
 		db.global.notesSeen = VERSION
 	end

@@ -14,7 +14,9 @@ ns.patchNotes = {
 			{ "Assists", "Battlegrounds and arenas, world PvP, or both" },
 			{ "Kudos", "Stacking sound: a stinger set that climbs with each kudos, instead of loot toasts" },
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
+			{ "Theme", "Classic WoW is the default for new players; the Spicy look is now called Modern (yours stays as it was)" },
 			{ "Theme", "Classic WoW: the setup, What's new, Assists, match summary and war recap in WoW's dialog look" },
+			{ "Theme", "A new theme shows straight away, and the update popup lets you try either look" },
 		},
 		fixed = {
 			{ "Battlegrounds", "Killing blows the addon couldn't see (like your pet's) count for challenges at match end" },

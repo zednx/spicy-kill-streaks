@@ -17,7 +17,7 @@ local function core() return ns.core end
 local function cfg() return ns.core.db().profile.kudos end
 local function kit() return ns.ui and ns.ui.kit end
 -- The Classic WoW theme (UI.lua's Theme): cards in WoW's own tooltip look instead of Spicy's
-local function classicLook() return ns.core.db().profile.theme == "classic" end
+local function classicLook() return ns.core.db().profile.theme ~= "spicy" end -- (Classic WoW is the default)
 kudos.classicLook = classicLook
 
 local SHOW_FOR = 20        -- seconds a friend's kill or death stays offered
