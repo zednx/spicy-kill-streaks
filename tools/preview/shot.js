@@ -1,7 +1,7 @@
 // tools/preview/shot.js: a screenshot of a screen of the addon, drawn outside the game.
 //   node tools/preview/shot.js <screen> [out.png] [--tall] [--crop=x,y,w,h]
 // Screens: page:<id> (home, sound, announcer, screen, friends, aid, kudos, board, kos, war,
-// challenges, records, stats, extras, soundboard, about, news, classic), setup:<1-6>, whatsnew, assists,
+// challenges, records, stats, extras, soundboard, about, news, classic), setup:<1-6>, whatsnew, assists, assists:2,
 // recap, match, kudos. Needs Lua 5.1 and Node with Playwright. To look around in your own browser
 // instead, run serve.js.
 const path = require('path');

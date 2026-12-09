@@ -4176,6 +4176,43 @@ STEPS[6] = {
 }
 
 -- The theme: Classic WoW (the default) or Modern ("spicy"), each with a Kudos card drawn in its look
+-- The two looks, as cards: a sample name, three lines and a friend's kill drawn in that look. A click
+-- switches at once (ui.applyTheme builds what's open again); then `after`, if given.
+local LOOK_INFO = {
+	{ key = "classic", sample = "CLASSIC WOW", sampleColor = { 1, 0.82, 0 }, font = STANDARD_TEXT_FONT,
+		bullets = { "Settings in WoW's Options > AddOns", "/sks and the minimap button open them there",
+			"Kudos and help cards in WoW's tooltip style" } },
+	{ key = "spicy", sample = "MODERN", sampleColor = COLORS.accent, bangers = true,
+		bullets = { "Our own settings window, with a live preview", "/sks and the minimap button open it",
+			"Bold, colourful cards for Kudos and help" } },
+}
+local function fillLookCards(cards, after)
+	for i, b in ipairs(cards) do
+		local v = LOOK_INFO[i]
+		local function pick()
+			ui.setTheme(v.key)
+			if after then after() end
+		end
+		setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor, keepFont = true,
+			sampleSize = v.key == "spicy" and 40 or 30, sampleFont = v.bangers and fontInfo("bangers") or v.font },
+			ui.theme() == v.key)
+		bulletLines(b, v.bullets)
+		-- a friend's kill, as it would pop up
+		if not b.kudos and ns.kudos and ns.kudos.drawCard then
+			local row = ns.kudos.drawCard(b, 62, "kill", 220, v.key)
+			ns.kudos.setOfferText(row, "Bob", "Rampage", false, "ROGUE")
+			ns.kudos.addChips(row, pick)
+			row:SetPoint("TOP", b, "TOP", 0, -156)
+			row.close:SetScript("OnClick", pick)
+			row:EnableMouse(false)
+			row.bar:SetWidth((row.barMax or 214) * 0.6)
+			row.bar:Show()
+			b.kudos = row
+		end
+		b:SetScript("OnClick", pick)
+	end
+end
+
 STEPS[9] = {
 	title = "Pick a look",
 	subtitle = "How Spicy Kill Streaks fits into your UI.",
@@ -4183,39 +4220,8 @@ STEPS[9] = {
 	hint = "You can switch any time: Theme, on the Home page.",
 	build = function(page)
 		local cards = cardRow(page, 2, 0, 298, 410)
-		local info = {
-			{ key = "classic", sample = "CLASSIC WOW", sampleColor = { 1, 0.82, 0 }, font = STANDARD_TEXT_FONT,
-				bullets = { "Settings in WoW's Options > AddOns", "/sks and the minimap button open them there",
-					"Kudos and help cards in WoW's tooltip style" } },
-			{ key = "spicy", sample = "MODERN", sampleColor = COLORS.accent, font = fontInfo("bangers"),
-				bullets = { "Our own settings window, with a live preview", "/sks and the minimap button open it",
-					"Bold, colourful cards for Kudos and help" } },
-		}
-		return function()
-			for i, b in ipairs(cards) do
-				local v = info[i]
-				local function pick()
-					ui.setTheme(v.key) -- (a new look builds the setup again in it: ui.applyTheme)
-					setup.refresh()
-				end
-				setCard(b, { title = "", desc = "", sample = v.sample, sampleColor = v.sampleColor, keepFont = true,
-					sampleSize = v.key == "spicy" and 40 or 30, sampleFont = v.font }, ui.theme() == v.key)
-				bulletLines(b, v.bullets)
-				-- a friend's kill, as it would pop up
-				if not b.kudos and ns.kudos and ns.kudos.drawCard then
-					local row = ns.kudos.drawCard(b, 62, "kill", 220, v.key)
-					ns.kudos.setOfferText(row, "Bob", "Rampage", false, "ROGUE")
-					ns.kudos.addChips(row, pick)
-					row:SetPoint("TOP", b, "TOP", 0, -156)
-					row.close:SetScript("OnClick", pick)
-					row:EnableMouse(false)
-					row.bar:SetWidth((row.barMax or 214) * 0.6)
-					row.bar:Show()
-					b.kudos = row
-				end
-				b:SetScript("OnClick", pick)
-			end
-		end
+		-- (a new look builds the setup again in it: ui.applyTheme)
+		return function() fillLookCards(cards, function() setup.refresh() end) end
 	end,
 }
 
@@ -4502,9 +4508,43 @@ local function buildAssistsNews()
 	local bannerH = 110
 	popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
 		title = "NEW IN |cff8ccdff2.7|r", classicTitle = "New in 2.7",
-		tagline = "Assists: your share of the kill. And a new look that fits in with WoW.", close = function() f:Hide() end })
+		tagline = "A new look that fits in with WoW, and assists: your share of the kill.", close = function() f:Hide() end })
 
-	local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	-- Two screens: the new look first, then Assists (Next)
+	local lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	lp:SetAllPoints()
+	ap:SetAllPoints()
+	f.lookPage, f.assistPage = lp, ap
+	function f.showPage(n)
+		f.page = n == 2 and 2 or 1
+		lp:SetShown(f.page == 1)
+		ap:SetShown(f.page == 2)
+		if f.page == 2 then f.idle() end
+	end
+
+	-- 1: the look. Classic WoW is the new default; players from before keep theirs, and can try it here.
+	local lookTitle = lp:CreateFontString(nil, "OVERLAY")
+	font(lookTitle, 30)
+	if skin.classic then lookTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) lookTitle:SetShadowOffset(1, -1) end
+	lookTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 28))
+	lookTitle:SetText("A new look")
+	local lookIntro = lp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	lookIntro:SetPoint("TOP", lookTitle, "BOTTOM", 0, -10)
+	lookIntro:SetWidth(SETUP_W - 120)
+	lookIntro:SetText("Spicy Kill Streaks can now fit in with WoW's own UI. You're on the look you had: "
+		.. "click a card to switch, and it changes straight away. Theme, on the Home page, switches back any time.")
+	local lookCards = {}
+	for i = 1, 2 do
+		local b = makeCard(lp)
+		b:SetSize(410, 298)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - 834) / 2 + (i - 1) * 424, -(bannerH + 120))
+		lookCards[i] = b
+	end
+	local nextBtn = makeButton(lp, "Next: Assists   >", function() f.showPage(2) end, "primary", skin.classic and 200 or 260, 42)
+	nextBtn:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
+
+	-- 2: Assists
+	local intro = ap:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	intro:SetPoint("TOP", f, "TOP", 0, -(bannerH + 20))
 	intro:SetWidth(SETUP_W - 120)
 	intro:SetJustifyH("CENTER")
@@ -4512,8 +4552,8 @@ local function buildAssistsNews()
 		.. "and a sound. Each one in a row climbs a level: |cff8ccdffASSIST x2!|r, |cff8ccdffx3!|r and up, with the next sound up.")
 
 	-- the live preview
-	local stage = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	stage:SetSize(560, 110)
+	local stage = CreateFrame("Frame", nil, ap, "BackdropTemplate")
+	stage:SetSize(560, 140)
 	stage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 66))
 	paint(stage, { 0.05, 0.065, 0.06 }, 1)
 	local attached = ns.preview and ns.preview.attach(stage)
@@ -4557,18 +4597,18 @@ local function buildAssistsNews()
 			sub = "Click a sound below to hear five in a row" })
 	end
 
-	local heading = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	local heading = ap:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	heading:SetPoint("TOP", stage, "BOTTOM", 0, -18)
 	heading:SetText("PICK A SOUND  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click one to hear it climb)|r")
 
 	-- the sets: four cards across
-	local gap, cw, chh = 14, 160, 88
+	local gap, cw, chh = 14, 160, 96
 	local total = cw * #ui.ASSIST_SETS + gap * (#ui.ASSIST_SETS - 1)
 	local setCards = {}
 	for i, v in ipairs(ui.ASSIST_SETS) do
-		local b = makeCard(f)
+		local b = makeCard(ap)
 		b:SetSize(cw, chh)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - total) / 2 + (i - 1) * (cw + gap), -(bannerH + 214))
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - total) / 2 + (i - 1) * (cw + gap), -(bannerH + 250))
 		b:SetScript("OnClick", function()
 			pick.set = v.key
 			f.refresh()
@@ -4578,10 +4618,10 @@ local function buildAssistsNews()
 	end
 
 	-- where: two switch cards
-	local where = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	where:SetPoint("TOP", f, "TOP", 0, -(bannerH + 314))
+	local where = ap:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	where:SetPoint("TOP", f, "TOP", 0, -(bannerH + 362))
 	where:SetText("WHERE")
-	local wcw, wch = 300, 64
+	local wcw, wch = 300, 76
 	local wtotal = wcw * 2 + gap
 	local whereInfo = {
 		{ key = "bg", title = "Battlegrounds and arenas", desc = "Where most assists happen" },
@@ -4589,9 +4629,9 @@ local function buildAssistsNews()
 	}
 	local whereCards = {}
 	for i, w in ipairs(whereInfo) do
-		local b = makeCard(f)
+		local b = makeCard(ap)
 		b:SetSize(wcw, wch)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 336))
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 386))
 		b:SetScript("OnClick", function()
 			pick[w.key] = not pick[w.key]
 			f.refresh()
@@ -4600,33 +4640,8 @@ local function buildAssistsNews()
 	end
 
 	local classic = skin.classic -- (set names in Bangers, or WoW's gold Friz)
-	-- the look: Classic WoW (the default from 2.7.0) or Modern (what players from before keep). A click
-	-- switches at once, so this popup shows it straight away (ui.applyTheme builds it again).
-	local lookHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	lookHead:SetPoint("TOP", f, "TOP", 0, -(bannerH + 412))
-	lookHead:SetText("LOOK  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click to switch now)|r")
-	local lookInfo = {
-		{ key = "classic", title = "Classic WoW", desc = "WoW's own style. Settings in Options > AddOns" },
-		{ key = "spicy", title = "Modern", desc = "Our own window and bold, colourful cards" },
-	}
-	local lookCards = {}
-	for i, l in ipairs(lookInfo) do
-		local b = makeCard(f)
-		b:SetSize(wcw, wch)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - wtotal) / 2 + (i - 1) * (wcw + gap), -(bannerH + 434))
-		b:SetScript("OnClick", function() ui.setTheme(l.key) end)
-		lookCards[i] = b
-	end
-
 	function f.refresh()
-		for i, l in ipairs(lookInfo) do
-			local b = lookCards[i]
-			setCard(b, { title = l.title, desc = l.desc }, ui.theme() == l.key)
-			b.title:ClearAllPoints()
-			b.title:SetPoint("TOP", b, "TOP", 0, -13)
-			b.desc:ClearAllPoints()
-			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
-		end
+		fillLookCards(lookCards, function() if f:IsShown() then f.refresh() end end)
 		for i, v in ipairs(ui.ASSIST_SETS) do
 			local label = ns.stingers and ns.stingers.label(v.key) or v.key
 			label = label:sub(1, 1):upper() .. label:sub(2)
@@ -4640,7 +4655,7 @@ local function buildAssistsNews()
 			local b = whereCards[i]
 			setCard(b, { title = w.title, desc = w.desc }, pick[w.key])
 			b.title:ClearAllPoints()
-			b.title:SetPoint("TOP", b, "TOP", 0, -13)
+			b.title:SetPoint("TOP", b, "TOP", 0, -16)
 			b.desc:ClearAllPoints()
 			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -8)
 		end
@@ -4649,7 +4664,7 @@ local function buildAssistsNews()
 	end
 
 	-- Turn on (with the picks), or leave them off
-	f.turnOn = makeButton(f, "Turn on assists", function()
+	f.turnOn = makeButton(ap, "Turn on assists", function()
 		local p = P()
 		p.doassist, p.doassistworld, p.assistset = pick.bg and true or false, pick.world and true or false, pick.set
 		f:Hide()
@@ -4657,11 +4672,13 @@ local function buildAssistsNews()
 			.. "). Change them any time: |cffffd100/sks|r > Callouts > Assists.")
 	end, "primary", skin.classic and 200 or 260, 42)
 	f.turnOn:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
-	local no = makeButton(f, "No thanks", function()
+	local no = makeButton(ap, "No thanks", function()
 		f:Hide()
 		core().chat("Assists stay off. Turn them on any time: |cffffd100/sks|r > Callouts > Assists.")
 	end, "ghost", 120, 32)
 	no:SetPoint("LEFT", f.turnOn, "RIGHT", 18, 0)
+	local back = makeButton(ap, "<  Back", function() f.showPage(1) end, "ghost", 100, 32)
+	back:SetPoint("RIGHT", f.turnOn, "LEFT", -18, 0)
 	return f
 end
 
@@ -4676,7 +4693,7 @@ function ui.openAssistsNews()
 	end
 	f.refresh()
 	f:Show()
-	f.idle()
+	f.showPage(f.page or 1)
 	return f
 end
 
@@ -5268,8 +5285,9 @@ function ui.applyTheme()
 		local picked = an.pick
 		an:Hide()
 		local new = ui.openAssistsNews()
-		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked)
+		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked, on the same screen)
 		new.refresh()
+		new.showPage(an.page)
 		keepSpot(an, new)
 	end
 	if summary and summary:IsShown() and summary.look ~= look and summary.match then

@@ -432,6 +432,12 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   -- nothing plays as it opens, and no sound is picked yet
   assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
   assert(f.pick.set == "none", "the popup should start on None")
+  -- screen 1 is the new look (on the look they had); Next goes to Assists
+  assert(f.page == 1 and f.lookPage.__shown and not f.assistPage.__shown, "the popup should open on the look")
+  local nextBtn = find("Next: Assists   >")
+  assert(nextBtn, "no Next button")
+  nextBtn.__scripts.OnClick(nextBtn)
+  assert(f.page == 2 and f.assistPage.__shown and not f.lookPage.__shown, "Next didn't go to Assists")
   local blaster = find("BLASTER")
   assert(blaster, "no Blaster card")
   blaster.__scripts.OnClick(blaster); runTimers()
@@ -1123,7 +1129,18 @@ step("Classic WoW theme: the setup, What's new, Assists, match summary and war r
   ns.ui.setTheme("classic")
   local an = ns.ui.openAssistsNews()
   assert(dialog(an) and an.pick.set == "none", "Assists not in the dialog look")
-  an:Hide()
+  -- its look cards switch at once, and it stays on that screen
+  an.showPage(1)
+  local modern
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "MODERN" and fs.__parent and fs.__parent.__parent == an.lookPage then modern = fs.__parent end
+  end
+  assert(modern, "no Modern card on the look screen")
+  modern.__scripts.OnClick(modern)
+  local an1 = ns.ui.assistsNews
+  assert(ns.ui.theme() == "spicy" and an1 ~= an and an1.__shown and not dialog(an1) and an1.page == 1, "the look card didn't switch at once")
+  an1:Hide()
+  ns.ui.setTheme("classic")
   ns.ui.matchSummary({ zone = "Warsong Gulch", kills = 2, best = 2, result = "win" })
   local ms = rawget(_G, "SpicyKillStreaksMatchSummary")
   assert(dialog(ms) and ms.badge.text:GetText() == "VICTORY", "match summary not in the dialog look")
