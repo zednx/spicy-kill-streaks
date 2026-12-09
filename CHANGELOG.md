@@ -1,9 +1,11 @@
 # Changelog
 
-## v2.6.2
+## v2.7.0
 
 - **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. The callout the announcer is saying comes first, together with its voice line, the "you killed" line and a voice pack's taunt, then the rest.
-- **TAKEDOWN!** In battlegrounds and arenas, when an enemy you were fighting dies and the killing blow isn't one the addon can see as yours (a teammate's, or your pet's, which the game never shows to addons), you get a smaller steel-blue TAKEDOWN! with a sound. It doesn't count toward streaks or stats. Pick the sound (or none) under Callouts > Battlegrounds, or switch it off.
+- **ASSIST!** When an enemy you were fighting dies and the killing blow isn't one the addon can see as yours (a teammate's, or your pet's, which the game never shows to addons), you get a smaller steel-blue ASSIST! with a sound. Assists in a row climb: each one within 30 seconds of the last shows ASSIST x2!, x3! and so on and plays the next sound up, until you die. They don't count toward streaks or stats. On in battlegrounds and arenas; switch on **In world PvP** for the open world too. Under Callouts > More > Assists.
+- **Stinger sounds:** four new sets of five sounds that climb a level each time, made for Spicy Kill Streaks: **Stars** (bright and sparkly), **Synth** (short power chords), **Inferno** (a heavy explosion and growl) and **Blaster** (a laser shot with a big boom). Pick one for assists, or put your own five files in `sounds\custom\stingers\` (1.ogg to 5.ogg) and pick **Custom**.
+- **Kudos: Stacking sound.** Kudos for the same kill can now play a stinger set, a level up with each one, instead of the loot toasts at 3 and 5 (still the default).
 - **Battlegrounds: killing blows the addon couldn't see still count for challenges.** The game hides some killing blows from addons (your pet's are never shown). When the match ends, the final scoreboard is read, and any it missed count quietly toward kill challenges and today's kills (no callouts). Not after a /reload mid-match, when the addon's own count is short.
 - **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log.
 

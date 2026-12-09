@@ -1356,32 +1356,81 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
-  -- TAKEDOWN!: our target died (an honorable kill came) and the killing blow wasn't ours
+  -- ASSIST!: our target died (an honorable kill came) and the killing blow wasn't ours
   local P = ns.core.db().profile
-  P.doscreen, P.dotakedown = true, true
-  local function takedownShown()
-    for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then return true end end
+  P.doscreen, P.doassist, P.doassistworld, P.assistset = true, true, false, "stars"
+  P.dosound, P.mutebg = true, false
+  ns.core.db().global.snoozeUntil = 0
+  local function assistShown(text)
+    for _, f in ipairs(FONTSTRINGS) do if f.__text == (text or "ASSIST!") then return true end end
     return false
   end
+  local stung = {}
+  local savedPSF = PlaySoundFile
+  PlaySoundFile = function(f) if tostring(f):find("Stingers", 1, true) then stung[#stung + 1] = tostring(f) end return true end
   local before = sp.hiddenCount
   clearShown()
   clock = clock + 10; target("Teamed"); clock = clock + 0.5; target(nil); clock = clock + 0.3
   fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
-  assert(takedownShown(), "no TAKEDOWN! for an enemy we fought that a teammate killed")
-  assert(sp.hiddenCount == before, "a takedown counted as a kill")
-  -- our own killing blow: no takedown on top
+  assert(assistShown(), "no ASSIST! for an enemy we fought that a teammate killed")
+  assert(sp.hiddenCount == before, "an assist counted as a kill")
+  assert(stung[1] and stung[1]:find("Stingers\\stars\\1%.ogg$"), "assist 1 didn't play Stars level 1: " .. tostring(stung[1]))
+  -- another within 30 seconds: a level up
+  clearShown()
+  clock = clock + 10; target("Teamed2"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(assistShown("ASSIST x2!"), "the second assist in a row isn't ASSIST x2!")
+  assert(stung[2] and stung[2]:find("stars\\2%.ogg$"), "assist 2 didn't play level 2: " .. tostring(stung[2]))
+  -- our own killing blow: no assist on top
   clearShown()
   local tok = "player"
   UnitTokenFromGUID = function() return tok end
   clock = clock + 10; target("Mine"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil)
   fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.6; runTimers(); runTimers()
   assert(sp.hiddenCount == before + 1, "our kill wasn't counted")
-  assert(not takedownShown(), "a TAKEDOWN! on top of our own kill")
+  assert(not assistShown() and not assistShown("ASSIST x3!"), "an ASSIST! on top of our own kill")
   UnitTokenFromGUID = nil
   -- our target vanished with no honorable kill (stealth, out of range): nothing
   clearShown()
   clock = clock + 10; target("Stealthy"); clock = clock + 0.5; target(nil); clock = clock + 1.6; runTimers(); runTimers()
-  assert(not takedownShown(), "a TAKEDOWN! for a target that just vanished")
+  assert(not assistShown() and not assistShown("ASSIST x3!"), "an ASSIST! for a target that just vanished")
+  -- a long gap: back to level 1
+  clearShown()
+  clock = clock + 40; target("Later"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(assistShown(), "an assist after a long gap isn't back to ASSIST!")
+  assert(stung[#stung]:find("stars\\1%.ogg$"), "after a gap: " .. stung[#stung])
+  -- switched off: nothing
+  P.doassist = false
+  clearShown()
+  clock = clock + 10; target("Off"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(not assistShown() and not assistShown("ASSIST x2!"), "an assist with assists off")
+  P.doassist = true
+  -- world PvP: off by default, then on (our own killing blows come through PARTY_KILL there)
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  runTimers()
+  clearShown()
+  clock = clock + 40; target("Roamer"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(not assistShown(), "a world PvP assist with In world PvP off")
+  P.doassistworld = true
+  clock = clock + 40; target("Roamer2"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(assistShown(), "no world PvP assist with In world PvP on")
+  clearShown()
+  clock = clock + 40; target("MyKill"); clock = clock + 0.5; target(nil); sp.lastOwnKillAt = clock; clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(not assistShown(), "a world PvP assist on top of our own killing blow")
+  -- None: the callout without a sound
+  P.assistset = "none"
+  local n = #stung
+  clock = clock + 40; target("Quiet"); clock = clock + 0.5; target(nil); clock = clock + 0.3
+  fire("PLAYER_PVP_KILLS_CHANGED", "player"); clock = clock + 1.3; runTimers(); runTimers()
+  assert(assistShown() and #stung == n, "assist sound None still played a stinger")
+  P.assistset, P.doassistworld = "stars", false
+  PlaySoundFile = savedPSF
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
   fire("PLAYER_ENTERING_WORLD", false, false)
@@ -2736,19 +2785,72 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   runTimers()
   dl.setEnabled(false)
 end)
-step("Takedown: a live preview on hover, and Play shows it in game", function()
+step("Assist: a live preview on hover, and Play shows five in a row in game", function()
   local P = ns.core.db().profile
-  P.doscreen = true
+  P.doscreen, P.assistset = true, "blaster"
   clearShown()
-  ns.preview.sample({ text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" })
+  ns.preview.sample({ text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" })
   local seen = false
-  for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then seen = true end end
-  assert(seen, "no TAKEDOWN! in the live preview")
+  for _, f in ipairs(FONTSTRINGS) do if f.__text == "ASSIST!" then seen = true end end
+  assert(seen, "no ASSIST! in the live preview")
   clearShown()
-  ns.core.special.takedownPreview()
-  seen = false
-  for _, f in ipairs(FONTSTRINGS) do if f.__text == "TAKEDOWN!" then seen = true end end
-  assert(seen, "Play didn't show TAKEDOWN!")
+  local played = {}
+  local savedPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  ns.core.special.assistPreview()
+  runTimers()
+  PlaySoundFile = savedPSF
+  local texts = {}
+  for _, f in ipairs(FONTSTRINGS) do if f.__text and f.__text:find("^ASSIST") then texts[f.__text] = true end end
+  assert(texts["ASSIST!"] and texts["ASSIST x5!"], "Play didn't show ASSIST! up to x5")
+  local levels = {}
+  for _, f in ipairs(played) do local l = f:match("Stingers\\blaster\\(%d)%.ogg$") if l then levels[#levels + 1] = l end end
+  assert(table.concat(levels) == "12345", "Play didn't climb Blaster 1-5: " .. table.concat(levels, ","))
+  P.assistset = "stars"
+end)
+step("stinger sets: every level's file ships, custom plays from sounds\\custom, and they respect the sound settings", function()
+  local st = ns.stingers
+  for _, set in ipairs(st.SETS) do
+    if set.key ~= "custom" then
+      for level = 1, st.LEVELS do
+        local f = io.open(root .. "/Media/Stingers/" .. set.key .. "/" .. level .. ".ogg", "rb")
+        assert(f, "missing Media/Stingers/" .. set.key .. "/" .. level .. ".ogg")
+        f:close()
+      end
+    end
+  end
+  local P = ns.core.db().profile
+  local played = {}
+  local savedPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return not tostring(f):find("%.ogg$") or not tostring(f):find("custom") end
+  assert(st.play("custom", 9, true), "custom: the .mp3 wasn't tried after the .ogg")
+  assert(played[1]:find("sounds\\custom\\stingers\\5%.ogg$") and played[2]:find("5%.mp3$"), table.concat(played, " "))
+  played = {}
+  P.dosound = false
+  assert(not st.play("stars", 1), "a stinger played with sounds off")
+  assert(st.play("stars", 1, true), "a forced stinger (preview) didn't play with sounds off")
+  P.dosound = true
+  assert(not st.play("none", 1, true) and not st.play("nope", 1, true), "None or an unknown set played")
+  PlaySoundFile = savedPSF
+end)
+step("kudos: the stacking sound plays a stinger level per kudos, or the loot toasts", function()
+  local K = ns.core.db().profile.kudos
+  local played = {}
+  local savedPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  K.sound, K.stinger = true, "inferno"
+  ns.kudos.playKudosSound({ kind = "K" }, 3, true)
+  local hit = false
+  for _, f in ipairs(played) do if f:find("Stingers\\inferno\\3%.ogg$") then hit = true end end
+  assert(hit, "kudos 3 didn't play Inferno level 3: " .. table.concat(played, " "))
+  played = {}
+  K.stinger = "toasts"
+  ns.kudos.playKudosSound({ kind = "K" }, 3, true)
+  hit = false
+  for _, f in ipairs(played) do if f == tostring(ns.kudos.STACK_SOUNDS[3]) then hit = true end
+    assert(not f:find("Stingers", 1, true), "a stinger with Loot toasts picked") end
+  assert(hit, "kudos 3 didn't play the loot toast: " .. table.concat(played, " "))
+  PlaySoundFile = savedPSF
 end)
 step("match end: killing blows the addon couldn't see (a pet's) top up kill challenges, quietly", function()
   local sp = ns.core.special

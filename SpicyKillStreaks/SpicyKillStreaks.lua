@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.6.2"
+local VERSION = "2.7.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -93,8 +93,9 @@ local defaults = {
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
 		doflagsounds = true,     -- announcer lines for flags taken, dropped, returned and captured
 		dobgguess = true,        -- battlegrounds: count hidden killing blows that look like ours (see SPECIAL.hiddenKill)
-		dotakedown = true,       -- battlegrounds: "TAKEDOWN!" when an enemy we fought dies and the killing blow isn't ours
-		takedownsound = "chime", -- its sound (SPECIAL.TAKEDOWN_SOUNDS), or "none"
+		doassist = true,         -- battlegrounds and arenas: "ASSIST!" when an enemy we fought dies and the killing blow isn't ours
+		doassistworld = false,   -- the same in world PvP (outside instances)
+		assistset = "stars",     -- its stinger set (Stingers.lua), a level up for each assist in a row; or "none"
 		dozonechange = false,
 		-- sound
 		dosound = true,
@@ -203,6 +204,7 @@ local defaults = {
 			receive = true,  -- show the kudos friends send us (nothing arrives unless someone sends)
 			chat = false,    -- also post the reaction as a normal line in party or guild chat
 			sound = true,    -- kudos we get: the sender's /cheer, loot toasts as they stack, Shadow Word: Pain for a death
+			stinger = "toasts", -- as they stack: "toasts" (loot toasts at 3 and 5), a stinger set (a level per kudos) or "none"
 			-- lx, ly: where the popup sits once dragged (from the left edge of the screen and its middle);
 			-- not set: just above the chat window (Kudos.lua's place)
 			scale = 0.85,    -- the popup's size
@@ -1095,9 +1097,9 @@ local TEXT_STYLES = {
 	kudos = { size = 18, punch = 1.3, life = 2.2 }, -- a kudos a friend sent us: visible, not spicy
 	done = { size = 34, punch = 2.6, life = 3.0 },  -- CHALLENGE COMPLETE! (green)
 	note = { size = 15, punch = 1.2, life = 2.8 },  -- a small line in blue: a friend finished a challenge
-	takedown = { size = 28, punch = 2.0, life = 2.4 }, -- TAKEDOWN! (steel blue): an enemy we fought died, not our killing blow
+	assist = { size = 28, punch = 2.0, life = 2.4 }, -- ASSIST! (steel blue): an enemy we fought died, not our killing blow
 }
-SPECIAL.TAKEDOWN_COLOR = { 0.55, 0.8, 1 }
+SPECIAL.ASSIST_COLOR = { 0.55, 0.8, 1 }
 SPECIAL.DONE_COLOR = { 0.35, 1, 0.48 }
 SPECIAL.KUDOS_COLOR = { 1, 0.82, 0.3 }
 SPECIAL.TAUNT_COLOR = { 1, 1, 1 } -- a pack's taunt, white under the coloured callout
@@ -1144,7 +1146,7 @@ local function fancyText(text, kind, level)
 	if kind == "rank" or kind == "kill" or kind == "taunt" then level = SPECIAL.LEVEL[level] or level end
 	local color = (kind == "multi" and MULTI_COLOR) or (kind == "death" and DEATH_COLOR)
 		or ((kind == "other" or kind == "note") and OTHER_COLOR) or (kind == "taunt" and SPECIAL.TAUNT_COLOR)
-		or (kind == "done" and SPECIAL.DONE_COLOR) or (kind == "takedown" and SPECIAL.TAKEDOWN_COLOR)
+		or (kind == "done" and SPECIAL.DONE_COLOR) or (kind == "assist" and SPECIAL.ASSIST_COLOR)
 		or RANK_COLORS[level or 1] or RANK_COLORS[1]
 	if kind == "kudos" then style, color = SPECIAL.kudosStyle(level) end
 	local size = style.size * fxConfig().scale
@@ -1725,6 +1727,7 @@ end
 local function registerKill(victim, isDuel, notGank)
 	local profile = db.profile
 	local now = GetTime()
+	SPECIAL.lastOwnKillAt = now -- (no assist for an enemy we killed)
 	victim = usableString(victim) and victim or UNKNOWN_VICTIM
 
 	-- A gank (a grey-level player, worth no honor): wait a moment for an honorable
@@ -1953,6 +1956,7 @@ end
 local function registerDeath(killer, isDuel, killerGUID)
 	local profile = db.profile
 	resetStreakOnDeath()
+	SPECIAL.assistLevel, SPECIAL.assistAt = 0, nil -- (assists climb again from the first)
 	deathstreak = deathstreak + 1
 	if not testing then
 		SPECIAL.feat(isDuel and "duelLoss" or "death", { streak = deathstreak, killer = usableString(killer) and killer or nil })
@@ -3714,7 +3718,7 @@ function SPECIAL.noteTargetLost()
 	SPECIAL.targetAlive = nil
 	debugPrint("bg guess: our target", alive.name, "just disappeared")
 	local lost = SPECIAL.targetLost
-	C_Timer.After(SPECIAL.TAKEDOWN_WAIT, function() SPECIAL.checkTakedown(lost) end)
+	C_Timer.After(SPECIAL.ASSIST_WAIT, function() SPECIAL.checkAssist(lost) end)
 	-- A killing blow may be waiting for this
 	local pending = SPECIAL.hiddenPending
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
@@ -3723,61 +3727,81 @@ function SPECIAL.noteTargetLost()
 	end
 end
 
--- TAKEDOWN!: an enemy we were fighting died, and the killing blow wasn't one we could see as ours
+-- ASSIST!: an enemy we were fighting died, and the killing blow wasn't one we could see as ours
 -- (a teammate's, or our pet's: the game never tells addons about a pet's). Our target disappeared,
 -- an honorable kill for us came around then (so it died, not stealthed or ran off), no killing
--- blow of ours claimed it, and we're alive and in combat. A smaller callout and a sound of the
--- game's; it counts for nothing.
-SPECIAL.TAKEDOWN_WAIT = 1.5   -- seconds after the target disappears: room for our killing blow and the honorable kill
-SPECIAL.TAKEDOWN_SOUNDS = {
-	{ key = "chime", label = "Chime", file = 4191882 }, -- sound/ui/content_tracking_objective_tracking_start
-	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
-	{ key = "pvp", label = "PvP update", kit = "IG_PVP_UPDATE" },
-	{ key = "coin", label = "Coins", kit = "LOOT_WINDOW_COIN_SOUND" },
-	{ key = "stinger", label = "Mission success", kit = "UI_GARRISON_COMMAND_TABLE_MISSION_SUCCESS_STINGER" },
-}
-function SPECIAL.playTakedown(key, forced)
-	if not forced and (not db.profile.dosound or SPECIAL.soundMuted()) then return end
-	local channel = db.profile.soundchannel or "Master"
-	for _, snd in ipairs(SPECIAL.TAKEDOWN_SOUNDS) do
-		if snd.key == key then
-			if snd.file then pcall(PlaySoundFile, snd.file, channel) end
-			local id = snd.kit and type(SOUNDKIT) == "table" and SOUNDKIT[snd.kit]
-			if type(id) == "number" then pcall(PlaySound, id, channel) end
-			return
-		end
-	end
+-- blow of ours claimed it, and we're alive and in combat. In battlegrounds and arenas (doassist)
+-- and in world PvP (doassistworld, outside instances, where our own killing blows are known).
+-- A smaller callout and a stinger (Stingers.lua) a level up for each assist in a row, like
+-- multikills: within SPECIAL.ASSIST_WINDOW of the last, and until we die. It counts for nothing.
+SPECIAL.ASSIST_WAIT = 1.5    -- seconds after the target disappears: room for our killing blow and the honorable kill
+SPECIAL.ASSIST_WINDOW = 30   -- seconds between assists that still climb a level (as multikills)
+SPECIAL.assistLevel, SPECIAL.assistAt = 0, nil
+
+-- Are assists on where we are now?
+function SPECIAL.assistsHere()
+	local profile = db.profile
+	if inBG or inArena then return profile.doassist and true or false end
+	if not profile.doassistworld then return false end
+	local ok, inInstance = pcall(IsInInstance)
+	return ok and not isSecret(inInstance) and not inInstance
 end
 
-function SPECIAL.checkTakedown(lost)
-	if not lost or lost.claimed or not db.profile.dotakedown or not (inBG or inArena) then return end
+function SPECIAL.checkAssist(lost)
+	if not lost or lost.claimed or not SPECIAL.assistsHere() then return end
+	-- (world PvP: our own killing blows come through PARTY_KILL)
+	local own = SPECIAL.lastOwnKillAt
+	if own and own >= lost.at - SPECIAL.ASSIST_WAIT then
+		debugPrint("assist: no -", lost.name, "- a killing blow of ours just now")
+		return
+	end
 	local hk = SPECIAL.lastHKAt
 	local ok, dead, fighting = pcall(function()
 		return UnitIsDeadOrGhost("player") and true or false, UnitAffectingCombat("player") and true or false
 	end)
 	if not ok or dead then return end
 	if not hk or hk < lost.at - 1 then
-		debugPrint("takedown: no -", lost.name, "disappeared with no honorable kill for us (stealth or out of range?)")
+		debugPrint("assist: no -", lost.name, "disappeared with no honorable kill for us (stealth or out of range?)")
 		return
 	end
 	if not fighting then
-		debugPrint("takedown: no -", lost.name, "died but we're out of combat")
+		debugPrint("assist: no -", lost.name, "died but we're out of combat")
 		return
 	end
-	debugPrint("takedown:", lost.name, "died (honorable kill", string.format("%+.1fs", hk - lost.at) .. "), not our killing blow")
-	SPECIAL.takedown(lost.name)
+	debugPrint("assist:", lost.name, "died (honorable kill", string.format("%+.1fs", hk - lost.at) .. "), not our killing blow")
+	SPECIAL.assist(lost.name)
 end
 
--- The settings' Play button: the callout and sparkles as they come in a battleground (the sound
--- is played by the button)
-function SPECIAL.takedownPreview()
-	showText("TAKEDOWN!", "takedown")
-	celebrate("other")
+-- The callout for a level: ASSIST!, then ASSIST x2! and up
+function SPECIAL.assistText(level)
+	return level > 1 and ("ASSIST x" .. level .. "!") or "ASSIST!"
 end
 
-function SPECIAL.takedown(name)
-	if db.profile.doscreen then showText("TAKEDOWN!", "takedown") end
-	if db.profile.takedownsound ~= "none" then SPECIAL.playTakedown(db.profile.takedownsound) end
+-- The settings' Play button: the callouts, sparkles and stingers of five assists in a row
+function SPECIAL.assistPreview()
+	local function show(level)
+		showText(SPECIAL.assistText(level), "assist")
+		celebrate("other")
+	end
+	local stingers = SPECIAL.ns.stingers
+	if stingers and stingers.label(db.profile.assistset) then
+		stingers.ladder(db.profile.assistset, show)
+	else
+		show(1)
+	end
+end
+
+function SPECIAL.assist(name)
+	local now = GetTime()
+	if SPECIAL.assistAt and now - SPECIAL.assistAt <= SPECIAL.ASSIST_WINDOW then
+		SPECIAL.assistLevel = SPECIAL.assistLevel + 1
+	else
+		SPECIAL.assistLevel = 1
+	end
+	SPECIAL.assistAt = now
+	local level = SPECIAL.assistLevel
+	if db.profile.doscreen then showText(SPECIAL.assistText(level), "assist") end
+	if SPECIAL.ns.stingers then SPECIAL.ns.stingers.play(db.profile.assistset, level) end
 	celebrate("other")
 end
 
@@ -3788,7 +3812,7 @@ function SPECIAL.hiddenKillCounts()
 	local lost = SPECIAL.targetLost
 	SPECIAL.targetLost = nil
 	if not lost then return end
-	lost.claimed = true -- (a killing blow of ours: no Takedown for it)
+	lost.claimed = true -- (a killing blow of ours: no assist for it)
 	C_Timer.After(SPECIAL.CONFIRM_WAIT, function()
 		local ok, dead = pcall(UnitIsDeadOrGhost, "player")
 		if not ok or isSecret(dead) or dead then
@@ -3844,7 +3868,7 @@ end
 function events.PLAYER_PVP_KILLS_CHANGED(unit)
 	-- Also fires for our raid unit ("raid9") and for other players; only "player" is counted
 	if isSecret(unit) or (unit ~= nil and unit ~= "player") then return end
-	SPECIAL.lastHKAt = GetTime() -- (a Takedown waits for this)
+	SPECIAL.lastHKAt = GetTime() -- (an assist waits for this)
 	-- An honorable kill: whatever we are waiting on was not a gank
 	for pending in pairs(SPECIAL.pendingGanks or {}) do pending.honor = true end
 	requestScoreData()
@@ -4080,7 +4104,7 @@ end
 
 function events.UNIT_HEALTH(unit)
 	if isSecret(unit) or unit ~= "target" then return end
-	if inBG or inArena then
+	if inBG or inArena or SPECIAL.assistsHere() then
 		SPECIAL.noteTargetLost()
 		SPECIAL.noteTargetAlive()
 	end
@@ -4097,8 +4121,9 @@ end
 
 function events.PLAYER_TARGET_CHANGED()
 	Levels.note("target")
-	-- (the last enemy seen alive is kept: a target cleared when it dies mustn't wipe it)
-	if inBG or inArena then
+	-- (the last enemy seen alive is kept: a target cleared when it dies mustn't wipe it;
+	-- outside battlegrounds only for assists)
+	if inBG or inArena or SPECIAL.assistsHere() then
 		SPECIAL.noteTargetLost()
 		SPECIAL.noteTargetAlive()
 	end

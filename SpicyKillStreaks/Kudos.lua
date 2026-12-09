@@ -626,7 +626,7 @@ function kudos.receive(sender, channel, fields)
 end
 
 -- The sounds for a kudos we got: their cheer (kill) or Shadow Word: Pain (death), plus a loot toast
--- on the 3rd and 5th kudos for the same kill. forced: a preview, which plays even when muted.
+-- on the 3rd and 5th kudos for the same kill (or a stinger set's level for each: cfg().stinger). forced: a preview, which plays even when muted.
 local function playKudosSound(sound, count, forced)
 	if not sound or not cfg().sound then return end
 	local special = core().special
@@ -642,7 +642,13 @@ local function playKudosSound(sound, count, forced)
 		end
 		local cheer = laugh or cheerFor(sound.race, sound.sex)
 		if cheer then play(cheer) end
-		if STACK_SOUNDS[count] then play(STACK_SOUNDS[count]) end
+		-- as they stack: loot toasts at 3 and 5, or a stinger set a level up with each (Stingers.lua)
+		local stinger = cfg().stinger or "toasts"
+		if stinger == "toasts" then
+			if STACK_SOUNDS[count] then play(STACK_SOUNDS[count]) end
+		elseif ns.stingers then
+			ns.stingers.play(stinger, count or 1, forced)
+		end
 	end)
 	special.soundOnce = false
 end

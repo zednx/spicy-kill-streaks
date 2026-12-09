@@ -980,10 +980,10 @@ end
 BUNDLES.callouts = {
 	options = { { "classic", "Classic" }, { "all", "All the spice" }, { "custom", "Custom" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "dotakedown" },
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "doassist" },
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
-		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, takedowns, flag sounds and the match summary.",
+		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, assists, flag sounds and the match summary.",
 		custom = "Your own mix: pick each one below.",
 	},
 }
@@ -1180,8 +1180,9 @@ local DEMO_FOR = {
 		["Got ganked"] = { text = "You got ganked by Orcbro (60).", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Pancake"] = { text = "You just PANCAKED from falling or drowning.", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Flag captures"] = { text = "FLAG CAPTURED!", level = 5, small = "Warsong Gulch" },
-		["Takedowns"] = { text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
-		["Takedown sound"] = { text = "TAKEDOWN!", kind = "takedown", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
+		["In battlegrounds and arenas"] = { text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
+		["In world PvP"] = { text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
+		["Assist sound"] = { text = "ASSIST x2!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Rogue died to a teammate" },
 		["Kill sounds"] = SAMPLES[2],
 	},
 	sound = { ["Multikills in"] = { text = "TRIPLE KILL!", multi = true, small = "You killed Priest!" } },
@@ -1196,7 +1197,7 @@ local DEMO_FOR = {
 	},
 	kudos = {
 		["Kudos popup for friends' kills and deaths"] = "offer", ["Grow upwards"] = "offer", ["Hide in combat"] = "offer",
-		["Popup size"] = "offer", ["Card width"] = "offer", ["Show kudos friends send me"] = "got", ["Kudos sounds"] = "got",
+		["Popup size"] = "offer", ["Card width"] = "offer", ["Show kudos friends send me"] = "got", ["Kudos sounds"] = "got", ["Stacking sound"] = "got",
 		["Also post my reactions in chat"] = "offer",
 	},
 	kos = {
@@ -1427,25 +1428,24 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("doganked", "Got ganked", "Killed by a player 10+ levels above you"), 0.5)
 	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
 	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
-	c:more(ptoggle("dotakedown", "Takedowns", "\"TAKEDOWN!\" when an enemy you fought dies to a teammate or your pet"), 0.5)
-	do
-		local sp = ns.core.special
-		local list, order = { none = "None" }, { "none" }
-		for _, snd in ipairs(sp.TAKEDOWN_SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
-		c:more(dropdown("Takedown sound", list, order, function() return P().takedownsound or "chime" end, function(v)
-			P().takedownsound = v
-			if v ~= "none" then sp.playTakedown(v, true) end
-		end), 0.7)
-		-- Play: the real thing on screen, with its sound
-		c:more(button("Play", function()
-			if (P().takedownsound or "chime") ~= "none" then sp.playTakedown(P().takedownsound or "chime", true) end
-			sp.takedownPreview()
-		end), 0.3)
-	end
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
+	c:more(para("|cffffd100ASSISTS|r", 11), 1)
+	c:more(ptoggle("doassist", "In battlegrounds and arenas",
+		"\"ASSIST!\" when an enemy you fought dies to a teammate or your pet"), 0.5)
+	c:more(ptoggle("doassistworld", "In world PvP", "The same outside instances"), 0.5)
+	do
+		local list, order = ns.stingers.choices()
+		c:more(dropdown("Assist sound", list, order, function() return P().assistset or "stars" end, function(v)
+			P().assistset = v
+			ns.stingers.play(v, 1, true)
+		end), 0.7)
+		-- Play: five assists in a row, as they come in game (callouts, sparkles and the climbing sound)
+		c:more(button("Play", function() ns.core.special.assistPreview() end), 0.3)
+	end
+	c:more(para("Each assist within 30 seconds of the last plays the next sound up, until you die.", 12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Streaks")
@@ -1779,7 +1779,23 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 	c = newCard("Kudos")
 	c:add(ktoggle("give", "Kudos popup for friends' kills and deaths",
 		"Ten emoji to pick from, for kills and deaths alike"), 1)
-	c:add(ktoggle("sound", "Kudos sounds", "Their /cheer (/laugh for 😂); loot toasts at 3 and 5"), 0.5)
+	c:add(ktoggle("sound", "Kudos sounds", "Their /cheer (/laugh for 😂), and a sound as they stack"), 0.5)
+	do
+		local list, order = ns.stingers.choices({ { "toasts", "Loot toasts (3 and 5)" } })
+		c:add(dropdown("Stacking sound", list, order, function() return P().kudos.stinger or "toasts" end, function(v)
+			P().kudos.stinger = v
+			if v ~= "toasts" then ns.stingers.play(v, 1, true) end
+		end), 0.7)
+		c:add(button("Play", function()
+			local v = P().kudos.stinger or "toasts"
+			if v == "toasts" then
+				local toasts = ns.kudos and ns.kudos.STACK_SOUNDS
+				if toasts then ns.core.special.playForced(toasts[3]) end
+			else
+				ns.stingers.ladder(v)
+			end
+		end), 0.3)
+	end
 	c:more(ktoggle("receive", "Show kudos friends send me", nil), 0.5)
 	c:more(ktoggle("chat", "Also post my reactions in chat", "Everyone sees it; one every 15 seconds at most"), 1)
 	cards[#cards + 1] = c

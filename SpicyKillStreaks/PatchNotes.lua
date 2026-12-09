@@ -5,11 +5,14 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.6.2", date = "2026-12-08",
-		summary = "Big moments cascade in instead of piling up.",
+		version = "2.7.0", date = "2026-12-09",
+		summary = "ASSIST! with sounds that climb, and new stinger sounds for Kudos.",
 		new = {
+			{ "Assists", "ASSIST! when an enemy you fought dies to a teammate or your pet, in battlegrounds and arenas" },
+			{ "Assists", "Each assist in a row plays the next sound up: Stars, Synth, Inferno or Blaster" },
+			{ "Assists", "Also in world PvP if you like (off by default)" },
+			{ "Kudos", "Stacking sound: a stinger set that climbs with each kudos, instead of loot toasts" },
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
-			{ "Battlegrounds", "TAKEDOWN! when an enemy you fought dies to a teammate or your pet" },
 		},
 		fixed = {
 			{ "Battlegrounds", "Killing blows the addon couldn't see (like your pet's) count for challenges at match end" },
