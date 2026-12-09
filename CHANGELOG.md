@@ -3,7 +3,8 @@
 ## v2.6.2
 
 - **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. The callout the announcer is saying comes first, together with its voice line, the "you killed" line and a voice pack's taunt, then the rest.
-- **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log. On trial: the log notes kills that look like your pet's (they aren't counted yet) and compares them with the scoreboard when the match ends.
+- **Battlegrounds: killing blows the addon couldn't see still count for challenges.** The game hides some killing blows from addons (your pet's are never shown). When the match ends, the final scoreboard is read, and any it missed count quietly toward kill challenges and today's kills (no callouts). Not after a /reload mid-match, when the addon's own count is short.
+- **Debug log** (/sks debug): in a battleground its header shows your killing blows from the scoreboard next to how many the addon counted, and an **Add marker** button puts a numbered marker line in the log.
 
 ## v2.6.1
 

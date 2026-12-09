@@ -10,6 +10,9 @@ ns.patchNotes = {
 		new = {
 			{ "Callouts", "Several at once (multikill, new record, challenge) now come in one after another" },
 		},
+		fixed = {
+			{ "Battlegrounds", "Killing blows the addon couldn't see (like your pet's) count for challenges at match end" },
+		},
 	},
 	{
 		version = "2.6.1", date = "2026-12-07",

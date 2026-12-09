@@ -1356,36 +1356,6 @@ step("battleground best guess: our enemy target disappears with the hidden killi
   assert(sp.hiddenCount == 6, "a kill the game won't attribute wasn't counted")
   UnitExists, issecretvalue, UnitIsUnit = savedExists, savedSecret, savedIsUnit
   UnitTokenFromGUID = nil
-  -- our pet on our target: its killing blow sends no event of ours; on trial, the target dying is
-  -- only a "pet guess" in the debug log
-  local petTarget
-  local savedName = GetUnitName
-  GetUnitName = function(u, ...)
-    if u == "pettarget" then return petTarget end
-    return savedName(u, ...)
-  end
-  petTarget = "PetPrey"
-  sp.petGuesses = 0
-  clock = clock + 10; target("PetPrey"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 6 and sp.petGuesses == 1, "on trial: a pet guess, not counted: " .. tostring(sp.hiddenCount) .. ", " .. tostring(sp.petGuesses))
-  -- the pet on another enemy: our target disappearing isn't counted
-  petTarget = "Someone"
-  clock = clock + 10; target("Runner"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 6 and sp.petGuesses == 1, "a guess for a target the pet wasn't on")
-  -- our own killing blow with the pet on it too: counted once
-  petTarget = "Shared"
-  attackerToken = "player"
-  UnitTokenFromGUID = function() return attackerToken end
-  clock = clock + 10; target("Shared"); clock = clock + 0.5; kb(); clock = clock + 0.1; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 7 and sp.petGuesses == 1, "our kill with the pet on it: " .. tostring(sp.hiddenCount) .. ", guesses " .. tostring(sp.petGuesses))
-  -- out of combat: not counted
-  petTarget = "Calm"
-  UnitTokenFromGUID = nil
-  UnitAffectingCombat = function() return false end
-  clock = clock + 10; target("Calm"); clock = clock + 0.5; target(nil); clock = clock + 0.6; runTimers(); runTimers()
-  assert(sp.hiddenCount == 7 and sp.petGuesses == 1, "a guess out of combat")
-  UnitAffectingCombat = function() return true end
-  GetUnitName = savedName
   GetTime, IsInInstance, UnitExists, UnitIsPlayer, UnitCanAttack, GetUnitName, UnitIsDeadOrGhost = unpack(saved)
   UnitAffectingCombat = function() return false end
   fire("PLAYER_ENTERING_WORLD", false, false)
@@ -2725,7 +2695,7 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   sp.hiddenCount = 2
   dl.updateKB()
   assert(w.kbValue.__text == SECRET, "the hidden number goes to the text as it is")
-  assert(w.kbCounted.__text == "addon counted: 2   pet guesses: 0", tostring(w.kbCounted.__text))
+  assert(w.kbCounted.__text == "addon counted: 2", tostring(w.kbCounted.__text))
   local marker
   for _, fs in ipairs(FONTSTRINGS) do
     if fs.__text == "Add marker" and fs.__parent and fs.__parent.__scripts.OnClick then marker = fs.__parent end
@@ -2739,6 +2709,28 @@ step("debug window: scoreboard killing blows in the header (hidden ones shown as
   fire("PLAYER_ENTERING_WORLD", false, false)
   runTimers()
   dl.setEnabled(false)
+end)
+step("match end: killing blows the addon couldn't see (a pet's) top up kill challenges, quietly", function()
+  local sp = ns.core.special
+  local savedFeat = sp.feat
+  local fed = {}
+  sp.feat = function(name, data) fed[#fed + 1] = { name = name, data = data } end
+  local now = time()
+  -- seen from the start: scoreboard 7, counted 5 -> 2 quiet kills
+  sp.topUpKills({ kills = 5, scoreKB = 7, start = now - 600, over = now, gameTime = 610 })
+  assert(#fed == 2 and fed[1].name == "kill" and fed[1].data.pvp and fed[1].data.streak == 0, "topped up " .. #fed)
+  -- nothing missed, or more counted than the scoreboard: nothing
+  fed = {}
+  sp.topUpKills({ kills = 7, scoreKB = 7, start = now - 600, over = now, gameTime = 610 })
+  sp.topUpKills({ kills = 8, scoreKB = 7, start = now - 600, over = now, gameTime = 610 })
+  assert(#fed == 0, "topped up with nothing missed")
+  -- joined late (a /reload): the gap isn't all missed kills
+  sp.topUpKills({ kills = 0, scoreKB = 7, start = now - 120, over = now, gameTime = 610 })
+  assert(#fed == 0, "topped up a match joined late")
+  -- the number hidden: nothing
+  sp.topUpKills({ kills = 0, scoreKB = setmetatable({}, {}), start = now - 600, over = now, gameTime = 610 })
+  assert(#fed == 0, "topped up from a hidden number")
+  sp.feat = savedFeat
 end)
 step("several things at once cascade in: the voiced callout first, with its taunt and the kill line, then the rest", function()
   local special, core = ns.core.special, ns.core

@@ -413,8 +413,7 @@ function DebugLog.build()
 	local marker = button("Add marker", 100, function()
 		DebugLog.markers = (DebugLog.markers or 0) + 1
 		DebugLog.add("---------- MARKER " .. DebugLog.markers .. " ----------"
-			.. ((inBG or inArena) and (" (addon counted " .. (SPECIAL.hiddenCount or 0) .. " hidden kills this match, pet guesses "
-				.. (SPECIAL.petGuesses or 0) .. ")") or ""))
+			.. ((inBG or inArena) and (" (addon counted " .. (SPECIAL.hiddenCount or 0) .. " hidden kills this match)") or ""))
 	end)
 	marker:SetPoint("LEFT", clear, "RIGHT", 6, 0)
 	hint:SetPoint("LEFT", marker, "RIGHT", 10, 0)
@@ -443,7 +442,7 @@ function DebugLog.updateKB()
 	end
 	local ok, kb = pcall(SPECIAL.ourScoreKB)
 	if not ok or kb == nil or not pcall(w.kbValue.SetText, w.kbValue, kb) then w.kbValue:SetText("?") end
-	w.kbCounted:SetText("addon counted: " .. (SPECIAL.hiddenCount or 0) .. "   pet guesses: " .. (SPECIAL.petGuesses or 0))
+	w.kbCounted:SetText("addon counted: " .. (SPECIAL.hiddenCount or 0))
 end
 
 -- Debug on = the window is open and detection writes to it
@@ -3643,12 +3642,6 @@ function SPECIAL.noteTargetAlive()
 		SPECIAL.targetAlive = { name = name, at = GetTime() }
 		local okShared, shared = pcall(SPECIAL.groupOnTarget)
 		SPECIAL.targetAlive.shared = okShared and shared or false
-		-- Our pet on the same enemy? (by name: UnitIsUnit's answer is hidden in a battleground)
-		local okPet, petOn = pcall(function()
-			local petName = GetUnitName("pettarget", true)
-			return usableString(petName) and petName == name
-		end)
-		SPECIAL.targetAlive.petOn = okPet and petOn == true
 	end
 end
 
@@ -3668,21 +3661,6 @@ function SPECIAL.groupOnTarget()
 		return false
 	end)
 	return ok and shared == true
-end
-
--- Debug: what we can see of our pet when a hidden killing blow comes (is it the pet's?)
-function SPECIAL.probePet(when, guid)
-	if not debugOn then return end
-	local function get(fn, ...)
-		if type(fn) ~= "function" then return "no API" end
-		local ok, value = pcall(fn, ...)
-		return ok and shown(value) or "error"
-	end
-	debugPrint("probe: pet " .. when .. ": out=" .. get(UnitExists, "pet"),
-		"target=" .. get(GetUnitName, "pettarget", true), "target dead=" .. get(UnitIsDeadOrGhost, "pettarget"),
-		"on our target=" .. get(UnitIsUnit, "pettarget", "target"),
-		"attacker is a player=" .. get(C_PlayerInfo and C_PlayerInfo.GUIDIsPlayer, guid),
-		"attacker is our pet=" .. get(function(g) return g == UnitGUID("pet") end, guid))
 end
 
 -- A hidden killing blow's attacker token: us (true), someone else (false), or can't tell (nil)
@@ -3730,35 +3708,12 @@ function SPECIAL.noteTargetLost()
 	SPECIAL.targetLost = { name = alive.name, at = GetTime(), shared = alive.shared }
 	SPECIAL.lastTargetClear = SPECIAL.targetLost
 	SPECIAL.targetAlive = nil
-	debugPrint("bg guess: our target", alive.name, "just disappeared", "- our pet was on it:", shown(alive.petOn))
+	debugPrint("bg guess: our target", alive.name, "just disappeared")
 	-- A killing blow may be waiting for this
 	local pending = SPECIAL.hiddenPending
 	if pending and GetTime() - pending <= SPECIAL.LOST_WINDOW then
 		SPECIAL.hiddenPending = nil
 		SPECIAL.hiddenKillCounts()
-		return
-	end
-	-- Our pet was attacking it: its killing blows come with no event of ours (sometimes with a
-	-- teammate's, sometimes with none), so the game can't tell them from a teammate finishing the
-	-- pet's target. On trial: not counted, only noted in the debug log ("pet guess"), and the
-	-- match-over line compares them with the scoreboard, to see how often they'd be right.
-	if alive.petOn and db.profile.dobgguess then
-		local lost = SPECIAL.targetLost
-		C_Timer.After(SPECIAL.LOST_WINDOW + 0.05, function()
-			if SPECIAL.targetLost ~= lost then return end -- (a killing blow of ours took it)
-			local okFight, fighting = pcall(UnitAffectingCombat, "player")
-			if not okFight or isSecret(fighting) or not fighting then
-				debugPrint("bg guess: our pet was on", lost.name, "but we're not in combat - not counted")
-				return
-			end
-			SPECIAL.targetLost = nil
-			local okDead, dead = pcall(UnitIsDeadOrGhost, "player")
-			if not okDead or isSecret(dead) or dead then return end
-			SPECIAL.petGuesses = (SPECIAL.petGuesses or 0) + 1
-			debugPrint("PET GUESS #" .. SPECIAL.petGuesses .. ": our pet was on", lost.name,
-				"and no killing blow of ours came - would count as our pet's (on trial: not counted)")
-			if debugOn then DebugLog.updateKB() end
-		end)
 	end
 end
 
@@ -3976,7 +3931,6 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
 			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
-			SPECIAL.probePet("at the kill", attackerGUID)
 			return
 		end
 		local us = nil -- (not "okTok and ... or nil": that would turn false into nil)
@@ -4485,6 +4439,27 @@ function SPECIAL.matchDuration(match)
 	return nil
 end
 
+-- The final scoreboard is readable: killing blows the addon couldn't see during the match (a
+-- pet's are never shown to addons) still count for kill challenges and today's kills, quietly (no
+-- callouts, no victim). Only for a match seen from the start: after a /reload or joining late,
+-- the addon's own count is short and the gap isn't all missed kills.
+SPECIAL.LATE_START = 60 -- seconds the addon's match may start after the game's
+function SPECIAL.topUpKills(match)
+	local kb = match.scoreKB
+	if not usableNumber(kb) or not usableNumber(match.kills) then return end
+	local missed = kb - match.kills
+	if missed <= 0 then return end
+	local ours = (match.over or time()) - (match.start or time())
+	if match.gameTime and ours < match.gameTime - SPECIAL.LATE_START then
+		debugPrint("top-up: skipped", missed, "missed killing blow(s): the addon joined this match late (a /reload?)")
+		return
+	end
+	debugPrint("top-up:", missed, "killing blow(s) the addon couldn't see (scoreboard", kb, "- counted", match.kills .. ")")
+	for _ = 1, missed do
+		SPECIAL.feat("kill", { victim = UNKNOWN_VICTIM, streak = 0, multi = 0, pvp = true, topUp = true })
+	end
+end
+
 -- The sample card (/sks summary, the settings' preview button)
 function SPECIAL.sampleMatch()
 	return { zone = "Warsong Gulch (sample)", kills = 7, best = 4, recordBefore = 3, honor = 312, deaths = 3, hk = 23,
@@ -4559,17 +4534,7 @@ function SPECIAL.matchEnd(fromScoreboard)
 		if not okRead then debugPrint("match read:", tostring(err)) end
 		debugPrint("match over:", match.zone, "- addon counted", match.kills, "killing blows; scoreboard:",
 			match.scoreKB, "- best streak", match.best)
-		-- The pet guesses on trial, against what the scoreboard says the addon missed
-		local kb = match.scoreKB
-		if usableNumber(kb) then
-			local missed, guesses = kb - match.kills, SPECIAL.petGuesses or 0
-			local verdict = guesses > missed and (guesses - missed) .. " too many"
-				or guesses < missed and (missed - guesses) .. " too few" or "exactly right"
-			debugPrint("PET TRIAL: scoreboard " .. kb .. ", addon counted " .. match.kills .. ", missed " .. missed
-				.. ", pet guesses " .. guesses .. " (" .. verdict .. "; a /reload mid-match makes the addon's count low)")
-		else
-			debugPrint("PET TRIAL: scoreboard killing blows hidden - pet guesses", SPECIAL.petGuesses or 0)
-		end
+		SPECIAL.topUpKills(match)
 		if not db.profile.dobgsummary then return end
 		local ui = SPECIAL.ns.ui
 		if ui and ui.matchSummary then pcall(ui.matchSummary, match) end
@@ -4624,7 +4589,6 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 	playerGUID = UnitGUID("player")
 	playerName = UnitName("player")
 	SPECIAL.hiddenCount, SPECIAL.hiddenPending, SPECIAL.targetLost, SPECIAL.targetAlive = 0, nil, nil, nil
-	SPECIAL.petGuesses = 0
 	updatePvPInstanceState()
 	-- New zone, new scoreboard: the killing blows already on it are the baseline
 	kbBaseline = nil
