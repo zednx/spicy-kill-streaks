@@ -368,23 +368,16 @@ step("an update says where the patch notes are, once", function()
   local said = {}
   local oldPrint = print
   print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
-  -- from 1.x to 2.x: the What's new window instead of the chat lines, once
+  -- from 1.x: the chat lines (the What's new popup comes as for any update from before 2.7.0)
   g.notesSeen = "1.8.3"
   fire("PLAYER_ENTERING_WORLD", false, false); fire("PLAYER_ENTERING_WORLD", false, false)
-  runTimers()
   local n = 0
   for _, line in ipairs(said) do if line:find("/sks news", 1, true) then n = n + 1 end end
-  assert(n == 0, "1.x to 2.0 should open the window, not chat")
-  local w = rawget(_G, "SpicyKillStreaksWhatsNew")
-  assert(w and w.__shown, "no What's new window")
+  assert(n == 1, "the update should say where the patch notes are, once: " .. n)
   assert(g.notesSeen == ns.core.VERSION)
-  -- a card opens its page
-  local card
-  for _, fs in ipairs(FONTSTRINGS) do
-    if fs.__text == "CHALLENGES" and fs.__parent and fs.__parent.__scripts.OnClick then card = fs.__parent end
-  end
-  card.__scripts.OnClick(card)
-  assert(not w.__shown and ns.ui.current == "challenges", "the Challenges card didn't open its page")
+  assert(not rawget(_G, "SpicyKillStreaksWhatsNew"), "the old 2.0 What's new window is gone")
+  -- (the popup opens from a timer: left for the next step, as at the next login)
+  ns.core.special.assistsOfferQueued = false
   print = oldPrint
   -- the note lists new features (a few at most), and says when it was only fixes
   local sp = ns.core.special
@@ -409,12 +402,9 @@ step("Assists: off by default, offered once in a popup after an update (preview,
       if fs.__text == textValue and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
     end
   end
-  -- the 1.x -> 2.x What's new window came up in the step before: the popup waits for the next login
-  assert(g.assistsOffer == "pending", "updating from 1.x didn't leave the assists popup pending: " .. tostring(g.assistsOffer))
-  assert(not (popup() and popup().__shown), "the assists popup opened on top of What's new")
-  local w = rawget(_G, "SpicyKillStreaksWhatsNew")
-  if w then w:Hide() end
-  sp.assistsOfferQueued, sp.whatsNewThisSession = false, nil -- (a new session)
+  -- updating from 1.x in the step before left it pending
+  assert(g.assistsOffer == "pending", "updating from 1.x didn't leave the What's new popup pending: " .. tostring(g.assistsOffer))
+  sp.assistsOfferQueued = false -- (a new session)
   P.doassist, P.doassistworld, P.assistset = false, false, "stars"
   local played = {}
   local savedPSF = PlaySoundFile
@@ -1134,10 +1124,15 @@ step("Classic WoW theme: the setup, What's new, Assists, match summary and war r
   ns.ui.setTheme("spicy")
   local wn2 = ns.ui.openWhatsNew()
   assert(wn2 ~= wn and not dialog(wn2), "What's new not rebuilt in Spicy")
+  -- opened again with assists on: it shows what's set, and saves rather than turns on
+  local P = ns.core.db().profile
+  if P.doassist or P.doassistworld then
+    assert(wn2.pick.set == (P.assistset or "stars") and wn2.pick.bg == (P.doassist and true or false), "What's new should show the assists as set")
+  end
   wn2:Hide()
   ns.ui.setTheme("classic")
   local an = ns.ui.openAssistsNews()
-  assert(dialog(an) and an.pick.set == "none", "Assists not in the dialog look")
+  assert(dialog(an), "Assists not in the dialog look")
   -- its look cards switch at once, and it stays on that screen
   an.showPage(1)
   local modern

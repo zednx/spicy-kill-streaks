@@ -1433,7 +1433,7 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	local who = (type(UnitName) == "function" and UnitName("player")) or "you"
 	local c = newCard(nil)
 	c:add(para("|cffffd100Hey, " .. tostring(who) .. "!|r", 20), 0.7)
-	c:add(button("What's new", function() ui.show("news") end), 0.3)
+	c:add(button("What's new", function() ui.openWhatsNew() end), 0.3)
 	c:add(para("Best streak this month |cffff8a4a" .. (char.monthBest or 0) .. "|r   ·   Kills this month |cffff8a4a"
 		.. (char.monthKills or 0) .. "|r   ·   Kudos received |cffff8a4a" .. (tonumber(P().kudos.got) or 0)
 		.. "|r   ·   Version " .. core().VERSION, 12, COLORS.muted), 1)
@@ -4383,104 +4383,10 @@ function ui.openSetup(atSharing)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- What's new in 2.0: once, for players updating from 1.x (SpicyKillStreaks.lua opens it at login
--- instead of the chat note). The setup's banner, a card per feature that opens its page.
+-- What's new: "New in 2.7", the latest. Once after updating from before 2.7.0 (SpicyKillStreaks.lua),
+-- and any time from /sks new. Two screens: the new look (Classic WoW or Modern), then Assists.
+-- (2.0's own What's new window is gone: the patch notes page has every version.)
 -- ---------------------------------------------------------------------------------------------
-local WHATS_NEW = {
-	{ icon = "search", page = "home", title = "A new settings window", desc = "Grouped pages, search, voice cards and simple choices." },
-	{ icon = "challenges", page = "challenges", title = "Challenges", desc = "Three daily and three weekly, the same for your whole guild." },
-	{ icon = "records", page = "records", title = "Personal records", desc = "Your all-time bests, with a NEW RECORD! when you beat one." },
-	{ icon = "screen", page = "screen", title = "Live preview", desc = "Hover a setting and watch it play at the top of the page." },
-	{ icon = "war", page = "war", title = "At War", desc = "Your officers declare war on a guild, and every kill on them counts." },
-	{ icon = "sound", page = "sound", title = "Voices", desc = "Zealot is complete, and multikills can have a voice of their own." },
-}
-local whatsNew
-local function buildWhatsNew()
-	local f = CreateFrame("Frame", "SpicyKillStreaksWhatsNew", UIParent, "BackdropTemplate")
-	whatsNew = f
-	f:SetSize(SETUP_W, 600)
-	f:SetPoint("CENTER")
-	f:SetFrameStrata("HIGH")
-	f:SetToplevel(true)
-	f:SetClampedToScreen(true)
-	f:SetMovable(true)
-	f:EnableMouse(true)
-	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	paint(f, COLORS.bg, 0.98)
-	tinsert(UISpecialFrames, "SpicyKillStreaksWhatsNew")
-	-- the banner, as in the setup
-	popupBanner(f, { height = BANNER_H, chilli = 104, x = 150, titleSize = 58,
-		title = "SPICY |cffe8552aKILL STREAKS|r 2.0", classicTitle = "Spicy Kill Streaks 2.0",
-		tagline = "The biggest update yet. Here's what's new.", close = function() f:Hide() end })
-
-	-- the features: three across, two down
-	local gap, cw, ch = 14, math.floor((SETUP_W - 60 - 2 * 14) / 3), 128
-	for i, item in ipairs(WHATS_NEW) do
-		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-		local b = CreateFrame("Button", nil, f, "BackdropTemplate")
-		paint(b, COLORS.panel, 1)
-		b:SetSize(cw, ch)
-		b:SetPoint("TOPLEFT", 30 + col * (cw + gap), -(BANNER_H + 28 + row * (ch + gap)))
-		local tint = NAV_TINT[item.page] or COLORS.accent
-		local tile = b:CreateTexture(nil, "ARTWORK")
-		tile:SetSize(34, 34)
-		tile:SetPoint("TOPLEFT", 16, -16)
-		tile:SetColorTexture(tint[1], tint[2], tint[3], 0.22)
-		local icon = b:CreateTexture(nil, "OVERLAY")
-		icon:SetSize(20, 20)
-		icon:SetPoint("CENTER", tile, "CENTER")
-		icon:SetTexture(core().MEDIA .. "Icons\\" .. item.icon)
-		icon:SetVertexColor(tint[1], tint[2], tint[3])
-		local title = b:CreateFontString(nil, "OVERLAY")
-		headFont(title, 20, fontInfo("bangers"))
-		title:SetPoint("LEFT", tile, "RIGHT", 12, 0)
-		title:SetPoint("RIGHT", -12, 0)
-		title:SetJustifyH("LEFT")
-		title:SetText(skin.classic and item.title or strupper(item.title))
-		local desc = text(b, 13, skin.classic and NATIVE_TEXT or { 0.80, 0.76, 0.72 })
-		desc:SetPoint("TOPLEFT", 16, -62)
-		desc:SetPoint("RIGHT", -16, 0)
-		desc:SetJustifyH("LEFT")
-		desc:SetText(item.desc)
-		local go = text(b, 11, COLORS.gold)
-		go:SetPoint("BOTTOMLEFT", 16, 12)
-		go:SetText("Take a look  >")
-		local hl = b:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetPoint("TOPLEFT", 1, -1)
-		hl:SetPoint("BOTTOMRIGHT", -1, 1)
-		hl:SetColorTexture(1, 1, 1, 0.04)
-		local on, off = tint, COLORS.border
-		if b.classicLook then on, off = CLASSIC_GOLD, CLASSIC_EDGE end
-		b:SetScript("OnEnter", function() b:SetBackdropBorderColor(on[1], on[2], on[3], 1) end)
-		b:SetScript("OnLeave", function() b:SetBackdropBorderColor(off[1], off[2], off[3], 1) end)
-		b:SetScript("OnClick", function()
-			f:Hide()
-			ui.open(item.page)
-		end)
-	end
-
-	-- Let's go, and the full notes
-	local primary = makeButton(f, "Let's go", function() f:Hide() end, "primary", skin.classic and 200 or 300, 44)
-	primary:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
-	local notes = makeButton(f, "All the patch notes", function() f:Hide() ui.open("news") end, "secondary", 180, 32)
-	notes:SetPoint("BOTTOMRIGHT", -24, 40)
-	return f
-end
-
--- Built in the theme's look, and again if the theme has changed since
-function ui.openWhatsNew()
-	if whatsNew and whatsNew.look ~= ui.theme() then whatsNew:Hide() whatsNew = nil end
-	if not whatsNew then
-		local look = ui.theme()
-		inLook(look == "classic", buildWhatsNew)
-		whatsNew.look = look
-	end
-	whatsNew:Show()
-	return whatsNew
-end
-
 -- The Assists popup (once, after updating to 2.7.0 or later from an older version): what an assist
 -- is, a live preview, a pick of stinger set and where it plays. Assists stay off unless turned on here
 -- (or on the Callouts page).
@@ -4564,7 +4470,10 @@ local function buildAssistsNews()
 
 	-- what we'll turn on: picked here, saved by the button
 	-- (no sound picked to start with: nothing plays until a card is clicked)
-	local pick = { set = "none", bg = true, world = false }
+	local p0 = P()
+	local already = p0.doassist or p0.doassistworld -- (opened again from /sks new: what's set now)
+	local pick = already and { set = p0.assistset or "stars", bg = p0.doassist and true or false, world = p0.doassistworld and true or false }
+		or { set = "none", bg = true, world = false }
 	f.pick = pick
 
 	-- Five assists in a row on the stage, with the picked set's sounds (a newer demo stops an older one)
@@ -4667,7 +4576,7 @@ local function buildAssistsNews()
 	end
 
 	-- Turn on (with the picks), or leave them off
-	f.turnOn = makeButton(ap, "Turn on assists", function()
+	f.turnOn = makeButton(ap, already and "Save assists" or "Turn on assists", function()
 		local p = P()
 		p.doassist, p.doassistworld, p.assistset = pick.bg and true or false, pick.world and true or false, pick.set
 		f:Hide()
@@ -4686,7 +4595,7 @@ local function buildAssistsNews()
 end
 
 -- Built in the theme's look, and again if the theme has changed since. Nothing plays on opening.
-function ui.openAssistsNews()
+function ui.openAssistsNews(page)
 	local f = ui.assistsNews
 	if f and f.look ~= ui.theme() then f:Hide() f = nil end
 	if not f then
@@ -4696,9 +4605,11 @@ function ui.openAssistsNews()
 	end
 	f.refresh()
 	f:Show()
-	f.showPage(f.page or 1)
+	f.showPage(page or f.page or 1)
 	return f
 end
+-- /sks new and the Home page's What's new: the latest
+function ui.openWhatsNew() return ui.openAssistsNews(1) end
 
 -- ---------------------------------------------------------------------------------------------
 -- Minimap button
@@ -5279,10 +5190,6 @@ function ui.applyTheme()
 		end
 	end
 	if setup and setup:IsShown() and setup.look ~= look then ui.reskinSetup() end
-	if whatsNew and whatsNew:IsShown() and whatsNew.look ~= look then
-		local old = whatsNew
-		keepSpot(old, ui.openWhatsNew())
-	end
 	local an = ui.assistsNews
 	if an and an:IsShown() and an.look ~= look then
 		local picked = an.pick

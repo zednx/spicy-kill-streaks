@@ -1,7 +1,7 @@
 -- tools/preview/scene.lua: loads the addon in the smoke test's fake WoW (tests/ui_smoke.lua),
 -- opens one screen, and writes everything drawn to a JSON scene for tools/preview/render.js.
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
--- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew, assists (assists:2),
+-- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (= assists, the New in 2.7 popup; assists:2 its second screen),
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's

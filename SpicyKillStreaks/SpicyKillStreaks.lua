@@ -4735,15 +4735,8 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 	local ui = SPECIAL.ns.ui
 	if db.global.notesSeen ~= VERSION then
 		if db.global.setup1Done then
-			-- From 1.x to 2.0: the What's new window, once (UI.lua); otherwise a few lines in chat
-			local before = tonumber(strmatch(db.global.notesSeen or "1", "^(%d+)")) or 1
-			local now = tonumber(strmatch(VERSION, "^(%d+)")) or 1
-			if before < 2 and now >= 2 and ui and ui.openWhatsNew then
-				SPECIAL.whatsNewThisSession = true
-				C_Timer.After(4, function() pcall(ui.openWhatsNew) end)
-			else
-				for _, line in ipairs(SPECIAL.whatsNew(db.global.notesSeen)) do chat(line) end
-			end
+			-- A few lines in chat (the What's new popup, below, comes after an update from before 2.7.0)
+			for _, line in ipairs(SPECIAL.whatsNew(db.global.notesSeen)) do chat(line) end
 			-- Updated from before Assists: offer them (once; a new install doesn't get it)
 			if db.global.assistsOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.ASSISTS_SINCE) then
 				db.global.assistsOffer = "pending"
@@ -4760,8 +4753,8 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		end
 		db.global.notesSeen = VERSION
 	end
-	-- (not in the session of the big What's new window: next login then)
-	if db.global.assistsOffer == "pending" and not SPECIAL.whatsNewThisSession and not SPECIAL.assistsOfferQueued and ui and ui.openAssistsNews then
+	-- What's new (New in 2.7: the look, then Assists), once
+	if db.global.assistsOffer == "pending" and not SPECIAL.assistsOfferQueued and ui and ui.openAssistsNews then
 		SPECIAL.assistsOfferQueued = true
 		C_Timer.After(5, function()
 			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
