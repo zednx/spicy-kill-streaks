@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.7.1
+
+- **Fixed: NPC kills by your pet.** When your pet landed the killing blow on an NPC, the kill only counted once you clicked the corpse again (the game sends nothing for a pet's killing blow). Now it counts straight away, whether the NPC was your target or only your pet's.
+
 ## v2.7.0
 
 - **Callouts cascade:** when several things happen at once (a multikill, a new record and a finished challenge), their callouts now come in one after another, a moment apart, instead of all landing on top of each other. The callout the announcer is saying comes first, together with its voice line, the "you killed" line and a voice pack's taunt, then the rest.

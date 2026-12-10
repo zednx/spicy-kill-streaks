@@ -2302,6 +2302,47 @@ step("NPC kills: local only, their own streak, nothing sent, real streak untouch
   assert(ns.core.streak() == before, "the real streak changed")
   assert((m.monthKills or 0) == monthKills, "an NPC kill counted in this month's stats")
 end)
+step("NPC kills by our pet: no PARTY_KILL and no health update, found when the fight ends", function()
+  local P = ns.core.db().profile
+  P.dochat, P.dopve = true, true
+  local saved = { UnitExists, UnitName, UnitIsPlayer, UnitIsDead, UnitCanAttack, UnitAffectingCombat, UnitGUID,
+    rawget(_G, "UnitTokenFromGUID"), rawget(_G, "UnitIsTapDenied"), IsInInstance }
+  IsInInstance = function() return false, "none" end
+  local mob = { target = nil, pettarget = nil } -- unit -> GUID
+  local dead, fighting = {}, true
+  UnitExists = function(u) return u == "player" or u == "pet" or mob[u] ~= nil end
+  UnitGUID = function(u) if u == "player" then return "Player-1-0001" end if u == "pet" then return "Pet-0-1" end return mob[u] end
+  UnitName = function(u) if mob[u] then return "Strider" end return "Tester" end
+  UnitIsPlayer = function(u) return u == "player" end
+  UnitIsDead = function(u) return mob[u] ~= nil and dead[mob[u]] or false end
+  UnitCanAttack = function() return true end
+  UnitAffectingCombat = function(u) return fighting end
+  UnitIsTapDenied = function() return false end
+  UnitTokenFromGUID = function(g) for u, id in pairs(mob) do if id == g then return u end end end
+  local said, oldPrint = {}, print
+  print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+  local function kills() local n = 0 for _, l in ipairs(said) do if l:find("killed Strider!", 1, true) then n = n + 1 end end return n end
+  -- 1. our target, killed by the pet: no UNIT_HEALTH comes for the death
+  local A = "Creature-0-1-0-1-200-00000000A1"
+  mob.target, mob.pettarget = A, A
+  fire("PLAYER_TARGET_CHANGED"); fire("UNIT_TARGET", "pet"); fire("PLAYER_REGEN_DISABLED")
+  dead[A] = true; fighting = false
+  fire("PLAYER_REGEN_ENABLED"); runTimers(); runTimers(); runTimers()
+  local first = kills()
+  -- 2. not our target: only the pet's (it drops its target when the mob dies; a nameplate still shows it)
+  local B = "Creature-0-1-0-1-200-00000000B2"
+  mob.target, mob.pettarget = nil, B; fighting = true
+  fire("PLAYER_TARGET_CHANGED"); fire("UNIT_TARGET", "pet"); fire("PLAYER_REGEN_DISABLED")
+  dead[B] = true; mob.pettarget = nil; mob.nameplate1 = B; fighting = false
+  fire("UNIT_TARGET", "pet"); fire("PLAYER_REGEN_ENABLED"); runTimers(); runTimers(); runTimers()
+  local second = kills()
+  print = oldPrint
+  UnitExists, UnitName, UnitIsPlayer, UnitIsDead, UnitCanAttack, UnitAffectingCombat, UnitGUID,
+    UnitTokenFromGUID, UnitIsTapDenied, IsInInstance = unpack(saved)
+  P.dopve = false
+  assert(first == 1, "the pet's kill of our target counted " .. first .. " times: " .. table.concat(said, " / "))
+  assert(second == 2, "the pet's kill of its own target wasn't counted: " .. table.concat(said, " / "))
+end)
 step("a grey player with a family name is a gank (UnitName gives only the first name)", function()
   local P = ns.core.db().profile
   P.dochat, P.dogank = true, true

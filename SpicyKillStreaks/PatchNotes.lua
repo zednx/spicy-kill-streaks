@@ -5,6 +5,14 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.7.1", date = "2026-12-11",
+		summary = "Your pet's NPC kills count straight away.",
+		fixed = {
+			{ "NPC kills", "Your pet's killing blows count at once, not only after you click the corpse again" },
+			{ "NPC kills", "Also when the NPC was your pet's target and not yours" },
+		},
+	},
+	{
 		version = "2.7.0", date = "2026-12-09",
 		summary = "ASSIST! with sounds that climb, and new stinger sounds for Kudos.",
 		new = {

@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.7.0"
+local VERSION = "2.7.1"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -4092,6 +4092,80 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 	creditKill(targetGUID, nameFromGUID(targetGUID))
 end
 
+-- A death we think is ours. Only a guess: give PARTY_KILL a moment to say who really got it.
+-- Where PARTY_KILL does not come (hidden in some content, or our pet's killing blow), it counts.
+function SPECIAL.guessKill(guid, name)
+	C_Timer.After(GUESS_DELAY, function()
+		local attacker = killedBy[guid]
+		if attacker then
+			debugPrint("death decided by PARTY_KILL:", isOurs(attacker) and "ours" or "someone else's")
+			return -- PARTY_KILL already credited it if it was ours
+		end
+		debugPrint("no PARTY_KILL for", name, "- counting it as ours (guess)")
+		creditKill(guid, name)
+	end)
+end
+
+-- Our pet's kills (the NPC option). The game sends no PARTY_KILL for a pet's killing blow, and
+-- the pet's prey is often not our target. The pet's target is remembered (SPECIAL.petPrey) while
+-- it fights; when that NPC turns up dead (through any unit the game has for it: pettarget, a
+-- nameplate, our target) and no one else tapped it, it's a guess like a target's death.
+SPECIAL.petPrey = nil -- { guid, name, engaged }
+function SPECIAL.notePetPrey()
+	if not db.profile.dopve then return end
+	local ok, guid, name, engaged = pcall(function()
+		if not UnitExists("pettarget") or UnitIsPlayer("pettarget") or UnitIsDead("pettarget") then return end
+		if not UnitCanAttack("player", "pettarget") then return end
+		local id = UnitGUID("pettarget")
+		if not usableString(id) then return end
+		return id, UnitName("pettarget"), UnitAffectingCombat("pettarget") and true or false
+	end)
+	if not ok or not guid then return end
+	local prey = SPECIAL.petPrey
+	if prey and prey.guid ~= guid then SPECIAL.checkPetPrey() end -- the pet moved on: did the last one die?
+	prey = SPECIAL.petPrey
+	if prey and prey.guid == guid then
+		prey.engaged = prey.engaged or engaged
+		if usableString(name) then prey.name = name end
+	else
+		SPECIAL.petPrey = { guid = guid, name = usableString(name) and name or nil, engaged = engaged }
+		debugPrint("pet: now fighting", name, engaged and "(in combat)" or "")
+	end
+end
+
+-- Is the pet's last prey dead? unit: one the game just updated (else looked up by GUID)
+function SPECIAL.checkPetPrey(unit)
+	local prey = SPECIAL.petPrey
+	if not prey or not db.profile.dopve then return end
+	local ok, state = pcall(function()
+		local u = unit
+		if not u and type(UnitTokenFromGUID) == "function" then u = UnitTokenFromGUID(prey.guid) end
+		if not usableString(u) or not UnitExists(u) then return "gone" end
+		local id = UnitGUID(u)
+		if not usableString(id) or id ~= prey.guid then return "other" end
+		if not UnitIsDead(u) then
+			if UnitAffectingCombat(u) then prey.engaged = true end -- (it was hit after the pet picked it)
+			return "alive"
+		end
+		if type(UnitIsTapDenied) == "function" and UnitIsTapDenied(u) then return "denied" end
+		return "dead"
+	end)
+	if not ok or state == "other" or state == "alive" then return end
+	SPECIAL.petPrey = nil
+	if state == "dead" and prey.engaged then
+		debugPrint("pet's prey died:", prey.name)
+		SPECIAL.guessKill(prey.guid, prey.name or "an NPC")
+	elseif state == "dead" or state == "denied" then
+		debugPrint("pet's prey died, not counted:", prey.name, state == "denied" and "(someone else's)" or "(never in combat)")
+	else
+		debugPrint("pet: lost sight of", prey.name)
+	end
+end
+
+function events.UNIT_TARGET(unit)
+	if unit == "pet" then SPECIAL.notePetPrey() end
+end
+
 -- NPC kills (the NPC option), as a fallback for when PARTY_KILL does not arrive: a target we saw
 -- alive dies while we fight it and is not tapped by someone else.
 local function checkTargetDeath()
@@ -4115,19 +4189,7 @@ local function checkTargetDeath()
 		local was = watched[guid]
 		watched[guid] = nil
 		debugPrint("target died:", name, "seen before as", was, "we are in combat:", fighting)
-		if was == "engaged" or (was == "alive" and fighting) then
-			-- Only a guess: give PARTY_KILL a moment to say who really got it. Where PARTY_KILL
-			-- does not come (hidden in some content), the guess counts.
-			C_Timer.After(GUESS_DELAY, function()
-				local attacker = killedBy[guid]
-				if attacker then
-					debugPrint("target death decided by PARTY_KILL:", isOurs(attacker) and "ours" or "someone else's")
-					return -- PARTY_KILL already credited it if it was ours
-				end
-				debugPrint("no PARTY_KILL for", name, "- counting it as ours (guess)")
-				creditKill(guid, name)
-			end)
-		end
+		if was == "engaged" or (was == "alive" and fighting) then SPECIAL.guessKill(guid, name) end
 	elseif state == "denied" then
 		watched[guid] = nil
 	elseif watched[guid] ~= "engaged" then
@@ -4136,7 +4198,10 @@ local function checkTargetDeath()
 end
 
 function events.UNIT_HEALTH(unit)
-	if isSecret(unit) or unit ~= "target" then return end
+	if isSecret(unit) then return end
+	if SPECIAL.petPrey and unit ~= "player" and unit ~= "pet" then SPECIAL.checkPetPrey(unit) end
+	if unit == "pettarget" then SPECIAL.notePetPrey() end
+	if unit ~= "target" then return end
 	if inBG or inArena or SPECIAL.assistsHere() then
 		SPECIAL.noteTargetLost()
 		SPECIAL.noteTargetAlive()
@@ -4164,12 +4229,28 @@ function events.PLAYER_TARGET_CHANGED()
 end
 
 -- We can enter combat with a target we already had: note it as engaged then
+-- Deaths the game sends no health update for (our pet's killing blow on our target: it was only
+-- noticed on retargeting the corpse): look every DEATH_POLL seconds while we fight, and once more
+-- just after (the last kill ends the fight).
+SPECIAL.DEATH_POLL = 0.2
+function SPECIAL.lookForDeaths()
+	checkTargetDeath()
+	SPECIAL.checkPetPrey()
+	SPECIAL.notePetPrey()
+end
+
 function events.PLAYER_REGEN_DISABLED()
 	checkTargetDeath()
+	SPECIAL.notePetPrey()
+	if SPECIAL.deathTicker then SPECIAL.deathTicker:Cancel() end
+	SPECIAL.deathTicker = C_Timer.NewTicker(SPECIAL.DEATH_POLL, SPECIAL.lookForDeaths)
 end
 
 -- Built-in emotes from kills during the fight
 function events.PLAYER_REGEN_ENABLED()
+	if SPECIAL.deathTicker then SPECIAL.deathTicker:Cancel(); SPECIAL.deathTicker = nil end
+	SPECIAL.lookForDeaths()
+	C_Timer.After(SPECIAL.DEATH_POLL, SPECIAL.lookForDeaths)
 	C_Timer.After(1, flushEmotes)
 	C_Timer.After(0.5, SPECIAL.sendHeld)
 end
