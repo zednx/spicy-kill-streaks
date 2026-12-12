@@ -2,6 +2,9 @@
 
 A WoW Forever addon (interface 16001): announcer sounds, combat text and effects for killing blows, kill streaks and multikills. A GPL v2 rewrite of dG KillShot.
 
+
+**Read `docs/wowf-notes.md` first** when working on the addon: everything learned about WoW Forever (blocked APIs, secret values, addon-message limits, family names, protected actions, UI quirks) and the Spicy suite's conventions. Add to it when something new is verified in game.
+
 ## Layout
 
 | Path | What |
