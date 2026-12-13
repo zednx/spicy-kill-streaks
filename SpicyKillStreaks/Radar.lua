@@ -108,6 +108,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 radar.SOUNDS = {
 	{ key = "simmer", label = "Simmer (Spicy's own)", file = MEDIA .. "Radar\\simmer.ogg" }, -- tools/radar/simmer.py
+	{ key = "sonar", label = "Sonar (Spicy's own)", file = MEDIA .. "Radar\\sonar.ogg" }, -- tools/radar/sonar.py
 	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
 	{ key = "click", label = "Soft click", kit = "IG_MAINMENU_OPTION_CHECKBOX_ON" },
 	-- (also heard elsewhere in the addon)
