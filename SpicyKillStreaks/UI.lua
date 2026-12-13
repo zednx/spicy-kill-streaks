@@ -2444,11 +2444,11 @@ sections[#sections + 1] = { id = "radar", label = "Enemy radar", hint = "Enemy p
 	c:add(rt("sound", "Sound", "A soft sound with an alert"), 0.5)
 	local list, order = {}, {}
 	for _, snd in ipairs(R.SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
-	c:more(dropdown("Alert sound", list, order, function() return P().radar.kit or "ping" end, function(v)
+	c:more(dropdown("Alert sound", list, order, function() return P().radar.kit or "simmer" end, function(v)
 		P().radar.kit = v
 		R.play(v, true)
 	end), 0.7)
-	c:more(button("Play", function() R.play(P().radar.kit or "ping", true) end), 0.3)
+	c:more(button("Play", function() R.play(P().radar.kit or "simmer", true) end), 0.3)
 	c:more(rt("mineflagged", "Only when I'm flagged", "Quiet while you aren't flagged for PvP yourself"), 0.5)
 	c:more(rt("resting", "In cities and inns", "Off: no alerts while resting", function() R.refreshList() end), 0.5)
 	cards[#cards + 1] = c

@@ -3220,6 +3220,8 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   local savedKits = rawget(_G, "SOUNDKIT")
   SOUNDKIT = { MAP_PING = 3175 }
   PlaySound = function() sounds = sounds + 1 return true end
+  local savedFile = PlaySoundFile
+  PlaySoundFile = function() sounds = sounds + 1 return true end
   P.radar.enabled, P.radar.alert, P.radar.list, P.radar.sound = true, true, true, true
   P.dosound = true
   R.forget()
@@ -3300,6 +3302,7 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   UnitExists, UnitIsPlayer, UnitCanAttack, UnitClass, UnitGUID, GetUnitName, UnitLevel, GetGuildInfo,
     UnitIsPVP, IsInInstance, GetTime, PlaySound, RAID_CLASS_COLORS, IsResting = unpack(saved, 1, 14)
   SOUNDKIT = savedKits
+  PlaySoundFile = savedFile
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

@@ -107,18 +107,28 @@ end
 -- Sounds: quiet ones, the game's own (by sound kit name, looked up when played)
 -- ---------------------------------------------------------------------------------------------
 radar.SOUNDS = {
+	{ key = "simmer", label = "Simmer (Spicy's own)", file = MEDIA .. "Radar\\simmer.ogg" }, -- tools/radar/simmer.py
 	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
 	{ key = "click", label = "Soft click", kit = "IG_MAINMENU_OPTION_CHECKBOX_ON" },
-	{ key = "whisper", label = "Whisper", kit = "TELL_MESSAGE" },
-	{ key = "raidwarning", label = "Raid warning", kit = "RAID_WARNING" },
+	-- (also heard elsewhere in the addon)
+	{ key = "sizzle", label = "Sizzle (At War)", file = 566261 },
+	{ key = "stars", label = "Stars chime (stingers)", file = MEDIA .. "Stingers\\stars\\1.ogg" },
+	{ key = "readycheck", label = "Ready check (KOS)", kit = "READY_CHECK" },
+	{ key = "drum", label = "Alarm drum (KOS)", file = 1487136 },
+	{ key = "raidwarning", label = "Raid warning (loud)", kit = "RAID_WARNING" },
 }
 function radar.play(key, forced)
 	local special = core().special
 	if not forced and (not core().db().profile.dosound or special.soundMuted()) then return end
-	local kitName
-	for _, s in ipairs(radar.SOUNDS) do if s.key == key then kitName = s.kit end end
-	local id = kitName and type(SOUNDKIT) == "table" and SOUNDKIT[kitName]
-	if type(id) == "number" then pcall(PlaySound, id, core().db().profile.soundchannel or "Master") end
+	local snd = radar.SOUNDS[1]
+	for _, s in ipairs(radar.SOUNDS) do if s.key == key then snd = s end end
+	local channel = core().db().profile.soundchannel or "Master"
+	if snd.file then
+		pcall(PlaySoundFile, snd.file, channel)
+		return
+	end
+	local id = type(SOUNDKIT) == "table" and SOUNDKIT[snd.kit]
+	if type(id) == "number" then pcall(PlaySound, id, channel) end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -293,7 +303,7 @@ function radar.showAlert(e, quiet)
 	f.age = 0
 	f:SetAlpha(0)
 	f:Show()
-	if not quiet and cfg().sound then radar.play(cfg().kit or "ping") end
+	if not quiet and cfg().sound then radar.play(cfg().kit or "simmer") end
 	return f
 end
 
