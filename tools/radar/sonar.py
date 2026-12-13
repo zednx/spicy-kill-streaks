@@ -1,13 +1,13 @@
 # Spicy Kill Streaks: draws the Enemy radar's "Sonar" alert sound (Media/Radar/sonar.ogg): a
-# submarine sonar ping. A pure, round tone with a soft attack that rings out in a watery echo,
-# then a fainter return ping. Soft on purpose (well under the voices). Synthesised from scratch
+# submarine sonar ping. A low, round tone with a soft attack that rings out briefly in a watery
+# echo. Soft on purpose (well under the voices). Synthesised from scratch
 # (no samples). Needs Python 3, numpy and ffmpeg:
 #   python3 tools/radar/sonar.py SpicyKillStreaks/Media/Radar
 import numpy as np, wave, subprocess, sys, os
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 os.makedirs(OUT, exist_ok=True); os.chdir(OUT)
 SR = 44100
-D = 2.2
+D = 1.1
 N = int(SR * D)
 
 def lp(x, c):
@@ -24,7 +24,7 @@ def ping(f, dur, decay):
     s = np.sin(ph) + .12 * np.sin(2 * ph) * np.exp(-t * 6)
     env = np.exp(-t * decay)
     n = int(SR * .012); env[:n] *= np.linspace(0, 1, n) ** 2
-    m = int(SR * .3); env[-m:] *= np.linspace(1, 0, m) ** 2   # (no click where it's cut off)
+    m = int(SR * .2); env[-m:] *= np.linspace(1, 0, m) ** 2   # (no click where it's cut off)
     return s * env
 
 def echo(x, delays, gains):
@@ -38,10 +38,8 @@ def place(b, s, at, gain):
 
 L = np.zeros(N); R = np.zeros(N)
 for ch, side in [(L, -1), (R, 1)]:
-    p = ping(1180, 2.0, 2.6)
-    place(ch, p, 0, 1.0)
-    place(ch, ping(1180, 1.4, 3.4), .95, .22)           # the faint return
-    w = echo(ch.copy(), [.083 + side * .006, .151, .233 - side * .008, .337], [.32, .22, .15, .09])
+    place(ch, ping(640, 1.0, 5.0), 0, 1.0)
+    w = echo(ch.copy(), [.07 + side * .005, .13, .2 - side * .006], [.28, .17, .09])
     ch[:] = lp(w, 5200)                                    # watery: no hard top end
 
 GAIN = .17  # as soft as Simmer: an alert you notice, not one that makes you jump
