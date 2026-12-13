@@ -1,4 +1,5 @@
-# Spicy Kill Streaks: draws the Enemy radar's "Sonar" alert sound (Media/Radar/sonar.ogg): a
+# Spicy Kill Streaks: draws the Enemy radar's "Sonar" alert sounds (Media/Radar/sonar.ogg at ~420 Hz,
+# sonar-high.ogg at ~640 Hz): a
 # submarine sonar ping. A low, round tone with a soft attack that rings out briefly in a watery
 # echo. Soft on purpose (well under the voices). Synthesised from scratch
 # (no samples). Needs Python 3, numpy and ffmpeg:
@@ -36,17 +37,20 @@ def echo(x, delays, gains):
 def place(b, s, at, gain):
     i = int(SR * at); b[i:i + len(s)] += gain * s[:len(b) - i]
 
-L = np.zeros(N); R = np.zeros(N)
-for ch, side in [(L, -1), (R, 1)]:
-    place(ch, ping(420, 1.0, 5.0), 0, 1.0)
-    w = echo(ch.copy(), [.07 + side * .005, .13, .2 - side * .006], [.28, .17, .09])
-    ch[:] = lp(w, 5200)                                    # watery: no hard top end
+def draw(freq, name):
+    L = np.zeros(N); R = np.zeros(N)
+    for ch, side in [(L, -1), (R, 1)]:
+        place(ch, ping(freq, 1.0, 5.0), 0, 1.0)
+        w = echo(ch.copy(), [.07 + side * .005, .13, .2 - side * .006], [.28, .17, .09])
+        ch[:] = lp(w, 5200)                                    # watery: no hard top end
+    x = np.stack([L, R], 1); x = np.tanh(1.1 * x / np.abs(x).max()); x = x / np.abs(x).max() * .95 * GAIN
+    f = int(SR * .15); x[-f:] *= np.linspace(1, 0, f)[:, None]
+    with wave.open(name + '.wav', 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
+    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', name + '.wav', '-map_metadata', '-1',
+                    '-c:a', 'libvorbis', '-q:a', '6', name + '.ogg'], check=True)
+    os.remove(name + '.wav')
 
 GAIN = .17  # as soft as Simmer: an alert you notice, not one that makes you jump
-x = np.stack([L, R], 1); x = np.tanh(1.1 * x / np.abs(x).max()); x = x / np.abs(x).max() * .95 * GAIN
-f = int(SR * .15); x[-f:] *= np.linspace(1, 0, f)[:, None]
-with wave.open('sonar.wav', 'wb') as w:
-    w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
-subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', 'sonar.wav', '-map_metadata', '-1',
-                '-c:a', 'libvorbis', '-q:a', '6', 'sonar.ogg'], check=True)
-os.remove('sonar.wav')
+draw(420, 'sonar')
+draw(640, 'sonar-high')
