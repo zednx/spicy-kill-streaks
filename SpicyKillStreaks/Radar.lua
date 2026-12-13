@@ -112,7 +112,10 @@ radar.SOUNDS = {
 	{ key = "click", label = "Soft click", kit = "IG_MAINMENU_OPTION_CHECKBOX_ON" },
 	-- (also heard elsewhere in the addon)
 	{ key = "sizzle", label = "Sizzle (At War)", file = 566261 },
-	{ key = "stars", label = "Stars chime (stingers)", file = MEDIA .. "Stingers\\stars\\1.ogg" },
+	{ key = "stars", label = "Stars (assist stinger)", file = MEDIA .. "Stingers\\stars\\1.ogg" },
+	{ key = "synth", label = "Synth (assist stinger)", file = MEDIA .. "Stingers\\synth\\1.ogg" },
+	{ key = "inferno", label = "Inferno (assist stinger)", file = MEDIA .. "Stingers\\inferno\\1.ogg" },
+	{ key = "blaster", label = "Blaster (assist stinger)", file = MEDIA .. "Stingers\\blaster\\1.ogg" },
 	{ key = "readycheck", label = "Ready check (KOS)", kit = "READY_CHECK" },
 	{ key = "drum", label = "Alarm drum (KOS)", file = 1487136 },
 	{ key = "raidwarning", label = "Raid warning (loud)", kit = "RAID_WARNING" },
