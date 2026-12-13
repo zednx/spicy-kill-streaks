@@ -1,13 +1,13 @@
 # Spicy Kill Streaks: draws the Enemy radar's own alert sound, "Simmer" (Media/Radar/simmer.ogg):
-# a pot coming up to a simmer. Bubbles that start sparse and quicken, over a warm swell that
-# rises in pitch and glows out. Soft on purpose (well under the voices). Synthesised from scratch
-# (no samples). Needs Python 3, numpy and ffmpeg:
+# heat coming up. A warm chord swells in slowly, leaning up in pitch and opening up (brighter) as
+# it comes, with a faint breath of air over it, then glows out. Soft on purpose (well under the
+# voices). Synthesised from scratch (no samples). Needs Python 3, numpy and ffmpeg:
 #   python3 tools/radar/simmer.py SpicyKillStreaks/Media/Radar
 import numpy as np, wave, subprocess, sys, os
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 os.makedirs(OUT, exist_ok=True); os.chdir(OUT)
 SR = 44100; rng = np.random.default_rng(23)
-D = 1.6
+D = 1.7
 N = int(SR * D)
 t = np.arange(N) / SR
 
@@ -18,49 +18,33 @@ def lp(x, c):
     for i in range(len(x)): p = (1 - a[i]) * x[i] + a[i] * p; y[i] = p
     return y
 
-def bubble(f0, dur, rise):
-    # a bubble: a sine whose pitch glides up as it pops, with a fast decay
-    tt = np.arange(int(SR * dur)) / SR
-    f = f0 * (1 + rise * tt / dur)
-    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * (9 / dur))
-    n = int(SR * .002); s[:n] *= np.linspace(0, 1, n)
-    return s
+def saw(f_t, phase):
+    # a soft saw: a few harmonics, falling off fast (warm, not buzzy)
+    ph = 2 * np.pi * np.cumsum(f_t) / SR + phase
+    return sum(np.sin(h * ph) / h ** 1.4 for h in range(1, 7))
 
-def place(b, s, at, gain):
-    i = int(SR * at)
-    if i >= len(b): return
-    b[i:i + len(s)] += gain * s[:len(b) - i]
-
-# the swell: shaped noise, its cutoff rising, coming in then easing off
-env = np.clip(t / .9, 0, 1) ** 1.6 * np.clip((D - t) / .5, 0, 1)
-noise = rng.standard_normal(N)
-cut = 180 + 700 * np.clip(t / 1.1, 0, 1)
-swell = lp(lp(lp(noise, cut), cut), cut) * env
-swell /= np.abs(swell).max()
-
-# the warm tone underneath: a soft fifth that leans up as it comes in
-tone = np.zeros(N)
-for f, a in [(220.0, .5), (330.0, .32), (440.0, .14)]:
-    f_t = f * (1 + .06 * np.clip(t / 1.0, 0, 1))
-    tone += a * np.sin(2 * np.pi * np.cumsum(f_t) / SR)
-tone *= np.clip((t - .25) / .8, 0, 1) ** 2 * np.exp(-np.clip(t - 1.05, 0, None) * 4.5)
+# the rise: slow in, the pitch leaning up a little, the tone opening up
+rise = np.clip(t / 1.05, 0, 1)
+swell = rise ** 2.2 * np.exp(-np.clip(t - 1.05, 0, None) * 4.2)
+bend = 1 + .045 * (rise ** 1.5)
+cut = 250 + 2300 * rise ** 1.8
+vib = 1 + .003 * np.sin(2 * np.pi * 5.2 * t) * rise
 
 L = np.zeros(N); R = np.zeros(N)
+CHORD = [(146.83, .55), (220.0, .45), (293.66, .40), (440.0, .22)] # D3, A3, D4, A4: open fifths
 for ch, side in [(L, -1), (R, 1)]:
-    ch += .10 * swell + .24 * tone
-    # bubbles: sparse at first, quicker as it comes up to the simmer
-    at = .05
-    while at < 1.25:
-        gap = .16 - .12 * (at / 1.25) + rng.uniform(-.02, .02)
-        f0 = rng.uniform(380, 900) * (1 + .5 * at)
-        g = .25 + .45 * min(1, at / 1.0)
-        pan = .7 + .3 * rng.random() if (rng.random() < .5) == (side < 0) else .45
-        place(ch, bubble(f0, rng.uniform(.025, .05), rng.uniform(.6, 1.4)), at, g * pan)
-        at += max(.035, gap)
+    pad = np.zeros(N)
+    for f, a in CHORD:
+        for det in (-1, 1):
+            pad += a * saw(f * bend * vib * (1 + side * det * .0035), rng.uniform(0, 6.28))
+    pad = lp(lp(pad, cut), cut)
+    # a faint breath of air over it, opening with the rest (heat haze)
+    air = lp(rng.standard_normal(N), 900 + 3000 * rise) - lp(rng.standard_normal(N), 400)
+    ch += pad * swell + .05 * air * swell
 
-GAIN = .3  # softer than the stingers (.75): an alert you notice, not one that makes you jump
-x = np.stack([L, R], 1); x = np.tanh(1.2 * x / np.abs(x).max()); x = x / np.abs(x).max() * .95 * GAIN
-f = int(SR * .08); x[-f:] *= np.linspace(1, 0, f)[:, None]
+GAIN = .24  # softer than the stingers (.75): an alert you notice, not one that makes you jump
+x = np.stack([L, R], 1); x = np.tanh(1.1 * x / np.abs(x).max()); x = x / np.abs(x).max() * .95 * GAIN
+f = int(SR * .1); x[-f:] *= np.linspace(1, 0, f)[:, None]
 with wave.open('simmer.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
 subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', 'simmer.wav', '-map_metadata', '-1',

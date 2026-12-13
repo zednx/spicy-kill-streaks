@@ -11,7 +11,7 @@ ns.patchNotes = {
 			{ "Enemy radar", "A small alert when an enemy player flagged for PvP shows up near you, in the open world" },
 			{ "Enemy radar", "Nearby list: who you've seen in the last minute, fading as they go (off until you turn it on)" },
 			{ "Enemy radar", "Sees nameplates, your target and mouseover, and your group's targets: no mouseover needed" },
-			{ "Enemy radar", "Its own soft sound, Simmer (bubbles coming up to a simmer), or pick another" },
+			{ "Enemy radar", "Its own soft sound, Simmer (a warm chord that swells up slowly), or pick another" },
 		},
 	},
 	{
