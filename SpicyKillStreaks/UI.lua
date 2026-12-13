@@ -35,7 +35,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	aid = { 1, 0.4, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
+	aid = { 1, 0.4, 0.3 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -2420,6 +2420,64 @@ local function recordRow(label, sub, value, right, color)
 	return { frame = f, label = label, height = sub and 38 or 28 }
 end
 
+-- Enemy radar (Radar.lua): a quiet alert for PvP-flagged enemy players, and the Nearby list
+sections[#sections + 1] = { id = "radar", label = "Enemy radar", hint = "Enemy players nearby", dynamic = true, build = function()
+	local cards = {}
+	local R = ns.radar
+	local function rt(key, label, desc, after)
+		return toggle(label, desc, function() return P().radar[key] end, function(v)
+			P().radar[key] = v
+			if after then after(v) end
+		end)
+	end
+	local c = newCard(nil)
+	c:add(para("A small, quiet alert when an enemy player flagged for PvP shows up near you, in the open world. "
+		.. "It sees what the game shows you: enemy nameplates, your target and mouseover, and your group's targets. "
+		.. "Players in stealth or out of sight can't be seen.", 13), 1)
+	cards[#cards + 1] = c
+	if not R then return cards end
+
+	c = newCard("Settings")
+	c:add(rt("enabled", "Enemy radar", nil, function() R.refreshList() end), 0.5)
+	c:add(rt("alert", "Alert", "A small card for each new enemy"), 0.5)
+	c:add(rt("list", "Nearby list", "Who you've seen in the last minute", function() R.refreshList() end), 0.5)
+	c:add(rt("sound", "Sound", "A soft sound with an alert"), 0.5)
+	local list, order = {}, {}
+	for _, snd in ipairs(R.SOUNDS) do list[snd.key] = snd.label; order[#order + 1] = snd.key end
+	c:more(dropdown("Alert sound", list, order, function() return P().radar.kit or "ping" end, function(v)
+		P().radar.kit = v
+		R.play(v, true)
+	end), 0.7)
+	c:more(button("Play", function() R.play(P().radar.kit or "ping", true) end), 0.3)
+	c:more(rt("mineflagged", "Only when I'm flagged", "Quiet while you aren't flagged for PvP yourself"), 0.5)
+	c:more(rt("resting", "In cities and inns", "Off: no alerts while resting", function() R.refreshList() end), 0.5)
+	cards[#cards + 1] = c
+
+	c = newCard("Try it")
+	c:add(button("Show an alert", function() R.unlock(false) R.sample() end, "primary"), 0.34)
+	local moving = R.alertFrame().unlocked
+	c:add(button(moving and "Done moving" or "Move", function()
+		R.unlock(not R.alertFrame().unlocked)
+		C_Timer.After(0, function() ui.show("radar", true, true) end)
+	end), 0.33)
+	c:add(button("Reset position", function() R.resetPlaces() end), 0.33)
+	c:add(para(moving and "Drag the alert and the Nearby list where you want them, then press Done moving."
+		or "The alert sits under the top of your screen and fades after a few seconds. Mouse clicks go straight through it.",
+		12, COLORS.muted), 1)
+	cards[#cards + 1] = c
+
+	if not R.platesOn() then
+		c = newCard("Enemy nameplates are off")
+		c:add(para("The radar sees most players through enemy nameplates. Turn them on (or press V in game).", 12, COLORS.muted), 0.66)
+		c:add(button("Turn them on", function()
+			if not R.turnPlatesOn() then core().chat("Can't change that in combat: try again after.") end
+			C_Timer.After(0, function() ui.show("radar", true, true) end)
+		end, "primary"), 0.34)
+		cards[#cards + 1] = c
+	end
+	return cards
+end }
+
 sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true,
 	badge = function()
 		local r = ns.records and ns.records.mine()
@@ -2920,7 +2978,7 @@ local NAV_GROUPS = {
 	{ nil, { "home" } },
 	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
-	{ "PVP", { "kos", "war" } },
+	{ "PVP", { "kos", "war", "radar" } },
 	{ "MORE", { "challenges", "records", "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
@@ -2935,7 +2993,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 28, 30, 22
 local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" },
-	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" },
+	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
 }
@@ -3282,7 +3340,8 @@ end
 local SEARCH_WORDS = {
 	loud = { "sound", "voice", "channel", "humiliation" }, volume = { "sound", "channel" },
 	quiet = { "mute", "snooze", "in combat" }, silence = { "mute", "snooze" },
-	friends = { "friend", "party", "guild", "share", "kudos" }, pvp = { "kos", "war", "gank", "battleground" },
+	friends = { "friend", "party", "guild", "share", "kudos" }, pvp = { "kos", "war", "gank", "battleground", "radar" },
+	spy = { "radar", "nearby", "enemy" }, enemy = { "radar", "nearby", "kos" }, nearby = { "radar" },
 	look = { "font", "text", "sparkle", "flash", "size" }, effects = { "sparkle", "flash", "animated" },
 	move = { "unlock", "position" }, annoying = { "mute", "snooze", "chat", "hide" },
 }
@@ -5209,6 +5268,7 @@ function ui.applyTheme()
 		local old = recap
 		keepSpot(old, ui.warRecap(old.h))
 	end
+	if ns.radar then pcall(ns.radar.applyTheme) end
 	-- the settings: Classic WoW opens WoW's Options (out of combat), Spicy our window. Done just after
 	-- the click that changed it, so the page that has the switch finishes with it first.
 	local page = ui.current

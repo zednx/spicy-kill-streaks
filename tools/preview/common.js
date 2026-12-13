@@ -327,6 +327,11 @@ function layout() {
     if (/readycheck-ready|ui-checkbox-check/.test(p)) { el.textContent = '✓'; el.style.color = /checkbox/.test(p) ? '#ffd100' : '#3cdc4a';
       el.style.font = `bold ${Math.round((el.dataset.h || 16) * 0.9)}px Inter`; el.style.lineHeight = el.dataset.h + 'px'; el.style.textAlign = 'center'; return true; }
     if (/ui-chaticon-scrolldown/.test(p)) { el.innerHTML = '<div style="width:72%;height:72%;margin:14%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c9a646,#6b4f12);border:1px solid #2b1d05;display:flex;align-items:center;justify-content:center;color:#2b1d05;font:bold 9px Inter">&#9660;</div>'; return true; }
+    const cls = p.match(/classicon_(\w+)/);
+    if (cls) { const c = { warrior: '#c69b6d', rogue: '#fff468', priest: '#ffffff', shaman: '#0070dd', mage: '#3fc7eb' }[cls[1]] || '#999';
+      el.style.background = `radial-gradient(circle at 40% 35%, ${c}, #1a1410 85%)`; el.style.border = '1px solid #000'; el.style.boxSizing = 'border-box';
+      el.textContent = cls[1][0].toUpperCase(); el.style.color = '#0c0a08'; el.style.font = `bold ${Math.round((el.dataset.h || 26) * 0.5)}px Inter`;
+      el.style.display = 'flex'; el.style.alignItems = 'center'; el.style.justifyContent = 'center'; return true; }
     const raid = p.match(/ui-raidtargetingicon_(\d)/);
     if (raid) { const c = { 1: '#f3d93b', 7: '#e5332a', 8: '#eeeeee' }[raid[1]] || '#999'; el.style.background = c; el.style.borderRadius = '50%'; return true; }
     return false;

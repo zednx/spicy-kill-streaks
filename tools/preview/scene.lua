@@ -3,6 +3,7 @@
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (= assists, the New in 2.7 popup; assists:2 its second screen),
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
+-- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
@@ -127,6 +128,17 @@ function PREVIEW.run(env)
 		holder:ClearAllPoints()
 		holder:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 80, -80)
 		ns.kudos.layout()
+	elseif kind == "radar" then
+		-- (the Enemy radar: an alert as it looks once faded in, and the Nearby list with samples)
+		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
+			PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070dd" } }
+		local R = ns.radar
+		R.sampleList()
+		local f = R.showAlert(R.SAMPLES[1], true)
+		f.age = 1
+		f:SetAlpha(1)
+		f:SetScript("OnUpdate", nil)
+		if name == "2" then f.extra = 1 f.tag:SetText("+1 more") end
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.8.0
+
+- **Enemy radar** (a new page under PvP): a small, quiet card when an enemy player flagged for PvP shows up near you in the open world: their class icon, name in class colour, level and guild, with a soft sound (Map ping, or pick another). It fades after a few seconds and clicks go straight through it. The same player alerts again after 5 minutes at the earliest; several at once join one card ("+2 more"). Off in battlegrounds, arenas, instances, sanctuaries and (unless you turn it on) cities and inns. Players on your KOS list or from a guild you're at war with keep their own, louder alerts.
+- **Nearby list** (off until you turn it on): the enemy players seen in the last minute, newest first, still-visible ones at the top, fading as they go, with KOS and WAR tags. Drag it anywhere.
+- It sees what the game shows addons: enemy nameplates (the page offers to turn them on if they're off), your target, mouseover and your group's targets. Players in stealth or out of sight can't be seen (WoW Forever gives addons no combat log).
+
 ## v2.7.1
 
 - **Fixed: NPC kills by your pet.** When your pet landed the killing blow on an NPC, the kill only counted once you clicked the corpse again (the game sends nothing for a pet's killing blow). Now it counts straight away, whether the NPC was your target or only your pet's.

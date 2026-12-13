@@ -5,6 +5,15 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.8.0", date = "2026-12-13",
+		summary = "Enemy radar: a quiet heads-up when an enemy player flagged for PvP shows up.",
+		new = {
+			{ "Enemy radar", "A small alert when an enemy player flagged for PvP shows up near you, in the open world" },
+			{ "Enemy radar", "Nearby list: who you've seen in the last minute, fading as they go (off until you turn it on)" },
+			{ "Enemy radar", "Sees nameplates, your target and mouseover, and your group's targets: no mouseover needed" },
+		},
+	},
+	{
 		version = "2.7.1", date = "2026-12-11",
 		summary = "Your pet's NPC kills count straight away.",
 		fixed = {

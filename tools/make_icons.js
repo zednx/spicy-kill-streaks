@@ -19,6 +19,7 @@ news:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7"/>',
 aid:'<path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5"/><path d="M12 17.3v.2"/>',
 records:'<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 6 3h4l2 5 2-5h4l-2.5 7.5"/><path d="M12 12.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
 challenges:'<path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/><path d="M14 17l2 2 4-4"/>',
+radar:'<circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M12 12l5.5-5.5"/><circle cx="15.5" cy="14.5" r="1.2"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');

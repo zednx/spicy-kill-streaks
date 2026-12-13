@@ -1,0 +1,574 @@
+-- Spicy Kill Streaks: Enemy radar. A small, quiet alert when an enemy player flagged for PvP shows
+-- up, and an optional Nearby list of the ones seen in the last minute (a little like the old Spy).
+--
+-- WoW Forever gives addons no combat log, so the radar only knows the players the game shows us:
+-- enemy nameplates (the main source, ~40-60 yards in sight; needs enemy nameplates on), our target,
+-- mouseover, and our party's or raid's targets. Players in stealth or out of sight can't be seen.
+-- Only in the open world: not in battlegrounds, arenas, instances, sanctuaries, and (unless
+-- switched on) not in cities and inns. Players on the KOS list or from a guild we're at war with
+-- get those louder alerts instead (Kos.lua, War.lua); the radar lists them with a tag.
+-- Every value read from a unit is checked for secrets before it's used.
+local ADDON, ns = ...
+
+local radar = {}
+ns.radar = radar
+
+local function core() return ns.core end
+local function cfg() return ns.core.db().profile.radar end
+
+radar.EVERY = 300    -- seconds before the same player can alert again
+radar.SHOW = 4.5     -- seconds an alert stays (then fades)
+radar.FADE = 0.8
+radar.KEEP = 60      -- seconds a player stays on the Nearby list after we last saw them
+radar.ROWS = 8       -- rows on the Nearby list
+radar.MAX_SEEN = 200 -- players remembered (the list wipes when full)
+
+local seen, seenCount = {}, 0 -- GUID -> { name, class, level, guild, first, last, alerted }
+local plates = {}             -- nameplate unit -> GUID (on screen now)
+
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local MODERN = {
+	panel = { 0.125, 0.10, 0.085 }, border = { 0.29, 0.24, 0.20 }, text = { 0.93, 0.90, 0.87 },
+	muted = { 0.66, 0.61, 0.56 }, accent = { 0.91, 0.33, 0.16 }, gold = { 0.95, 0.76, 0.31 },
+}
+local TOOLTIP_BACKDROP = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+}
+local FLAT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+
+local function isSecret(v) return issecretvalue and issecretvalue(v) or false end
+local function usable(v) return not isSecret(v) and type(v) == "string" and v ~= "" end
+local function isPlayerGUID(guid)
+	return usable(guid) and #guid <= 40 and guid:match("^Player%-[%w%-]+$") ~= nil
+end
+local function cleanText(s, max)
+	if not usable(s) then return nil end
+	s = strtrim((s:gsub("[|\r\n\t]", "")))
+	if s == "" then return nil end
+	return strsub(s, 1, max or 40)
+end
+local function classic() return not (ns.ui and ns.ui.theme and ns.ui.theme() == "spicy") end
+
+-- On? (Simple mode, the announcer alone, keeps it off unless it was switched on there)
+function radar.on()
+	local c = cfg()
+	if not c.enabled then return false end
+	if core().db().profile.mode == "classic" and rawget(c, "enabled") == nil then return false end
+	return true
+end
+
+-- Somewhere the radar works: the open world, not a sanctuary, and (unless asked) not resting
+function radar.here()
+	if core().inPvP() then return false end
+	local okI, inInstance = pcall(IsInInstance)
+	if not okI or isSecret(inInstance) or inInstance then return false end
+	if type(GetZonePVPInfo) == "function" then
+		local ok, kind = pcall(GetZonePVPInfo)
+		if ok and kind == "sanctuary" then return false end
+	end
+	if not cfg().resting and type(IsResting) == "function" then
+		local ok, resting = pcall(IsResting)
+		if ok and resting == true then return false end
+	end
+	if cfg().mineflagged then
+		local ok, me = pcall(UnitIsPVP, "player")
+		if not ok or isSecret(me) or not me then return false end
+	end
+	return true
+end
+
+-- Enemy nameplates are what the radar mostly sees by: are they on?
+function radar.platesOn()
+	if type(GetCVarBool) ~= "function" then return true end
+	local ok, on = pcall(GetCVarBool, "nameplateShowEnemies")
+	return not ok or on and true or false
+end
+function radar.turnPlatesOn()
+	if InCombatLockdown and InCombatLockdown() then return false end
+	return pcall(SetCVar, "nameplateShowEnemies", "1") and true or false
+end
+
+-- What the KOS list and At War say about a player: "KOS", "WAR" or nil (their own alerts play)
+local function tagOf(guid, name, guild)
+	local kos = ns.kos
+	if kos and kos.entry and kos.entry(guid) then return "KOS" end
+	local war = ns.war
+	if war and guild and war.against and war.against(guild) then return "WAR" end
+	return nil
+end
+local function friendlyPick(guid, name)
+	local kos = ns.kos
+	return kos and kos.dnkFind and kos.dnkFind(guid, name) and true or false
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Sounds: quiet ones, the game's own (by sound kit name, looked up when played)
+-- ---------------------------------------------------------------------------------------------
+radar.SOUNDS = {
+	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
+	{ key = "click", label = "Soft click", kit = "IG_MAINMENU_OPTION_CHECKBOX_ON" },
+	{ key = "whisper", label = "Whisper", kit = "TELL_MESSAGE" },
+	{ key = "raidwarning", label = "Raid warning", kit = "RAID_WARNING" },
+}
+function radar.play(key, forced)
+	local special = core().special
+	if not forced and (not core().db().profile.dosound or special.soundMuted()) then return end
+	local kitName
+	for _, s in ipairs(radar.SOUNDS) do if s.key == key then kitName = s.kit end end
+	local id = kitName and type(SOUNDKIT) == "table" and SOUNDKIT[kitName]
+	if type(id) == "number" then pcall(PlaySound, id, core().db().profile.soundchannel or "Master") end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Drawing helpers
+-- ---------------------------------------------------------------------------------------------
+local function classColor(class)
+	local c = class and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class]
+	if c and c.r then return c.r, c.g, c.b end
+	if c and type(c.colorStr) == "string" then
+		local hex = c.colorStr
+		return tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255
+	end
+	return 0.93, 0.90, 0.87
+end
+local function classIcon(class)
+	if not class then return "Interface\\Icons\\INV_Misc_QuestionMark" end
+	return "Interface\\Icons\\ClassIcon_" .. class:sub(1, 1) .. class:sub(2):lower()
+end
+local function paintBox(f, look)
+	if not f.SetBackdrop then return end
+	if look == "classic" then
+		f:SetBackdrop(TOOLTIP_BACKDROP)
+		f:SetBackdropColor(0, 0, 0, 0.82)
+		f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+	else
+		f:SetBackdrop(FLAT_BACKDROP)
+		f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.92)
+		f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
+	end
+end
+local function setFont(fs, size, look, heading)
+	if heading and look ~= "classic" then
+		fs:SetFont(core().fonts.bangers.path, size + 2, "")
+		fs:SetShadowOffset(1, -1)
+	else
+		fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "")
+		fs:SetShadowOffset(1, -1)
+	end
+end
+local function levelText(level)
+	if type(level) ~= "number" then return nil end
+	return level < 0 and "??" or tostring(level)
+end
+-- "60 · Guild name" (the second line of an alert)
+local function detail(e)
+	local parts = {}
+	local lv = levelText(e.level)
+	if lv then parts[#parts + 1] = "Level " .. lv end
+	if e.guild then parts[#parts + 1] = "<" .. e.guild .. ">" end
+	return table.concat(parts, "  ")
+end
+
+-- Where a frame sits: saved as lx, ly (from the screen's left and top), else its default
+local function place(f, key, point, x, y)
+	local c = cfg()
+	f:ClearAllPoints()
+	if c[key .. "x"] and c[key .. "y"] then
+		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", c[key .. "x"], c[key .. "y"])
+	else
+		f:SetPoint(point, UIParent, point, x, y)
+	end
+end
+local function makeMovable(f, key)
+	f:SetMovable(true)
+	f:SetClampedToScreen(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(self) if self.unlocked then self:StartMoving() end end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local l, t = self:GetLeft(), self:GetTop()
+		if l and t then
+			cfg()[key .. "x"], cfg()[key .. "y"] = math.floor(l + 0.5), math.floor(t - (UIParent:GetHeight() or 0) + 0.5)
+			place(self, key)
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The alert: a small card under the top of the screen, faded in and out, never in the way of a
+-- click (it only takes the mouse while being moved).
+-- ---------------------------------------------------------------------------------------------
+local alert
+local ALERT_W, ALERT_H = 236, 42
+local function buildAlert(look)
+	local f = CreateFrame("Frame", "SpicyKillStreaksRadarAlert", UIParent, "BackdropTemplate")
+	f.look = look
+	f:SetSize(ALERT_W, ALERT_H)
+	f:SetFrameStrata("HIGH")
+	f:EnableMouse(false)
+	f.takesMouse = false
+	paintBox(f, look)
+	f.strip = f:CreateTexture(nil, "ARTWORK")
+	f.strip:SetTexture(WHITE)
+	f.strip:SetPoint("TOPLEFT", 1, -1)
+	f.strip:SetPoint("BOTTOMLEFT", 1, 1)
+	f.strip:SetWidth(3)
+	if look == "classic" then f.strip:Hide() end
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetSize(26, 26)
+	f.icon:SetPoint("LEFT", look == "classic" and 9 or 11, 0)
+	f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	f.name = f:CreateFontString(nil, "OVERLAY")
+	setFont(f.name, 13, look)
+	f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 8, 0)
+	f.name:SetPoint("RIGHT", -64, 0)
+	f.name:SetJustifyH("LEFT")
+	f.name:SetWordWrap(false)
+	f.sub = f:CreateFontString(nil, "OVERLAY")
+	setFont(f.sub, 10, look)
+	f.sub:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 8, 0)
+	f.sub:SetPoint("RIGHT", -10, 0)
+	f.sub:SetJustifyH("LEFT")
+	f.sub:SetWordWrap(false)
+	f.tag = f:CreateFontString(nil, "OVERLAY")
+	setFont(f.tag, 10, look)
+	f.tag:SetPoint("TOPRIGHT", -10, -8)
+	f.tag:SetJustifyH("RIGHT")
+	if look == "classic" then
+		f.sub:SetTextColor(0.75, 0.75, 0.75)
+		f.tag:SetTextColor(1, 0.82, 0)
+	else
+		f.sub:SetTextColor(MODERN.muted[1], MODERN.muted[2], MODERN.muted[3])
+		f.tag:SetTextColor(MODERN.accent[1], MODERN.accent[2], MODERN.accent[3])
+	end
+	makeMovable(f, "a")
+	place(f, "a", "TOP", 0, -140)
+	f:Hide()
+	f:SetScript("OnUpdate", function(self, dt)
+		if self.unlocked then self:SetAlpha(1) return end
+		self.age = (self.age or 0) + dt
+		local a
+		if self.age < 0.2 then a = self.age / 0.2
+		elseif self.age < radar.SHOW then a = 1
+		else a = 1 - (self.age - radar.SHOW) / radar.FADE end
+		if a <= 0 then self:Hide() return end
+		self:SetAlpha(a)
+	end)
+	return f
+end
+local function alertFrame()
+	local look = classic() and "classic" or "spicy"
+	if alert and alert.look ~= look then alert:Hide() alert = nil end
+	if not alert then
+		alert = rawget(_G, "SpicyKillStreaksRadarAlert")
+		if alert and alert.look ~= look then alert = nil end
+		alert = alert or buildAlert(look)
+	end
+	return alert
+end
+radar.alertFrame = alertFrame
+
+local function fillAlert(f, e)
+	local r, g, b = classColor(e.class)
+	f.icon:SetTexture(classIcon(e.class))
+	f.name:SetText(e.name or "?")
+	f.name:SetTextColor(r, g, b)
+	f.strip:SetVertexColor(r, g, b, 1)
+	f.sub:SetText(detail(e) ~= "" and detail(e) or "Enemy player")
+	f.extra = 0
+	f.tag:SetText("nearby")
+end
+
+-- Show the alert for a player. A second one while it's up joins it ("+1 more"), quietly.
+function radar.showAlert(e, quiet)
+	local f = alertFrame()
+	if f:IsShown() and not f.unlocked and (f.age or 0) < radar.SHOW then
+		f.extra = (f.extra or 0) + 1
+		f.tag:SetText("+" .. f.extra .. " more")
+		return f
+	end
+	fillAlert(f, e)
+	f.age = 0
+	f:SetAlpha(0)
+	f:Show()
+	if not quiet and cfg().sound then radar.play(cfg().kit or "ping") end
+	return f
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The Nearby list: who we've seen in the last minute, newest first, fading as they age
+-- ---------------------------------------------------------------------------------------------
+local list, ticker
+local LIST_W, ROW_H = 214, 18
+local function buildList(look)
+	local f = CreateFrame("Frame", "SpicyKillStreaksRadarList", UIParent, "BackdropTemplate")
+	f.look = look
+	f:SetSize(LIST_W, 30)
+	f:SetFrameStrata("MEDIUM")
+	f:EnableMouse(true)
+	paintBox(f, look)
+	f.title = f:CreateFontString(nil, "OVERLAY")
+	setFont(f.title, 12, look, true)
+	f.title:SetPoint("TOPLEFT", look == "classic" and 10 or 9, -8)
+	f.title:SetText(look == "classic" and "Nearby" or "NEARBY")
+	if look == "classic" then f.title:SetTextColor(1, 0.82, 0) else f.title:SetTextColor(MODERN.gold[1], MODERN.gold[2], MODERN.gold[3]) end
+	f.count = f:CreateFontString(nil, "OVERLAY")
+	setFont(f.count, 10, look)
+	f.count:SetPoint("TOPRIGHT", -10, -9)
+	f.count:SetTextColor(0.66, 0.61, 0.56)
+	f.rows = {}
+	for i = 1, radar.ROWS do
+		local row = CreateFrame("Frame", nil, f)
+		row:SetSize(LIST_W - 16, ROW_H)
+		row:SetPoint("TOPLEFT", 8, -26 - (i - 1) * ROW_H)
+		row.dot = row:CreateTexture(nil, "ARTWORK")
+		row.dot:SetTexture(WHITE)
+		row.dot:SetSize(3, ROW_H - 6)
+		row.dot:SetPoint("LEFT", 0, 0)
+		row.name = row:CreateFontString(nil, "OVERLAY")
+		setFont(row.name, 11, look)
+		row.name:SetPoint("LEFT", 8, 0)
+		row.name:SetPoint("RIGHT", -62, 0)
+		row.name:SetJustifyH("LEFT")
+		row.name:SetWordWrap(false)
+		row.info = row:CreateFontString(nil, "OVERLAY")
+		setFont(row.info, 10, look)
+		row.info:SetPoint("RIGHT", 0, 0)
+		row.info:SetJustifyH("RIGHT")
+		row:Hide()
+		f.rows[i] = row
+	end
+	makeMovable(f, "l")
+	f.unlocked = true -- (the list can always be dragged by its edge or title)
+	place(f, "l", "RIGHT", -220, 80)
+	f:Hide()
+	return f
+end
+local function listFrame()
+	local look = classic() and "classic" or "spicy"
+	if list and list.look ~= look then list:Hide() list = nil end
+	if not list then
+		list = rawget(_G, "SpicyKillStreaksRadarList")
+		if list and list.look ~= look then list = nil end
+		list = list or buildList(look)
+	end
+	return list
+end
+radar.listFrame = listFrame
+
+local function ago(seconds)
+	if seconds < 5 then return "now" end
+	if seconds < 60 then return math.floor(seconds) .. "s" end
+	return math.floor(seconds / 60) .. "m"
+end
+
+-- Players to list, newest first
+function radar.recent(now)
+	now = now or GetTime()
+	local out = {}
+	for guid, e in pairs(seen) do
+		if e.onPlate or now - e.last <= radar.KEEP then out[#out + 1] = e end
+	end
+	table.sort(out, function(a, b)
+		if a.onPlate ~= b.onPlate then return a.onPlate and true or false end
+		return a.last > b.last
+	end)
+	return out
+end
+
+function radar.refreshList()
+	local c = cfg()
+	local now = GetTime()
+	-- (players still on a nameplate are seen now)
+	for unit, guid in pairs(plates) do if seen[guid] then seen[guid].last = now end end
+	local rows = ((list and list.demo) or (radar.on() and c.list and radar.here())) and radar.recent(now) or {}
+	local f = (#rows > 0 or list) and listFrame() or nil
+	if not f then return end
+	if #rows == 0 and not f.demo then
+		f:Hide()
+		if ticker then ticker:Cancel() ticker = nil end
+		return
+	end
+	local shown = math.min(#rows, radar.ROWS)
+	f.count:SetText(#rows > shown and (shown .. " of " .. #rows) or tostring(#rows))
+	for i, row in ipairs(f.rows) do
+		local e = rows[i]
+		if e then
+			local r, g, b = classColor(e.class)
+			row.dot:SetVertexColor(r, g, b, 1)
+			row.name:SetText(e.name or "?")
+			row.name:SetTextColor(r, g, b)
+			local age = now - e.last
+			local info = (levelText(e.level) or "")
+			if e.tag then info = (e.tag == "KOS" and "|cffff5544KOS|r " or "|cffff5544WAR|r ") .. info end
+			row.info:SetText(info .. "  |cff9a8f86" .. ago(age) .. "|r")
+			row.info:SetTextColor(0.85, 0.82, 0.78)
+			row:SetAlpha(e.onPlate and 1 or math.max(0.4, 1 - age / radar.KEEP * 0.6))
+			row:Show()
+		else
+			row:Hide()
+		end
+	end
+	f:SetHeight(32 + shown * ROW_H)
+	f:Show()
+	if not ticker then ticker = C_Timer.NewTicker(1, radar.refreshList) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Seeing players
+-- ---------------------------------------------------------------------------------------------
+-- An enemy player the game shows us through this unit (nameplate, target, mouseover, a groupmate's
+-- target): note them, and alert if they're new (or not seen for radar.EVERY seconds)
+function radar.notice(unit)
+	if not radar.on() or not radar.here() then return end
+	local ok, guid, name, class, level, guild, flagged = pcall(function()
+		if not UnitExists(unit) or not UnitIsPlayer(unit) or not UnitCanAttack("player", unit) then return nil end
+		local _, classFile = UnitClass(unit)
+		return UnitGUID(unit), GetUnitName(unit, true), classFile, UnitLevel(unit), (GetGuildInfo(unit)), UnitIsPVP(unit)
+	end)
+	if not ok or not isPlayerGUID(guid) then return end
+	if isSecret(flagged) or not flagged then return end
+	local now = GetTime()
+	local e = seen[guid]
+	if not e then
+		seenCount = seenCount + 1
+		if seenCount > radar.MAX_SEEN then wipe(seen) seenCount = 1 end
+		e = { guid = guid, first = now }
+		seen[guid] = e
+	end
+	e.last = now
+	e.name = cleanText(name and (name:gsub("%-.*$", "")), 40) or e.name
+	if usable(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] then e.class = class end
+	if type(level) == "number" and not isSecret(level) then e.level = level end
+	e.guild = cleanText(guild, 40) or e.guild
+	e.tag = tagOf(guid, e.name, e.guild)
+	if type(unit) == "string" and unit:match("^nameplate%d+$") then
+		plates[unit] = guid
+		e.onPlate = true
+	end
+	if cfg().alert and not e.tag and not friendlyPick(guid, e.name) and (not e.alerted or now - e.alerted >= radar.EVERY) then
+		e.alerted = now
+		radar.showAlert(e)
+	end
+	if cfg().list then radar.refreshList() end
+end
+
+local function plateGone(unit)
+	local guid = plates[unit]
+	if not guid then return end
+	plates[unit] = nil
+	local e = seen[guid]
+	if not e then return end
+	e.last = GetTime()
+	e.onPlate = false
+	for _, g in pairs(plates) do if g == guid then e.onPlate = true end end
+end
+
+-- Samples, for the settings page and the preview
+radar.SAMPLES = {
+	{ name = "Gorrak", class = "WARRIOR", level = 60, guild = "Bad Company" },
+	{ name = "Shadowfen", class = "ROGUE", level = 58 },
+	{ name = "Zul'mara", class = "PRIEST", level = 60, guild = "Bad Company" },
+	{ name = "Thrallson", class = "SHAMAN", level = 57, guild = "Iron Horde" },
+}
+function radar.sample()
+	local e = radar.SAMPLES[math.random(#radar.SAMPLES)]
+	local f = alertFrame()
+	f:Hide()
+	radar.showAlert(e, false)
+	return f
+end
+function radar.sampleList()
+	local now = GetTime()
+	for i, s in ipairs(radar.SAMPLES) do
+		local guid = "Player-0-SAMPLE" .. i
+		seen[guid] = { guid = guid, name = s.name, class = s.class, level = s.level, guild = s.guild,
+			first = now, last = now - (i - 1) * 14, onPlate = i == 1, sample = true }
+	end
+	seen["Player-0-SAMPLE2"].tag = "KOS"
+	local f = listFrame()
+	f.demo = true
+	radar.refreshList()
+	return f
+end
+function radar.clearSamples()
+	for guid, e in pairs(seen) do if e.sample then seen[guid] = nil end end
+	if list then list.demo = nil end
+	radar.refreshList()
+end
+
+-- Move: the alert stays up (with a sample) and both can be dragged until Done
+function radar.unlock(on)
+	local f = alertFrame()
+	f.unlocked = on and true or nil
+	f:EnableMouse(on and true or false)
+	f.takesMouse = on and true or false
+	if on then
+		fillAlert(f, radar.SAMPLES[1])
+		f.tag:SetText("drag me")
+		f:SetAlpha(1)
+		f:Show()
+		radar.sampleList()
+	else
+		f:Hide()
+		radar.clearSamples()
+	end
+end
+function radar.resetPlaces()
+	local c = cfg()
+	c.ax, c.ay, c.lx, c.ly = nil, nil, nil, nil
+	if alert then place(alert, "a", "TOP", 0, -140) end
+	if list then place(list, "l", "RIGHT", -220, 80) end
+end
+
+-- A new theme: rebuilt in the new look next time they show (and now, if up)
+function radar.applyTheme()
+	local alertUp = alert and alert:IsShown() and alert.unlocked
+	if list and list:IsShown() then
+		local demo = list.demo
+		list:Hide()
+		list = nil
+		listFrame().demo = demo
+		radar.refreshList()
+	end
+	if alertUp then radar.unlock(true) end
+end
+
+function radar.forget()
+	wipe(seen) wipe(plates)
+	seenCount = 0
+	radar.refreshList()
+end
+radar.seen = seen -- (for the smoke test)
+
+-- ---------------------------------------------------------------------------------------------
+-- Events
+-- ---------------------------------------------------------------------------------------------
+local watch = CreateFrame("Frame")
+for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
+	"UPDATE_MOUSEOVER_UNIT", "UNIT_TARGET", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING" }) do
+	pcall(watch.RegisterEvent, watch, event)
+end
+watch:SetScript("OnEvent", function(_, event, unit)
+	if not (ns.core and ns.core.db()) then return end
+	if isSecret(unit) then return end
+	if event == "NAME_PLATE_UNIT_ADDED" then
+		if usable(unit) then pcall(radar.notice, unit) end
+	elseif event == "NAME_PLATE_UNIT_REMOVED" then
+		if usable(unit) then plateGone(unit) end
+	elseif event == "PLAYER_TARGET_CHANGED" then
+		pcall(radar.notice, "target")
+	elseif event == "UPDATE_MOUSEOVER_UNIT" then
+		pcall(radar.notice, "mouseover")
+	elseif event == "UNIT_TARGET" then
+		-- (a groupmate's new target: they can see further than we can)
+		if usable(unit) and (unit:match("^party%d+$") or unit:match("^raid%d+$")) then pcall(radar.notice, unit .. "target") end
+	else
+		-- a new zone, or resting changed: nameplates start afresh, and the list follows where we are
+		if event ~= "PLAYER_UPDATE_RESTING" then wipe(plates) end
+		for _, e in pairs(seen) do e.onPlate = false end
+		pcall(radar.refreshList)
+	end
+end)

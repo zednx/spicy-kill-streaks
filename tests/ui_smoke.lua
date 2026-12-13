@@ -3197,6 +3197,110 @@ step("several things at once cascade in: the voiced callout first, with its taun
   for _, d in ipairs(delays) do assert(d == 0 or d >= 2, "a lone line was delayed " .. d) end
   GetTime, special.CASCADE, C_Timer.After = savedTime, savedCascade, savedAfter
 end)
+step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in battlegrounds; the Nearby list", function()
+  local R, P = ns.radar, ns.core.db().profile
+  local saved = { UnitExists, UnitIsPlayer, UnitCanAttack, UnitClass, UnitGUID, GetUnitName, UnitLevel, GetGuildInfo,
+    rawget(_G, "UnitIsPVP"), IsInInstance, GetTime, PlaySound, rawget(_G, "RAID_CLASS_COLORS"), rawget(_G, "IsResting") }
+  local clock = 5000
+  GetTime = function() return clock end
+  IsInInstance = function() return false, "none" end
+  IsResting = function() return false end
+  RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" } }
+  local units = {} -- unit -> { guid, name, class, flagged }
+  UnitExists = function(u) return u == "player" or units[u] ~= nil end
+  UnitIsPlayer = function(u) return u == "player" or units[u] ~= nil end
+  UnitCanAttack = function(_, u) return units[u] ~= nil end
+  UnitClass = function(u) local x = units[u] return x and x.class or "Warrior", x and x.class or "WARRIOR" end
+  UnitGUID = function(u) if u == "player" then return "Player-1-0001" end return units[u] and units[u].guid end
+  GetUnitName = function(u) return units[u] and units[u].name or "Tester" end
+  UnitLevel = function() return 60 end
+  GetGuildInfo = function(u) return units[u] and units[u].guild end
+  UnitIsPVP = function(u) return units[u] and units[u].flagged or false end
+  local sounds = 0
+  local savedKits = rawget(_G, "SOUNDKIT")
+  SOUNDKIT = { MAP_PING = 3175 }
+  PlaySound = function() sounds = sounds + 1 return true end
+  P.radar.enabled, P.radar.alert, P.radar.list, P.radar.sound = true, true, true, true
+  P.dosound = true
+  R.forget()
+  local alert = R.alertFrame()
+  alert:Hide()
+  units.nameplate1 = { guid = "Player-1-0901", name = "Gorrak-Realm", class = "WARRIOR", guild = "Bad Company", flagged = true }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  assert(alert.__shown, "no alert for a flagged enemy on a nameplate")
+  assert(alert.name.__text == "Gorrak", "the alert's name: " .. tostring(alert.name.__text))
+  assert(tostring(alert.sub.__text):find("Bad Company", 1, true), "no guild on the alert: " .. tostring(alert.sub.__text))
+  assert(sounds == 1, "the alert played " .. sounds .. " sounds")
+  assert(alert.takesMouse == false, "the alert takes the mouse")
+  -- the same player again (another nameplate, target): no second alert
+  alert:Hide()
+  units.target = units.nameplate1
+  fire("PLAYER_TARGET_CHANGED")
+  assert(not alert.__shown and sounds == 1, "the same player alerted twice")
+  units.target = nil
+  -- a second player while the first alert is up: "+1 more", no sound
+  units.nameplate2 = { guid = "Player-1-0902", name = "Shadowfen", class = "ROGUE", flagged = true }
+  R.forget(); R.seen["Player-1-0901"] = nil
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  local before = sounds
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  assert(alert.tag.__text == "+1 more" and sounds == before, "a second enemy at once: " .. tostring(alert.tag.__text))
+  -- not flagged: nothing
+  alert:Hide()
+  units.nameplate3 = { guid = "Player-1-0903", name = "Peaceful", class = "ROGUE", flagged = false }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+  assert(not alert.__shown and not R.seen["Player-1-0903"], "an unflagged enemy was noticed")
+  -- the Nearby list: both flagged players, the one still on a nameplate first
+  local list = rawget(_G, "SpicyKillStreaksRadarList")
+  assert(list and list.__shown, "no Nearby list")
+  assert(list.rows[1].__shown and list.rows[2].__shown and not list.rows[3].__shown, "the list doesn't have two rows")
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate1"); units.nameplate1 = nil
+  clock = clock + 30
+  R.refreshList()
+  assert(list.rows[1].name.__text == "Shadowfen", "the player still in sight isn't first: " .. tostring(list.rows[1].name.__text))
+  assert(tostring(list.rows[2].info.__text):find("30s", 1, true), "the age: " .. tostring(list.rows[2].info.__text))
+  -- gone a minute: off the list, which hides when empty
+  fire("NAME_PLATE_UNIT_REMOVED", "nameplate2"); units.nameplate2 = nil
+  clock = clock + 61
+  R.refreshList()
+  assert(not list.__shown, "the empty list still shows")
+  -- a KOS player: no radar alert (KOS has its own), but listed with a tag
+  local savedEntry = ns.kos.entry
+  ns.kos.entry = function(g) return g == "Player-1-0904" and { name = "Rival" } or nil end
+  alert:Hide()
+  units.nameplate4 = { guid = "Player-1-0904", name = "Rival", class = "ROGUE", flagged = true }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+  ns.kos.entry = savedEntry
+  assert(not alert.__shown, "a KOS player got the radar alert too")
+  assert(tostring(list.rows[1].info.__text):find("KOS", 1, true), "no KOS tag: " .. tostring(list.rows[1].info.__text))
+  -- in a battleground: nothing
+  R.forget()
+  fire("PLAYER_ENTERING_WORLD", false, false)
+  IsInInstance = function() return true, "pvp" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  alert:Hide()
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+  assert(not alert.__shown and not R.seen["Player-1-0904"], "the radar ran in a battleground")
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  -- Simple mode keeps it off (unless switched on there); the theme rebuilds the list in the new look
+  local mode = P.mode
+  P.mode = "classic"; P.radar.enabled = nil
+  assert(not R.on(), "the radar is on in Simple mode")
+  P.mode = mode; P.radar.enabled = true
+  ns.ui.setTheme("classic")
+  R.sampleList()
+  assert(rawget(_G, "SpicyKillStreaksRadarList") and R.listFrame().look == "classic", "the list isn't in the Classic WoW look")
+  ns.ui.setTheme("spicy")
+  assert(R.listFrame().look == "spicy" and R.listFrame().__shown, "the list didn't switch back to Modern")
+  R.unlock(true); assert(R.alertFrame().__shown and R.alertFrame().takesMouse, "Move doesn't let the alert be dragged")
+  R.unlock(false)
+  R.clearSamples(); R.forget()
+  P.radar.list = false
+  UnitExists, UnitIsPlayer, UnitCanAttack, UnitClass, UnitGUID, GetUnitName, UnitLevel, GetGuildInfo,
+    UnitIsPVP, IsInInstance, GetTime, PlaySound, RAID_CLASS_COLORS, IsResting = unpack(saved, 1, 14)
+  SOUNDKIT = savedKits
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

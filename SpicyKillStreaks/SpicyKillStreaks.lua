@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.7.1"
+local VERSION = "2.8.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -184,6 +184,17 @@ local defaults = {
 			sightsound = true, -- a sound with a sighting
 			sightkit = "raidwarning", -- which one (Kos.lua SIGHT_SOUNDS)
 			guildshare = false, -- share our lists with guildmates who share too; theirs show on tooltips
+		},
+		-- Enemy radar (Radar.lua): a quiet alert when a PvP-flagged enemy player shows up, and a Nearby list
+		radar = {
+			enabled = true,
+			alert = true,       -- the small card
+			sound = true,
+			kit = "ping",       -- (Radar.lua SOUNDS)
+			list = false,       -- the Nearby list
+			resting = false,    -- in cities and inns too
+			mineflagged = false, -- only while we're flagged for PvP ourselves
+			-- ax, ay / lx, ly: where the alert and the list sit once moved
 		},
 		-- At War (War.lua): guild wars, Scoville reputation and sighting alerts
 		war = {
