@@ -38,7 +38,7 @@ def place(b, s, at, gain):
 
 L = np.zeros(N); R = np.zeros(N)
 for ch, side in [(L, -1), (R, 1)]:
-    place(ch, ping(640, 1.0, 5.0), 0, 1.0)
+    place(ch, ping(420, 1.0, 5.0), 0, 1.0)
     w = echo(ch.copy(), [.07 + side * .005, .13, .2 - side * .006], [.28, .17, .09])
     ch[:] = lp(w, 5200)                                    # watery: no hard top end
 
