@@ -3324,6 +3324,18 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
     row.__scripts.OnMouseUp(row, "RightButton")
     local m = rawget(_G, "SpicyKillStreaksRadarMenu")
     assert(m and m.__shown and m.title.__text == "Shadowfen", "no menu on right-click")
+    -- it opens on the side with room: left of a list on the right half, right of one on the left half
+    do
+      local savedCenter, savedW = list.GetCenter, UIParent.GetWidth
+      UIParent.GetWidth = function() return 1000 end
+      list.GetCenter = function() return 900, 400 end
+      row.__scripts.OnMouseUp(row, "RightButton")
+      assert(m.side == "left" and m.__points[1].point == "TOPRIGHT", "a list on the right should open its menu to the left")
+      list.GetCenter = function() return 100, 400 end
+      row.__scripts.OnMouseUp(row, "RightButton")
+      assert(m.side == "right" and m.__points[1].point == "TOPLEFT", "a list on the left should open its menu to the right")
+      list.GetCenter, UIParent.GetWidth = savedCenter, savedW
+    end
     local add = item(m, "Add to KOS")
     assert(add and item(m, "Do not kill") and item(m, "Copy name"), "the menu's choices")
     add.__scripts.OnClick(add)

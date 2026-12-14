@@ -678,7 +678,17 @@ function radar.openRowMenu(owner, e)
 	end
 	menu:SetSize(MENU_W, 34 + #items * ITEM_H)
 	menu:ClearAllPoints()
-	menu:SetPoint("TOPRIGHT", owner, "TOPLEFT", -4, 4)
+	-- beside the list, on the side with more room: right of it on the left half of the screen
+	local panel = owner:GetParent() or owner
+	local mid = panel:GetCenter()
+	local half = (UIParent:GetWidth() or 0) / 2
+	if mid and half > 0 and mid < half then
+		menu:SetPoint("TOPLEFT", owner, "TOPRIGHT", 12, 4)
+		menu.side = "right"
+	else
+		menu:SetPoint("TOPRIGHT", owner, "TOPLEFT", -12, 4)
+		menu.side = "left"
+	end
 	menu:Show()
 	return menu
 end
