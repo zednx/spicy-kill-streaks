@@ -42,7 +42,7 @@ for ch, side in [(L, -1), (R, 1)]:
     air = lp(rng.standard_normal(N), 900 + 3000 * rise) - lp(rng.standard_normal(N), 400)
     ch += pad * swell + .05 * air * swell
 
-GAIN = .24  # softer than the stingers (.75): an alert you notice, not one that makes you jump
+GAIN = .3  # softer than the stingers (.75): an alert you notice, not one that makes you jump
 x = np.stack([L, R], 1); x = np.tanh(1.1 * x / np.abs(x).max()); x = x / np.abs(x).max() * .95 * GAIN
 f = int(SR * .1); x[-f:] *= np.linspace(1, 0, f)[:, None]
 with wave.open('simmer.wav', 'wb') as w:

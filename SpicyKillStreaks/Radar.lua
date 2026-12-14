@@ -107,20 +107,20 @@ end
 -- Sounds: quiet ones, the game's own (by sound kit name, looked up when played)
 -- ---------------------------------------------------------------------------------------------
 radar.SOUNDS = {
-	{ key = "simmer", label = "Simmer (Spicy's own)", file = MEDIA .. "Radar\\simmer.ogg" }, -- tools/radar/simmer.py
-	{ key = "sonar", label = "Sonar (Spicy's own)", file = MEDIA .. "Radar\\sonar.ogg" }, -- tools/radar/sonar.py
-	{ key = "sonarhigh", label = "Sonar, higher (Spicy's own)", file = MEDIA .. "Radar\\sonar-high.ogg" },
+	{ key = "simmer", label = "Simmer", file = MEDIA .. "Radar\\simmer.ogg" }, -- tools/radar/simmer.py
+	{ key = "sonar", label = "Sonar", file = MEDIA .. "Radar\\sonar.ogg" }, -- tools/radar/sonar.py
+	{ key = "sonarhigh", label = "Sonar, higher", file = MEDIA .. "Radar\\sonar-high.ogg" },
 	{ key = "ping", label = "Map ping", kit = "MAP_PING" },
 	{ key = "click", label = "Soft click", kit = "IG_MAINMENU_OPTION_CHECKBOX_ON" },
 	-- (also heard elsewhere in the addon)
-	{ key = "sizzle", label = "Sizzle (At War)", file = 566261 },
-	{ key = "stars", label = "Stars (assist stinger)", file = MEDIA .. "Stingers\\stars\\1.ogg" },
-	{ key = "synth", label = "Synth (assist stinger)", file = MEDIA .. "Stingers\\synth\\1.ogg" },
-	{ key = "inferno", label = "Inferno (assist stinger)", file = MEDIA .. "Stingers\\inferno\\1.ogg" },
-	{ key = "blaster", label = "Blaster (assist stinger)", file = MEDIA .. "Stingers\\blaster\\1.ogg" },
-	{ key = "readycheck", label = "Ready check (KOS)", kit = "READY_CHECK" },
-	{ key = "drum", label = "Alarm drum (KOS)", file = 1487136 },
-	{ key = "raidwarning", label = "Raid warning (loud)", kit = "RAID_WARNING" },
+	{ key = "sizzle", label = "Sizzle", file = 566261 },
+	{ key = "stars", label = "Stars", file = MEDIA .. "Stingers\\stars\\1.ogg" },
+	{ key = "synth", label = "Synth", file = MEDIA .. "Stingers\\synth\\1.ogg" },
+	{ key = "inferno", label = "Inferno", file = MEDIA .. "Stingers\\inferno\\1.ogg" },
+	{ key = "blaster", label = "Blaster", file = MEDIA .. "Stingers\\blaster\\1.ogg" },
+	{ key = "readycheck", label = "Ready check", kit = "READY_CHECK" },
+	{ key = "drum", label = "Alarm drum", file = 1487136 },
+	{ key = "raidwarning", label = "Raid warning", kit = "RAID_WARNING" },
 }
 function radar.play(key, forced)
 	local special = core().special
