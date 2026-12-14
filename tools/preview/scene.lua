@@ -1,7 +1,7 @@
 -- tools/preview/scene.lua: loads the addon in the smoke test's fake WoW (tests/ui_smoke.lua),
 -- opens one screen, and writes everything drawn to a JSON scene for tools/preview/render.js.
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
--- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (= assists, the New in 2.7 popup; assists:2 its second screen),
+-- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (the New in 2.8 popup: the Enemy radar), assists (2.7's look screen; assists:2 the Assists screen),
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
 -- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
@@ -98,7 +98,15 @@ function PREVIEW.run(env)
 		ui.openSetup()
 		ui.setupStep(tonumber(name) or 1)
 	elseif kind == "whatsnew" then
-		ui.openWhatsNew()
+		-- (the radar screen, its preview a few players in: one on the card, three in the list)
+		ns.core.db().profile.radar.enabled = false -- (as for a player updating: not on yet)
+		local f = ui.openWhatsNew()
+		local tick = f.radarStage and f.radarStage:GetScript("OnUpdate")
+		if tick then
+			tick(f.radarStage, 0.1)
+			for _ = 1, 2 do tick(f.radarStage, ns.radar.PREVIEW_CYCLE) end
+			tick(f.radarStage, 0.8)
+		end
 	elseif kind == "assists" then
 		-- (as it opens: the look first; assists:2 is the Assists screen, None picked, a still ASSIST!)
 		local f = ui.openAssistsNews()

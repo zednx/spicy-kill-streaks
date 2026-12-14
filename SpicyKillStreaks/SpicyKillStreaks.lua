@@ -4833,6 +4833,18 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 			if db.global.assistsOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.ASSISTS_SINCE) then
 				db.global.assistsOffer = "pending"
 			end
+			-- Updated from before the Enemy radar (2.8.0): it starts off, and What's new offers it (once)
+			if db.global.radarOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.RADAR_SINCE) then
+				db.global.radarOffer = "pending"
+				for _, prof in pairs(type(SpicyKillStreaksDB) == "table" and type(SpicyKillStreaksDB.profiles) == "table"
+					and SpicyKillStreaksDB.profiles or {}) do
+					if type(prof) == "table" then
+						if type(prof.radar) ~= "table" then prof.radar = {} end
+						if prof.radar.enabled == nil then prof.radar.enabled = false end
+					end
+				end
+				if rawget(db.profile.radar, "enabled") == nil then db.profile.radar.enabled = false end
+			end
 			-- Classic WoW became the default theme in 2.7.0: players from before keep the look they
 			-- had (Modern, saved as "spicy") unless they had picked Classic WoW
 			if SPECIAL.versionBefore(db.global.notesSeen or "1", "2.7.0") then
@@ -4845,19 +4857,28 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		end
 		db.global.notesSeen = VERSION
 	end
-	-- What's new (New in 2.7: the look, then Assists), once
-	if db.global.assistsOffer == "pending" and not SPECIAL.assistsOfferQueued and ui and ui.openAssistsNews then
+	-- What's new, once: the Enemy radar (2.8), then from before 2.7 the look and Assists
+	local g = db.global
+	if (g.radarOffer == "pending" or g.assistsOffer == "pending") and not SPECIAL.assistsOfferQueued and ui and ui.openWhatsNew then
 		SPECIAL.assistsOfferQueued = true
 		C_Timer.After(5, function()
 			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
-			db.global.assistsOffer = "shown"
-			pcall(ui.openAssistsNews)
+			local older = g.assistsOffer == "pending"
+			if not older and g.radarOffer ~= "pending" then return end -- (already shown)
+			if g.radarOffer == "pending" then
+				pcall(ui.openWhatsNew, older)
+			else
+				pcall(ui.openAssistsNews, 1)
+			end
+			if g.radarOffer == "pending" then g.radarOffer = "shown" end
+			if older then g.assistsOffer = "shown" end
 		end)
 	end
 end
 
 -- Is version a (like "2.6.1") older than b?
 SPECIAL.ASSISTS_SINCE = "2.7.0"
+SPECIAL.RADAR_SINCE = "2.8.0"
 function SPECIAL.versionBefore(a, b)
 	local function parts(v)
 		local x, y, z = strmatch(tostring(v or ""), "^(%d+)%.?(%d*)%.?(%d*)")

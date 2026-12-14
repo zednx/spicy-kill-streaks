@@ -12,6 +12,7 @@ ns.patchNotes = {
 			{ "Enemy radar", "Nearby list: who you've seen in the last minute, fading as they go (off until you turn it on)" },
 			{ "Enemy radar", "Sees nameplates, your target and mouseover, and your group's targets: no mouseover needed" },
 			{ "Enemy radar", "Its own soft sound, Simmer (a warm chord that swells up slowly), or Sonar, or pick another" },
+			{ "What's new", "Try the radar with a live preview after updating, and turn it on (or not)" },
 		},
 	},
 	{

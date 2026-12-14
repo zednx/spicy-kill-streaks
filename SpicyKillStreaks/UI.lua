@@ -4474,21 +4474,128 @@ local function buildAssistsNews()
 	tinsert(UISpecialFrames, "SpicyKillStreaksAssistsNews")
 	-- the banner, as in What's new
 	local bannerH = 110
-	popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
-		title = "NEW IN |cff8ccdff2.7|r", classicTitle = "New in 2.7",
-		tagline = "A new look that fits in with WoW, and assists: your share of the kill.", close = function() f:Hide() end })
+	local bannerTitle, bannerLine = popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
+		title = "NEW IN |cff8ccdff2.8|r", classicTitle = "New in 2.8",
+		tagline = "", close = function() f:Hide() end })
+	local BANNERS = {
+		radar = { "NEW IN |cff8ccdff2.8|r", "New in 2.8", "The Enemy radar: a quiet heads-up when a flagged enemy player is near." },
+		older = { "NEW IN |cff8ccdff2.7|r", "New in 2.7", "A new look that fits in with WoW, and assists: your share of the kill." },
+	}
 
-	-- Two screens: the new look first, then Assists (Next)
-	local lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	-- Three screens: the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
+	local rp, lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	rp:SetAllPoints()
 	lp:SetAllPoints()
 	ap:SetAllPoints()
-	f.lookPage, f.assistPage = lp, ap
+	f.radarPage, f.lookPage, f.assistPage = rp, lp, ap
 	function f.showPage(n)
-		f.page = n == 2 and 2 or 1
+		f.page = (n == 2 or n == 1) and n or "radar"
+		rp:SetShown(f.page == "radar")
 		lp:SetShown(f.page == 1)
 		ap:SetShown(f.page == 2)
+		local b = BANNERS[f.page == "radar" and "radar" or "older"]
+		bannerTitle:SetText(skin.classic and b[2] or b[1])
+		bannerLine:SetText(b[3])
 		if f.page == 2 then f.idle() end
+		if f.radarPreview then f.radarPreview.running(f.page == "radar") end
 	end
+
+	-- The Enemy radar: what it does, a live preview, a sound and two switches; on or off.
+	-- (Players from before 2.8 have it off until they turn it on here, or on its page.)
+	local radarTitle = rp:CreateFontString(nil, "OVERLAY")
+	font(radarTitle, 30)
+	if skin.classic then radarTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) radarTitle:SetShadowOffset(1, -1) end
+	radarTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 24))
+	radarTitle:SetText("Enemy radar")
+	local radarIntro = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	radarIntro:SetPoint("TOP", radarTitle, "BOTTOM", 0, -10)
+	radarIntro:SetWidth(SETUP_W - 140)
+	radarIntro:SetText("In the open world, a small card when an enemy player flagged for PvP shows up: on a nameplate, "
+		.. "your target or mouseover, or a groupmate's target. KOS and At War players keep their own alerts.")
+	local rstage = CreateFrame("Frame", nil, rp, "BackdropTemplate")
+	rstage:SetSize(600, 150)
+	rstage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 108))
+	paint(rstage, { 0.05, 0.065, 0.06 }, 1)
+	f.radarStage = rstage
+	local rp0 = P().radar or {}
+	local radarOn = rawget(rp0, "enabled") == true
+	local rpick = { kit = rp0.sound == false and "none" or (rp0.kit or "simmer"), list = rp0.list and true or false,
+		flagged = rp0.mineflagged and true or false }
+	if not radarOn then rpick.list = true end -- (shown in the preview: easy to leave off)
+	f.radarPick = rpick
+	local preview = ns.radar and ns.radar.buildPreview(rstage, skin.classic and "classic" or "spicy")
+	if preview then
+		local live = true
+		function preview.running(on) live = on and true or false if not live then preview.pause() else preview.resume() end end
+		preview.setList(rpick.list)
+	end
+	f.radarPreview = preview
+
+	local soundHead = rp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	soundHead:SetPoint("TOP", rstage, "BOTTOM", 0, -18)
+	soundHead:SetText("ALERT SOUND  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click one to hear it)|r")
+	ui.RADAR_SOUNDS = ui.RADAR_SOUNDS or {
+		{ key = "simmer", title = "Simmer", desc = "A warm swell" },
+		{ key = "sonar", title = "Sonar", desc = "One low ping" },
+		{ key = "ping", title = "Map ping", desc = "WoW's own" },
+		{ key = "none", title = "None", desc = "Just the card" },
+	}
+	local rgap, rcw, rch = 14, 170, 66
+	local rtotal = rcw * #ui.RADAR_SOUNDS + rgap * (#ui.RADAR_SOUNDS - 1)
+	local soundCards = {}
+	for i, v in ipairs(ui.RADAR_SOUNDS) do
+		local b = makeCard(rp)
+		b:SetSize(rcw, rch)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - rtotal) / 2 + (i - 1) * (rcw + rgap), -(bannerH + 300))
+		b:SetScript("OnClick", function()
+			rpick.kit = v.key
+			if preview then preview.play(v.key) end
+			f.refresh()
+		end)
+		soundCards[i] = b
+	end
+	local rswitch = {
+		{ key = "list", title = "Nearby list", desc = "Who's been near in the last minute" },
+		{ key = "flagged", title = "Only when I'm flagged", desc = "Quiet while you're not flagged" },
+	}
+	local switchCards = {}
+	for i, w in ipairs(rswitch) do
+		local b = makeCard(rp)
+		b:SetSize(300, 64)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - 614) / 2 + (i - 1) * 314, -(bannerH + 384))
+		b:SetScript("OnClick", function()
+			rpick[w.key] = not rpick[w.key]
+			if w.key == "list" and preview then preview.setList(rpick.list) end
+			f.refresh()
+		end)
+		switchCards[i] = b
+	end
+	-- after the radar: on to 2.7's screens when the player is updating from before them, else done
+	local function radarDone()
+		if f.chain then f.showPage(1) else f:Hide() end
+	end
+	f.radarOn = makeButton(rp, radarOn and "Save radar" or "Turn on radar", function()
+		local r = P().radar
+		r.enabled, r.alert = true, true
+		r.sound = rpick.kit ~= "none"
+		if rpick.kit ~= "none" then r.kit = rpick.kit end
+		r.list, r.mineflagged = rpick.list, rpick.flagged
+		if ns.radar and ns.radar.refreshList then pcall(ns.radar.refreshList) end
+		core().chat("The Enemy radar is on. Change it any time: |cffffd100/sks|r > Enemy radar.")
+		radarDone()
+	end, "primary", skin.classic and 200 or 260, 42)
+	f.radarOn:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
+	local radarNo = makeButton(rp, "No thanks", function()
+		P().radar.enabled = false
+		if ns.radar and ns.radar.refreshList then pcall(ns.radar.refreshList) end
+		core().chat("The Enemy radar stays off. Turn it on any time: |cffffd100/sks|r > Enemy radar.")
+		radarDone()
+	end, "ghost", 120, 32)
+	radarNo:SetPoint("LEFT", f.radarOn, "RIGHT", 18, 0)
+	f.radarNo = radarNo
+	local older = makeButton(rp, "2.7: look and assists  >", function() f.showPage(1) end, "ghost", 190, 28)
+	older:SetPoint("BOTTOMRIGHT", -24, 18)
+	f.olderBtn = older
 
 	-- 1: the look. Classic WoW is the new default; players from before keep theirs, and can try it here.
 	local lookTitle = lp:CreateFontString(nil, "OVERLAY")
@@ -4510,6 +4617,8 @@ local function buildAssistsNews()
 	end
 	local nextBtn = makeButton(lp, "Next: Assists   >", function() f.showPage(2) end, "primary", skin.classic and 200 or 260, 42)
 	nextBtn:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
+	local lookBack = makeButton(lp, "<  Radar", function() f.showPage("radar") end, "ghost", 100, 32)
+	lookBack:SetPoint("RIGHT", nextBtn, "LEFT", -18, 0)
 
 	-- 2: Assists
 	local intro = ap:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -4612,6 +4721,23 @@ local function buildAssistsNews()
 
 	local classic = skin.classic -- (set names in Bangers, or WoW's gold Friz)
 	function f.refresh()
+		for i, v in ipairs(ui.RADAR_SOUNDS) do
+			local b = soundCards[i]
+			setCard(b, { title = v.title, desc = v.desc }, rpick.kit == v.key)
+			b.title:ClearAllPoints()
+			b.title:SetPoint("TOP", b, "TOP", 0, -14)
+			b.desc:ClearAllPoints()
+			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -6)
+		end
+		for i, w in ipairs(rswitch) do
+			local b = switchCards[i]
+			setCard(b, { title = w.title, desc = w.desc }, rpick[w.key])
+			b.title:ClearAllPoints()
+			b.title:SetPoint("TOP", b, "TOP", 0, -14)
+			b.desc:ClearAllPoints()
+			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -6)
+		end
+		older:SetShown(not f.chain)
 		fillLookCards(lookCards, function() if f:IsShown() then f.refresh() end end)
 		for i, v in ipairs(ui.ASSIST_SETS) do
 			local label = ns.stingers and ns.stingers.label(v.key) or v.key
@@ -4654,7 +4780,9 @@ local function buildAssistsNews()
 end
 
 -- Built in the theme's look, and again if the theme has changed since. Nothing plays on opening.
-function ui.openAssistsNews(page)
+-- page: "radar" (2.8), 1 (2.7's look) or 2 (Assists). chain: after the radar, go on to 2.7's screens
+-- (opened after an update from before 2.7)
+function ui.openAssistsNews(page, chain)
 	local f = ui.assistsNews
 	if f and f.look ~= ui.theme() then f:Hide() f = nil end
 	if not f then
@@ -4662,13 +4790,14 @@ function ui.openAssistsNews(page)
 		f = inLook(look == "classic", buildAssistsNews)
 		f.look = look
 	end
+	if chain ~= nil then f.chain = chain and true or false end
 	f.refresh()
 	f:Show()
 	f.showPage(page or f.page or 1)
 	return f
 end
--- /sks new and the Home page's What's new: the latest
-function ui.openWhatsNew() return ui.openAssistsNews(1) end
+-- /sks new and the Home page's What's new: the latest (the radar)
+function ui.openWhatsNew(chain) return ui.openAssistsNews("radar", chain or false) end
 
 -- ---------------------------------------------------------------------------------------------
 -- Minimap button
@@ -5251,10 +5380,12 @@ function ui.applyTheme()
 	if setup and setup:IsShown() and setup.look ~= look then ui.reskinSetup() end
 	local an = ui.assistsNews
 	if an and an:IsShown() and an.look ~= look then
-		local picked = an.pick
+		local picked, rpicked = an.pick, an.radarPick
 		an:Hide()
-		local new = ui.openAssistsNews()
+		local new = ui.openAssistsNews(an.page, an.chain)
 		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked, on the same screen)
+		for k, v in pairs(rpicked or {}) do new.radarPick[k] = v end
+		if new.radarPreview then new.radarPreview.setList(new.radarPick.list) end
 		new.refresh()
 		new.showPage(an.page)
 		keepSpot(an, new)

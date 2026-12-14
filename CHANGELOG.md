@@ -4,6 +4,8 @@
 
 - **Enemy radar** (a new page under PvP): a small, quiet card when an enemy player flagged for PvP shows up near you in the open world: their class icon, name in class colour, level and guild, with a soft sound: **Simmer**, our own (a warm chord that swells up slowly and brightens, like heat coming up), **Sonar**, also ours (a soft, low submarine ping with its echo; also a higher one), or Map ping, Soft click, or sounds from elsewhere in the addon (the At War sizzle, the first sound of each assist stinger set (Stars, Synth, Inferno, Blaster), KOS's ready check and alarm drum, the raid warning). It fades after a few seconds and clicks go straight through it. The same player alerts again after 5 minutes at the earliest; several at once join one card ("+2 more"). Off in battlegrounds, arenas, instances, sanctuaries and (unless you turn it on) cities and inns. Players on your KOS list or from a guild you're at war with keep their own, louder alerts.
 - **Nearby list** (off until you turn it on): the enemy players seen in the last minute, newest first, still-visible ones at the top, fading as they go, with KOS and WAR tags. Drag it anywhere.
+- **What's new** pops up once after updating, with a live preview of the radar card and list, a pick of sound and the switches: turn it on there, or say no thanks (players updating start with it off; new installs have it on). `/sks new` opens it again.
+- The alert sits on the left, just above where Kudos cards appear (drag it anywhere).
 - It sees what the game shows addons: enemy nameplates (the page offers to turn them on if they're off), your target, mouseover and your group's targets. Players in stealth or out of sight can't be seen (WoW Forever gives addons no combat log).
 
 ## v2.7.1

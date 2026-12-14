@@ -141,6 +141,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 local function classColor(class)
 	local c = class and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class]
+	if type(c) ~= "table" then c = nil end
 	if c and c.r then return c.r, c.g, c.b end
 	if c and type(c.colorStr) == "string" then
 		local hex = c.colorStr
@@ -186,15 +187,31 @@ local function detail(e)
 	return table.concat(parts, "  ")
 end
 
--- Where a frame sits: saved as lx, ly (from the screen's left and top), else its default
-local function place(f, key, point, x, y)
+-- Where a frame sits: saved as ax, ay / lx, ly (from the screen's left and top), else its default.
+-- The alert's default is just under the callouts (SpicyKillStreaksAnchor), where KOS sightings
+-- show, so it moves with them; the list's is on the right.
+-- Where they start: the alert just above where Kudos cards start (on the left, above the chat
+-- window), the list on the right
+local DEFAULTS = { l = { "RIGHT", UIParent, "RIGHT", -220, 80 } }
+radar.DEFAULTS = DEFAULTS
+local function place(f, key)
 	local c = cfg()
 	f:ClearAllPoints()
 	if c[key .. "x"] and c[key .. "y"] then
 		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", c[key .. "x"], c[key .. "y"])
-	else
-		f:SetPoint(point, UIParent, point, x, y)
+		return
 	end
+	if key == "a" then
+		local chat = rawget(_G, "ChatFrame1")
+		if chat and chat.GetTop and chat:GetTop() then
+			f:SetPoint("BOTTOMLEFT", chat, "TOPLEFT", -4, 206)
+		else
+			f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 32, 430)
+		end
+		return
+	end
+	local d = DEFAULTS[key]
+	f:SetPoint(d[1], d[2], d[3], d[4], d[5])
 end
 local function makeMovable(f, key)
 	f:SetMovable(true)
@@ -217,11 +234,12 @@ end
 -- ---------------------------------------------------------------------------------------------
 local alert
 local ALERT_W, ALERT_H = 236, 42
-local function buildAlert(look)
-	local f = CreateFrame("Frame", "SpicyKillStreaksRadarAlert", UIParent, "BackdropTemplate")
+-- parent: a preview's stage (What's new), drawn there and left to it; else the real one
+local function buildAlert(look, parent)
+	local f = CreateFrame("Frame", not parent and "SpicyKillStreaksRadarAlert" or nil, parent or UIParent, "BackdropTemplate")
 	f.look = look
 	f:SetSize(ALERT_W, ALERT_H)
-	f:SetFrameStrata("HIGH")
+	if not parent then f:SetFrameStrata("HIGH") end
 	f:EnableMouse(false)
 	f.takesMouse = false
 	paintBox(f, look)
@@ -258,9 +276,10 @@ local function buildAlert(look)
 		f.sub:SetTextColor(MODERN.muted[1], MODERN.muted[2], MODERN.muted[3])
 		f.tag:SetTextColor(MODERN.accent[1], MODERN.accent[2], MODERN.accent[3])
 	end
-	makeMovable(f, "a")
-	place(f, "a", "TOP", 0, -140)
 	f:Hide()
+	if parent then return f end
+	makeMovable(f, "a")
+	place(f, "a")
 	f:SetScript("OnUpdate", function(self, dt)
 		if self.unlocked then self:SetAlpha(1) return end
 		self.age = (self.age or 0) + dt
@@ -317,12 +336,12 @@ end
 -- ---------------------------------------------------------------------------------------------
 local list, ticker
 local LIST_W, ROW_H = 214, 18
-local function buildList(look)
-	local f = CreateFrame("Frame", "SpicyKillStreaksRadarList", UIParent, "BackdropTemplate")
+local function buildList(look, parent)
+	local f = CreateFrame("Frame", not parent and "SpicyKillStreaksRadarList" or nil, parent or UIParent, "BackdropTemplate")
 	f.look = look
 	f:SetSize(LIST_W, 30)
-	f:SetFrameStrata("MEDIUM")
-	f:EnableMouse(true)
+	if not parent then f:SetFrameStrata("MEDIUM") end
+	f:EnableMouse(not parent)
 	paintBox(f, look)
 	f.title = f:CreateFontString(nil, "OVERLAY")
 	setFont(f.title, 12, look, true)
@@ -355,10 +374,11 @@ local function buildList(look)
 		row:Hide()
 		f.rows[i] = row
 	end
+	f:Hide()
+	if parent then return f end
 	makeMovable(f, "l")
 	f.unlocked = true -- (the list can always be dragged by its edge or title)
-	place(f, "l", "RIGHT", -220, 80)
-	f:Hide()
+	place(f, "l")
 	return f
 end
 local function listFrame()
@@ -393,19 +413,8 @@ function radar.recent(now)
 	return out
 end
 
-function radar.refreshList()
-	local c = cfg()
-	local now = GetTime()
-	-- (players still on a nameplate are seen now)
-	for unit, guid in pairs(plates) do if seen[guid] then seen[guid].last = now end end
-	local rows = ((list and list.demo) or (radar.on() and c.list and radar.here())) and radar.recent(now) or {}
-	local f = (#rows > 0 or list) and listFrame() or nil
-	if not f then return end
-	if #rows == 0 and not f.demo then
-		f:Hide()
-		if ticker then ticker:Cancel() ticker = nil end
-		return
-	end
+-- Fill a list's rows (the real list, or a preview's)
+local function fillRows(f, rows, now)
 	local shown = math.min(#rows, radar.ROWS)
 	f.count:SetText(#rows > shown and (shown .. " of " .. #rows) or tostring(#rows))
 	for i, row in ipairs(f.rows) do
@@ -427,6 +436,22 @@ function radar.refreshList()
 		end
 	end
 	f:SetHeight(32 + shown * ROW_H)
+end
+
+function radar.refreshList()
+	local c = cfg()
+	local now = GetTime()
+	-- (players still on a nameplate are seen now)
+	for unit, guid in pairs(plates) do if seen[guid] then seen[guid].last = now end end
+	local rows = ((list and list.demo) or (radar.on() and c.list and radar.here())) and radar.recent(now) or {}
+	local f = (#rows > 0 or list) and listFrame() or nil
+	if not f then return end
+	if #rows == 0 and not f.demo then
+		f:Hide()
+		if ticker then ticker:Cancel() ticker = nil end
+		return
+	end
+	fillRows(f, rows, now)
 	f:Show()
 	if not ticker then ticker = C_Timer.NewTicker(1, radar.refreshList) end
 end
@@ -534,8 +559,8 @@ end
 function radar.resetPlaces()
 	local c = cfg()
 	c.ax, c.ay, c.lx, c.ly = nil, nil, nil, nil
-	if alert then place(alert, "a", "TOP", 0, -140) end
-	if list then place(list, "l", "RIGHT", -220, 80) end
+	if alert then place(alert, "a") end
+	if list then place(list, "l") end
 end
 
 -- A new theme: rebuilt in the new look next time they show (and now, if up)
@@ -557,6 +582,62 @@ function radar.forget()
 	radar.refreshList()
 end
 radar.seen = seen -- (for the smoke test)
+
+-- ---------------------------------------------------------------------------------------------
+-- A live preview on a stage (the What's new popup): the alert comes and goes with sample players,
+-- each one joining the Nearby list beside it. Silent until a sound is picked (preview.play).
+-- ---------------------------------------------------------------------------------------------
+radar.PREVIEW_CYCLE = 3.4 -- seconds per sample player
+function radar.buildPreview(stage, look)
+	local pv = { look = look }
+	local a = buildAlert(look, stage)
+	a:SetPoint("LEFT", stage, "LEFT", 28, 0)
+	local l = buildList(look, stage)
+	l:SetPoint("RIGHT", stage, "RIGHT", -24, 0)
+	pv.alert, pv.list, pv.showList = a, l, true
+	local clock, n, played = 0, 0, {}
+	local listed = {}
+	local function nextPlayer()
+		n = n + 1
+		local e = radar.SAMPLES[(n - 1) % #radar.SAMPLES + 1]
+		fillAlert(a, e)
+		a.shownAt = clock
+		a:SetAlpha(0)
+		a:Show()
+		-- the list: this one at the top, now
+		for i = #listed, 1, -1 do if listed[i].name == e.name then table.remove(listed, i) end end
+		table.insert(listed, 1, { name = e.name, class = e.class, level = e.level, last = clock, onPlate = true })
+		for i = 2, #listed do listed[i].onPlate = false end
+		while #listed > 4 do table.remove(listed) end
+		if pv.sound and pv.sound ~= "none" and pv.heard then radar.play(pv.sound, true) end
+	end
+	stage:SetScript("OnUpdate", function(_, dt)
+		clock = clock + dt
+		if not a.shownAt or clock - a.shownAt >= radar.PREVIEW_CYCLE then nextPlayer() end
+		local age = clock - a.shownAt
+		local alpha = age < 0.2 and age / 0.2 or (age < radar.PREVIEW_CYCLE - 0.8 and 1 or math.max(0, (radar.PREVIEW_CYCLE - age) / 0.8))
+		a:SetAlpha(alpha)
+		-- every third: a second player joins it while it's up
+		if n % 3 == 0 and age > 1.1 and (a.extra or 0) == 0 then a.extra = 1 a.tag:SetText("+1 more") end
+		if pv.showList and #listed > 0 then
+			fillRows(l, listed, clock)
+			l:Show()
+		else
+			l:Hide()
+		end
+	end)
+	-- Pick a sound: heard straight away, with the next player (and the ones after)
+	function pv.play(key)
+		pv.sound, pv.heard = key, true
+		a.shownAt = nil
+	end
+	function pv.setList(on) pv.showList = on and true or false end
+	local tick = stage:GetScript("OnUpdate")
+	function pv.pause() stage:SetScript("OnUpdate", nil) end
+	function pv.resume() if not stage:GetScript("OnUpdate") then stage:SetScript("OnUpdate", tick) end end
+	pv.stop = pv.pause
+	return pv
+end
 
 -- ---------------------------------------------------------------------------------------------
 -- Events

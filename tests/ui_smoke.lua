@@ -370,6 +370,7 @@ step("an update says where the patch notes are, once", function()
   print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
   -- from 1.x: the chat lines (the What's new popup comes as for any update from before 2.7.0)
   g.notesSeen = "1.8.3"
+  ns.core.db().profile.radar.enabled = nil -- (as before 2.8: never set)
   fire("PLAYER_ENTERING_WORLD", false, false); fire("PLAYER_ENTERING_WORLD", false, false)
   local n = 0
   for _, line in ipairs(said) do if line:find("/sks news", 1, true) then n = n + 1 end end
@@ -399,7 +400,8 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   local function popup() return rawget(_G, "SpicyKillStreaksAssistsNews") end
   local function find(textValue)
     for _, fs in ipairs(FONTSTRINGS) do
-      if fs.__text == textValue and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+      local b = fs.__parent
+      if fs.__text == textValue and b and b.__scripts.OnClick and (not b.__parent or b.__parent.__shown ~= false) then return b end
     end
   end
   -- updating from 1.x in the step before left it pending
@@ -422,6 +424,32 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   -- nothing plays as it opens, and no sound is picked yet
   assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
   assert(f.pick.set == "none", "the popup should start on None")
+  -- first the Enemy radar (2.8): off for players updating, until they turn it on here
+  assert(g.radarOffer == "shown" and P.radar.enabled == false, "updating should leave the radar off and offered")
+  assert(f.page == "radar" and f.radarPage.__shown and not f.lookPage.__shown and f.chain, "the popup should open on the radar")
+  assert(not f.olderBtn.__shown, "the 2.7 link shows while 2.7's screens come next anyway")
+  assert(f.radarStage and f.radarPreview, "no radar preview")
+  -- the preview runs: a sample player on the card, joining the list
+  local tick = f.radarStage.__scripts.OnUpdate
+  assert(tick, "the radar preview doesn't run")
+  tick(f.radarStage, 0.5)
+  assert(f.radarPreview.alert.name:GetText() == ns.radar.SAMPLES[1].name, "the preview shows no player")
+  assert(f.radarPreview.list.rows[1].name:GetText() == ns.radar.SAMPLES[1].name, "the preview list is empty")
+  assert(#played == 0, "the radar preview played a sound before one was picked")
+  local sonar = find("Sonar")
+  sonar.__scripts.OnClick(sonar)
+  f.radarStage.__scripts.OnUpdate(f.radarStage, 0.1)
+  assert(f.radarPick.kit == "sonar" and #played == 1 and played[1]:find("sonar.ogg", 1, true), "picking Sonar didn't play it")
+  local flaggedCard = find("Only when I'm flagged")
+  flaggedCard.__scripts.OnClick(flaggedCard)
+  assert(P.radar.enabled == false, "the radar turned on before the button")
+  local ron = find("Turn on radar")
+  ron.__scripts.OnClick(ron)
+  assert(P.radar.enabled == true and P.radar.kit == "sonar" and P.radar.sound and P.radar.mineflagged and P.radar.list,
+    "Turn on radar didn't save the picks")
+  assert(f.__shown and f.page == 1, "after the radar, 2.7's screens should follow")
+  P.radar.kit, P.radar.mineflagged, P.radar.list = "simmer", false, false
+  played = {}
   -- screen 1 is the new look (on the look they had); Next goes to Assists
   assert(f.page == 1 and f.lookPage.__shown and not f.assistPage.__shown, "the popup should open on the look")
   local nextBtn = find("Next: Assists   >")
@@ -458,10 +486,17 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   assert(not f.__shown, "the assists popup came back")
   -- No thanks leaves them off
   P.doassist, P.doassistworld = false, false
-  ns.ui.openAssistsNews()
+  ns.ui.openAssistsNews(2)
   local no = find("No thanks")
   no.__scripts.OnClick(no)
   assert(P.doassist == false and not f.__shown, "No thanks turned assists on")
+  -- the radar's No thanks, from /sks new: off, and closed (no chain)
+  local wn = ns.ui.openWhatsNew()
+  assert(wn.page == "radar" and not wn.chain and wn.olderBtn.__shown, "/sks new should open on the radar alone")
+  local rno = find("No thanks")
+  rno.__scripts.OnClick(rno)
+  assert(P.radar.enabled == false and not wn.__shown, "the radar's No thanks didn't leave it off")
+  P.radar.enabled = true
   -- a new install never sees it
   local savedSeen, savedDone = g.notesSeen, g.setup1Done
   g.notesSeen, g.setup1Done, g.assistsOffer = nil, false, nil
@@ -3199,6 +3234,19 @@ step("several things at once cascade in: the voiced callout first, with its taun
 end)
 step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in battlegrounds; the Nearby list", function()
   local R, P = ns.radar, ns.core.db().profile
+  -- the alert starts just above the Kudos cards (left, above the chat window), unless moved
+  do
+    local savedChat = rawget(_G, "ChatFrame1")
+    ChatFrame1 = CreateFrame("Frame", "ChatFrame1", UIParent)
+    ChatFrame1.GetTop = function() return 300 end
+    P.radar.ax, P.radar.ay = nil, nil
+    R.resetPlaces()
+    local pt = R.alertFrame().__points[1]
+    assert(pt and pt.point == "BOTTOMLEFT" and pt.rel == ChatFrame1 and pt.relPoint == "TOPLEFT" and pt.y > 160,
+      "the radar alert should start above the Kudos cards")
+    ChatFrame1 = savedChat
+    R.resetPlaces()
+  end
   local saved = { UnitExists, UnitIsPlayer, UnitCanAttack, UnitClass, UnitGUID, GetUnitName, UnitLevel, GetGuildInfo,
     rawget(_G, "UnitIsPVP"), IsInInstance, GetTime, PlaySound, rawget(_G, "RAID_CLASS_COLORS"), rawget(_G, "IsResting") }
   local clock = 5000
