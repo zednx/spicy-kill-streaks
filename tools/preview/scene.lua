@@ -3,7 +3,7 @@
 --   lua5.1 tools/preview/scene.lua <screen> <out.json> [tall]
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (the New in 2.8 popup: the Enemy radar), assists (2.7's look screen; assists:2 the Assists screen),
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
--- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"),
+-- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"; radar:menu a row's right-click menu),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
@@ -99,6 +99,8 @@ function PREVIEW.run(env)
 		ui.setupStep(tonumber(name) or 1)
 	elseif kind == "whatsnew" then
 		-- (the radar screen, its preview a few players in: one on the card, three in the list)
+		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
+			PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070dd" } }
 		ns.core.db().profile.radar.enabled = false -- (as for a player updating: not on yet)
 		local f = ui.openWhatsNew()
 		local tick = f.radarStage and f.radarStage:GetScript("OnUpdate")
@@ -147,6 +149,10 @@ function PREVIEW.run(env)
 		f:SetAlpha(1)
 		f:SetScript("OnUpdate", nil)
 		if name == "2" then f.extra = 1 f.tag:SetText("+1 more") end
+		if name == "menu" then -- (right-click on a row of the list)
+			local row = R.listFrame().rows[3]
+			row:GetScript("OnMouseUp")(row, "RightButton")
+		end
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.

@@ -3309,6 +3309,50 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   R.refreshList()
   assert(list.rows[1].name.__text == "Shadowfen", "the player still in sight isn't first: " .. tostring(list.rows[1].name.__text))
   assert(tostring(list.rows[2].info.__text):find("30s", 1, true), "the age: " .. tostring(list.rows[2].info.__text))
+  -- right-click a row: add to KOS, then Do not kill (which takes them off KOS), then copy the name
+  do
+    local row = list.rows[1]
+    local who = row.entry
+    assert(who and who.name == "Shadowfen" and row.__scripts.OnMouseUp, "the row has no player or no right-click")
+    local savedChat, savedGuild = ns.core.chat, ns.kos.guildChanged
+    ns.core.chat, ns.kos.guildChanged = function() end, function() end
+    local function item(m, text)
+      for _, b in ipairs(m.items) do if b.__shown ~= false and b.text.__text == text then return b end end
+    end
+    row.__scripts.OnMouseUp(row, "LeftButton")
+    assert(not rawget(_G, "SpicyKillStreaksRadarMenu") or not SpicyKillStreaksRadarMenu.__shown, "a left click opened the menu")
+    row.__scripts.OnMouseUp(row, "RightButton")
+    local m = rawget(_G, "SpicyKillStreaksRadarMenu")
+    assert(m and m.__shown and m.title.__text == "Shadowfen", "no menu on right-click")
+    local add = item(m, "Add to KOS")
+    assert(add and item(m, "Do not kill") and item(m, "Copy name"), "the menu's choices")
+    add.__scripts.OnClick(add)
+    assert(not m.__shown and ns.kos.entry(who.guid), "Add to KOS didn't add them")
+    assert(tostring(list.rows[1].info.__text):find("KOS", 1, true) or tostring(list.rows[2].info.__text):find("KOS", 1, true),
+      "the list didn't tag them KOS")
+    row.__scripts.OnMouseUp(row, "RightButton")
+    assert(item(m, "Remove from KOS"), "the menu should offer to take them off KOS")
+    local dnk = item(m, "Do not kill")
+    dnk.__scripts.OnClick(dnk)
+    assert(ns.kos.dnkFind(who.guid, who.name) and not ns.kos.entry(who.guid), "Do not kill didn't move them off KOS")
+    row.__scripts.OnMouseUp(row, "RightButton")
+    local undnk = item(m, "Remove from Do not kill")
+    assert(undnk, "the menu should offer to take them off Do not kill")
+    undnk.__scripts.OnClick(undnk)
+    assert(not ns.kos.dnkFind(who.guid, who.name), "Remove from Do not kill")
+    row.__scripts.OnMouseUp(row, "RightButton")
+    local copy = item(m, "Copy name")
+    copy.__scripts.OnClick(copy)
+    local box = rawget(_G, "SpicyKillStreaksRadarCopy")
+    assert(box and box.__shown and box.edit:GetText() == "Shadowfen", "Copy name didn't show the name to copy")
+    box:Hide()
+    -- a "Try it" sample stays off the real lists
+    local sample = { guid = "Player-0-SAMPLE9", name = "Sample", sample = true }
+    for _, it in ipairs(R.menuItems(sample)) do it.run() end
+    assert(not ns.kos.entry(sample.guid) and not ns.kos.dnkFind(sample.guid, "Sample"), "a sample player went on a list")
+    box:Hide()
+    ns.core.chat, ns.kos.guildChanged = savedChat, savedGuild
+  end
   -- gone a minute: off the list, which hides when empty
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate2"); units.nameplate2 = nil
   clock = clock + 61

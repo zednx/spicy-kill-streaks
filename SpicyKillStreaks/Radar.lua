@@ -373,6 +373,24 @@ local function buildList(look, parent)
 		row.info:SetJustifyH("RIGHT")
 		row:Hide()
 		f.rows[i] = row
+		if not parent then
+			-- right-click: KOS, Do not kill, copy name (a left drag still moves the list)
+			row:EnableMouse(true)
+			row:RegisterForDrag("LeftButton")
+			row:SetScript("OnDragStart", function() if f.unlocked then f:StartMoving() end end)
+			row:SetScript("OnDragStop", function() local stop = f:GetScript("OnDragStop") if stop then stop(f) end end)
+			row:SetScript("OnMouseUp", function(self, button)
+				if button == "RightButton" and self.entry then radar.openRowMenu(self, self.entry) end
+			end)
+			row:SetScript("OnEnter", function(self)
+				if not self.entry or not GameTooltip then return end
+				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+				GameTooltip:SetText(self.entry.name or "?")
+				GameTooltip:AddLine("Right-click: KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
+				GameTooltip:Show()
+			end)
+			row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+		end
 	end
 	f:Hide()
 	if parent then return f end
@@ -419,6 +437,7 @@ local function fillRows(f, rows, now)
 	f.count:SetText(#rows > shown and (shown .. " of " .. #rows) or tostring(#rows))
 	for i, row in ipairs(f.rows) do
 		local e = rows[i]
+		row.entry = e
 		if e then
 			local r, g, b = classColor(e.class)
 			row.dot:SetVertexColor(r, g, b, 1)
@@ -564,7 +583,149 @@ function radar.resetPlaces()
 end
 
 -- A new theme: rebuilt in the new look next time they show (and now, if up)
+-- ---------------------------------------------------------------------------------------------
+-- Right-click on the Nearby list: add to (or take off) KOS or Do not kill, or copy the name
+-- ---------------------------------------------------------------------------------------------
+local menu, copyBox
+local MENU_W, ITEM_H = 168, 20
+local function closeMenu() if menu then menu:Hide() end end
+radar.closeMenu = closeMenu
+
+-- The choices for a player, from what the lists say now
+function radar.menuItems(e)
+	local kos, out = ns.kos, {}
+	if not kos or not e then return out end
+	local onKos = kos.entry and kos.entry(e.guid)
+	local onDnk = kos.dnkFind and kos.dnkFind(e.guid, e.name)
+	local function changed()
+		e.tag = tagOf(e.guid, e.name, e.guild)
+		radar.refreshList()
+	end
+	out[#out + 1] = onKos and { text = "Remove from KOS", run = function() kos.remove(e.guid) changed() end }
+		or { text = "Add to KOS", run = function()
+			kos.add(e.guid, e.name)
+			changed()
+			core().chat((e.name or "?") .. " is on your KOS list.")
+		end }
+	out[#out + 1] = onDnk and { text = "Remove from Do not kill", run = function()
+			local _, key = kos.dnkFind(e.guid, e.name)
+			if key then kos.dnkRemove(key) end
+			changed()
+		end }
+		or { text = "Do not kill", run = function()
+			kos.dnkAdd(e.guid, e.name)
+			changed()
+			core().chat((e.name or "?") .. " is on your Do not kill list.")
+		end }
+	if e.sample then -- (the "Try it" samples: the lists stay as they are)
+		for _, it in ipairs(out) do it.run = function() core().chat("That's a sample player: your lists stay as they are.") end end
+	end
+	out[#out + 1] = { text = "Copy name", run = function() radar.copyName(e.name) end }
+	return out
+end
+
+function radar.openRowMenu(owner, e)
+	local look = classic() and "classic" or "spicy"
+	if menu and menu.look ~= look then menu:Hide() menu = nil end
+	if not menu then
+		menu = CreateFrame("Frame", "SpicyKillStreaksRadarMenu", UIParent, "BackdropTemplate")
+		menu.look = look
+		menu:SetFrameStrata("DIALOG")
+		menu:SetClampedToScreen(true)
+		menu:EnableMouse(true)
+		paintBox(menu, look)
+		menu.title = menu:CreateFontString(nil, "OVERLAY")
+		setFont(menu.title, 12, look)
+		menu.title:SetPoint("TOPLEFT", 10, -8)
+		menu.title:SetPoint("RIGHT", -10, 0)
+		menu.title:SetJustifyH("LEFT")
+		menu.title:SetWordWrap(false)
+		menu.items = {}
+		for i = 1, 4 do
+			local b = CreateFrame("Button", nil, menu)
+			b:SetSize(MENU_W - 12, ITEM_H)
+			b:SetPoint("TOPLEFT", 6, -26 - (i - 1) * ITEM_H)
+			b.text = b:CreateFontString(nil, "OVERLAY")
+			setFont(b.text, 11, look)
+			b.text:SetPoint("LEFT", 6, 0)
+			b.text:SetTextColor(0.92, 0.9, 0.86)
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetColorTexture(1, 1, 1, 0.08)
+			b:SetScript("OnClick", function(self)
+				closeMenu()
+				if self.run then self.run() end
+			end)
+			menu.items[i] = b
+		end
+		-- closes on a click anywhere else, or Escape
+		if menu.RegisterEvent then pcall(menu.RegisterEvent, menu, "GLOBAL_MOUSE_DOWN") end
+		menu:SetScript("OnEvent", function(self)
+			if self:IsShown() and not self:IsMouseOver() then self:Hide() end
+		end)
+		if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "SpicyKillStreaksRadarMenu") end
+		menu:Hide()
+	end
+	local r, g, b = classColor(e.class)
+	menu.title:SetText(e.name or "?")
+	menu.title:SetTextColor(r, g, b)
+	local items = radar.menuItems(e)
+	for i, btn in ipairs(menu.items) do
+		local it = items[i]
+		btn.run = it and it.run
+		btn.text:SetText(it and it.text or "")
+		btn:SetShown(it and true or false)
+	end
+	menu:SetSize(MENU_W, 34 + #items * ITEM_H)
+	menu:ClearAllPoints()
+	menu:SetPoint("TOPRIGHT", owner, "TOPLEFT", -4, 4)
+	menu:Show()
+	return menu
+end
+
+-- Addons can't reach the clipboard: a box with the name picked out, for Ctrl+C
+function radar.copyName(name)
+	name = cleanText(name, 40)
+	if not name then return end
+	local look = classic() and "classic" or "spicy"
+	if copyBox and copyBox.look ~= look then copyBox:Hide() copyBox = nil end
+	if not copyBox then
+		copyBox = CreateFrame("Frame", "SpicyKillStreaksRadarCopy", UIParent, "BackdropTemplate")
+		copyBox.look = look
+		copyBox:SetSize(240, 72)
+		copyBox:SetPoint("CENTER", 0, 120)
+		copyBox:SetFrameStrata("DIALOG")
+		copyBox:EnableMouse(true)
+		paintBox(copyBox, look)
+		copyBox.hint = copyBox:CreateFontString(nil, "OVERLAY")
+		setFont(copyBox.hint, 10, look)
+		copyBox.hint:SetPoint("TOP", 0, -10)
+		copyBox.hint:SetTextColor(0.75, 0.72, 0.68)
+		copyBox.hint:SetText("Ctrl+C to copy, Escape to close")
+		local e = CreateFrame("EditBox", nil, copyBox, "InputBoxTemplate")
+		e:SetSize(196, 24)
+		e:SetPoint("TOP", copyBox.hint, "BOTTOM", 0, -8)
+		e:SetAutoFocus(true)
+		e:SetScript("OnEscapePressed", function() copyBox:Hide() end)
+		e:SetScript("OnEnterPressed", function() copyBox:Hide() end)
+		e:SetScript("OnTextChanged", function(self, user) if user then self:SetText(copyBox.name or "") self:HighlightText() end end)
+		e:SetScript("OnKeyDown", function(_, key)
+			if key == "C" and IsControlKeyDown and IsControlKeyDown() then C_Timer.After(0.1, function() copyBox:Hide() end) end
+		end)
+		copyBox.edit = e
+		if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "SpicyKillStreaksRadarCopy") end
+	end
+	copyBox.name = name
+	copyBox:Show()
+	copyBox.edit:SetText(name)
+	copyBox.edit:SetFocus()
+	copyBox.edit:HighlightText()
+	return copyBox
+end
+
 function radar.applyTheme()
+	closeMenu()
+	if copyBox then copyBox:Hide() end
 	local alertUp = alert and alert:IsShown() and alert.unlocked
 	if list and list:IsShown() then
 		local demo = list.demo
