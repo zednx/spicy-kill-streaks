@@ -6,7 +6,7 @@
 - **Nearby list** (off until you turn it on): the enemy players seen in the last minute, newest first, still-visible ones at the top, fading as they go, with KOS and WAR tags. Drag it anywhere. Right-click a player to add them to your KOS or Do not kill list (or take them off), or to copy their name.
 - **What's new** pops up once after updating, with a live preview of the radar card and list, a pick of sound and the switches: turn it on there, or say no thanks (players updating start with it off; new installs have it on). `/sks new` opens it again.
 - The alert sits on the left, just above where Kudos cards appear (drag it anywhere).
-- It sees what the game shows addons: enemy nameplates (the page offers to turn them on if they're off), your target, mouseover and your group's targets. Players in stealth or out of sight can't be seen (WoW Forever gives addons no combat log).
+- It sees what the game shows addons: enemy nameplates (the page offers to turn them on if they're off, and to show them out of combat and as far away as they go, 60 yards, when they don't), your target, mouseover and your group's targets. Players in stealth or out of sight can't be seen (WoW Forever gives addons no combat log).
 
 ## v2.7.1
 

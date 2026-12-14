@@ -338,6 +338,44 @@ step("live preview: every moment plays on the stage, hovering a setting plays it
   assert(pv.playing() == "kosSight", "KOS page should open on its sighting")
   ns.ui.show("home", true)
 end)
+step("enemy radar page: nameplates only in combat, or not far: a card offers to fix both", function()
+  local R = ns.radar
+  local cv = { nameplateShowEnemies = "1", nameplateShowAll = "0", nameplateMaxDistance = "41" }
+  local savedGet, savedSet, savedBool = rawget(_G, "GetCVar"), rawget(_G, "SetCVar"), rawget(_G, "GetCVarBool")
+  GetCVar = function(k) return cv[k] end
+  GetCVarBool = function(k) return cv[k] == "1" end
+  SetCVar = function(k, v) cv[k] = tostring(v) return true end
+  local issues = R.plateIssues()
+  assert(issues and issues.always and issues.far == 41, "the nameplate checks")
+  local function shownFix() -- (the newest: the page is built again each time)
+    for n = #FONTSTRINGS, 1, -1 do
+      local fs = FONTSTRINGS[n]
+      if (fs.__text == "Fix both" or fs.__text == "Always show them" or fs.__text == "Show them farther")
+        and fs.__parent and fs.__parent.__shown ~= false and fs.__parent.__scripts.OnClick then return fs.__parent, fs.__text end
+    end
+  end
+  clearShown()
+  ns.ui.show("radar", true)
+  assert(ns.ui.current == "radar", "the radar page didn't open: " .. tostring(ns.ui.current))
+  local btn, label = shownFix()
+  assert(btn and label == "Fix both", "no card to fix the nameplates: " .. tostring(label))
+  btn.__scripts.OnClick(btn)
+  assert(cv.nameplateShowAll == "1" and cv.nameplateMaxDistance == tostring(R.PLATE_FAR), "Fix both didn't set them")
+  assert(not R.plateIssues(), "still issues after the fix")
+  -- only the distance: its own button
+  cv.nameplateMaxDistance = "50"
+  clearShown()
+  ns.ui.show("radar", true)
+  local _, label2 = shownFix()
+  assert(label2 == "Show them farther", "the distance alone: " .. tostring(label2))
+  -- in combat: nothing changes
+  local savedLock = InCombatLockdown
+  InCombatLockdown = function() return true end
+  assert(R.fixPlates() == false and cv.nameplateMaxDistance == "50", "changed nameplates in combat")
+  InCombatLockdown = savedLock
+  GetCVar, SetCVar, GetCVarBool = savedGet, savedSet, savedBool
+  ns.ui.show("home", true)
+end)
 step("patch notes: newest open, a click opens another, /sks news", function()
   assert(ns.patchNotes and ns.patchNotes[1].version == ns.core.VERSION, "PatchNotes.lua has no entry for " .. ns.core.VERSION)
   local function shownText()

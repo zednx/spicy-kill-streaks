@@ -2462,7 +2462,7 @@ sections[#sections + 1] = { id = "radar", label = "Enemy radar", hint = "Enemy p
 	end), 0.33)
 	c:add(button("Reset position", function() R.resetPlaces() end), 0.33)
 	c:add(para(moving and "Drag the alert and the Nearby list where you want them, then press Done moving."
-		or "The alert sits under the top of your screen and fades after a few seconds. Mouse clicks go straight through it.",
+		or "The alert sits on the left, just above where Kudos cards appear, and fades after a few seconds. Mouse clicks go straight through it.",
 		12, COLORS.muted), 1)
 	cards[#cards + 1] = c
 
@@ -2473,6 +2473,21 @@ sections[#sections + 1] = { id = "radar", label = "Enemy radar", hint = "Enemy p
 			if not R.turnPlatesOn() then core().chat("Can't change that in combat: try again after.") end
 			C_Timer.After(0, function() ui.show("radar", true, true) end)
 		end, "primary"), 0.34)
+		cards[#cards + 1] = c
+	elseif R.plateIssues() then
+		local issues = R.plateIssues()
+		local lines = {}
+		if issues.always then lines[#lines + 1] = "Nameplates only show in combat, so the radar misses players while you're out of it." end
+		if issues.far then
+			lines[#lines + 1] = ("Nameplates show up to %d yards away; they can go to %d."):format(issues.far, R.PLATE_FAR)
+		end
+		c = newCard("See more players")
+		c:add(para(table.concat(lines, " "), 12, COLORS.muted), 0.66)
+		c:add(button(issues.always and issues.far and "Fix both" or (issues.always and "Always show them" or "Show them farther"),
+			function()
+				if not R.fixPlates() then core().chat("Can't change that in combat: try again after.") end
+				C_Timer.After(0, function() ui.show("radar", true, true) end)
+			end, "primary"), 0.34)
 		cards[#cards + 1] = c
 	end
 	return cards

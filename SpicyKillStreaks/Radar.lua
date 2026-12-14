@@ -90,6 +90,36 @@ function radar.turnPlatesOn()
 	return pcall(SetCVar, "nameplateShowEnemies", "1") and true or false
 end
 
+-- Two more nameplate settings that decide how much it sees: "Always show nameplates" (else they only
+-- show in combat, and the radar barely sees anyone while out questing), and how far away they show
+radar.PLATE_FAR = 60 -- yards: as far as the game lets nameplates go (it caps lower values itself)
+local function cvar(name)
+	if type(GetCVar) ~= "function" then return nil end
+	local ok, v = pcall(GetCVar, name)
+	return ok and v or nil
+end
+function radar.platesAlways()
+	local v = cvar("nameplateShowAll")
+	return v == nil or v == "1"
+end
+function radar.plateDistance() return tonumber(cvar("nameplateMaxDistance")) end
+-- What could be better: { always = true } (only in combat), { far = n } (closer than PLATE_FAR)
+function radar.plateIssues()
+	local out = {}
+	if not radar.platesAlways() then out.always = true end
+	local d = radar.plateDistance()
+	if d and d < radar.PLATE_FAR then out.far = d end
+	return next(out) and out or nil
+end
+-- Turn on "Always show" and push the distance out; false in combat (the game won't let us)
+function radar.fixPlates()
+	if InCombatLockdown and InCombatLockdown() then return false end
+	if not radar.platesAlways() then pcall(SetCVar, "nameplateShowAll", "1") end
+	local d = radar.plateDistance()
+	if d and d < radar.PLATE_FAR then pcall(SetCVar, "nameplateMaxDistance", tostring(radar.PLATE_FAR)) end
+	return true
+end
+
 -- What the KOS list and At War say about a player: "KOS", "WAR" or nil (their own alerts play)
 local function tagOf(guid, name, guild)
 	local kos = ns.kos

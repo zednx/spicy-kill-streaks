@@ -87,6 +87,11 @@ function PREVIEW.run(env)
 	end
 	local kind, name = shown:match("^(%w+):?(.*)$")
 	if kind == "page" then
+		if name == "radar" then -- (as on a client with nameplates only in combat, and not far)
+			local cv = { nameplateShowEnemies = "1", nameplateShowAll = "0", nameplateMaxDistance = "41" }
+			GetCVar = function(k) return cv[k] end
+			GetCVarBool = function(k) return cv[k] == "1" end
+		end
 		ui.open(name ~= "" and name or "home")
 		local win = rawget(_G, "SpicyKillStreaksWindow")
 		if tall and win then
