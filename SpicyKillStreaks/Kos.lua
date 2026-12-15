@@ -152,6 +152,17 @@ function kos.rivals(count)
 	return out
 end
 
+-- Our score against a player: kills, deaths (from the list, else the rivals we keep), or nil if none
+function kos.score(guid)
+	if not isPlayerGUID(guid) then return nil end
+	local list, rivals = store()
+	local a, b = list[guid] or {}, rivals[guid] or {}
+	local kills = math.max(tonumber(a.iKilled) or 0, tonumber(b.iKilled) or 0)
+	local deaths = math.max(tonumber(a.killedMe) or 0, tonumber(b.killedMe) or 0)
+	if kills == 0 and deaths == 0 then return nil end
+	return kills, deaths
+end
+
 local function rivalOf(guid, name)
 	local _, rivals = store()
 	local rival = rivals[guid]

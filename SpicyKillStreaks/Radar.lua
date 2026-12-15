@@ -461,6 +461,16 @@ function radar.recent(now)
 	return out
 end
 
+-- "3-1" after a name: our kills and deaths against them (green ahead, red behind), or ""
+function radar.scoreText(e)
+	local kills, deaths
+	if e.score then kills, deaths = e.score[1], e.score[2] -- (samples)
+	elseif ns.kos and ns.kos.score then kills, deaths = ns.kos.score(e.guid) end
+	if not kills then return "" end
+	local colour = kills > deaths and "ff66dd77" or (kills < deaths and "ffff6655" or "ffb8b0a8")
+	return ("  |c%s%d-%d|r"):format(colour, kills, deaths)
+end
+
 -- Fill a list's rows (the real list, or a preview's)
 local function fillRows(f, rows, now)
 	local shown = math.min(#rows, radar.ROWS)
@@ -471,7 +481,7 @@ local function fillRows(f, rows, now)
 		if e then
 			local r, g, b = classColor(e.class)
 			row.dot:SetVertexColor(r, g, b, 1)
-			row.name:SetText(e.name or "?")
+			row.name:SetText((e.name or "?") .. radar.scoreText(e))
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
@@ -557,8 +567,8 @@ end
 
 -- Samples, for the settings page and the preview
 radar.SAMPLES = {
-	{ name = "Gorrak", class = "WARRIOR", level = 60, guild = "Bad Company" },
-	{ name = "Shadowfen", class = "ROGUE", level = 58 },
+	{ name = "Gorrak", class = "WARRIOR", level = 60, guild = "Bad Company", score = { 3, 1 } },
+	{ name = "Shadowfen", class = "ROGUE", level = 58, score = { 1, 4 } },
 	{ name = "Zul'mara", class = "PRIEST", level = 60, guild = "Bad Company" },
 	{ name = "Thrallson", class = "SHAMAN", level = 57, guild = "Iron Horde" },
 }
@@ -573,7 +583,7 @@ function radar.sampleList()
 	local now = GetTime()
 	for i, s in ipairs(radar.SAMPLES) do
 		local guid = "Player-0-SAMPLE" .. i
-		seen[guid] = { guid = guid, name = s.name, class = s.class, level = s.level, guild = s.guild,
+		seen[guid] = { guid = guid, name = s.name, class = s.class, level = s.level, guild = s.guild, score = s.score,
 			first = now, last = now - (i - 1) * 14, onPlate = i == 1, sample = true }
 	end
 	seen["Player-0-SAMPLE2"].tag = "KOS"
@@ -807,7 +817,7 @@ function radar.buildPreview(stage, look)
 		a:Show()
 		-- the list: this one at the top, now
 		for i = #listed, 1, -1 do if listed[i].name == e.name then table.remove(listed, i) end end
-		table.insert(listed, 1, { name = e.name, class = e.class, level = e.level, last = clock, onPlate = true })
+		table.insert(listed, 1, { name = e.name, class = e.class, level = e.level, score = e.score, last = clock, onPlate = true })
 		for i = 2, #listed do listed[i].onPlate = false end
 		while #listed > 4 do table.remove(listed) end
 		if pv.sound and pv.sound ~= "none" and pv.heard then radar.play(pv.sound, true) end

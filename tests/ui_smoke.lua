@@ -472,7 +472,7 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   assert(tick, "the radar preview doesn't run")
   tick(f.radarStage, 0.5)
   assert(f.radarPreview.alert.name:GetText() == ns.radar.SAMPLES[1].name, "the preview shows no player")
-  assert(f.radarPreview.list.rows[1].name:GetText() == ns.radar.SAMPLES[1].name, "the preview list is empty")
+  assert(f.radarPreview.list.rows[1].name:GetText():find(ns.radar.SAMPLES[1].name, 1, true) == 1, "the preview list is empty")
   assert(#played == 0, "the radar preview played a sound before one was picked")
   local sonar = find("Sonar")
   sonar.__scripts.OnClick(sonar)
@@ -3345,8 +3345,20 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   fire("NAME_PLATE_UNIT_REMOVED", "nameplate1"); units.nameplate1 = nil
   clock = clock + 30
   R.refreshList()
-  assert(list.rows[1].name.__text == "Shadowfen", "the player still in sight isn't first: " .. tostring(list.rows[1].name.__text))
+  assert(list.rows[1].entry.name == "Shadowfen", "the player still in sight isn't first: " .. tostring(list.rows[1].name.__text))
   assert(tostring(list.rows[2].info.__text):find("30s", 1, true), "the age: " .. tostring(list.rows[2].info.__text))
+  -- our score against them after the name: kills-deaths, from the rivals we keep; nothing without one
+  do
+    local _, rivals = ns.kos.store()
+    local guid = list.rows[1].entry.guid
+    local saved = rivals[guid]
+    rivals[guid] = { iKilled = 2, killedMe = 5 }
+    R.refreshList()
+    assert(list.rows[1].name.__text:find("2-5", 1, true), "no score after the name: " .. tostring(list.rows[1].name.__text))
+    assert(not list.rows[2].name.__text:find("%d%-%d"), "a score for someone we never fought: " .. tostring(list.rows[2].name.__text))
+    rivals[guid] = saved
+    R.refreshList()
+  end
   -- right-click a row: add to KOS, then Do not kill (which takes them off KOS), then copy the name
   do
     local row = list.rows[1]
