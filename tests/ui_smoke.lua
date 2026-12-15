@@ -1899,6 +1899,102 @@ step("match summary: honor, honorable kills, deaths, nemesis, favourite target, 
   fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
   IsInInstance, GetPVPSessionStats, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup = unpack(saved)
 end)
+step("emote buttons: a card after a player kill, the picked emotes, a click emotes at the victim", function()
+  local core, eb, kudos = ns.core, ns.emotebar, ns.kudos
+  local P = core.db().profile
+  assert(eb, "no ns.emotebar")
+  local did = {}
+  local savedPE, savedLock, savedIn = C_ChatInfo.PerformEmote, InCombatLockdown, IsInInstance
+  C_ChatInfo.PerformEmote = function(e, t) did[#did + 1] = e .. ">" .. tostring(t) return true end
+  InCombatLockdown = function() return false end
+  IsInInstance = function() return false, "none" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  local function card()
+    for _, r in ipairs(kudos.rows) do if r.emotebar and r:IsShown() then return r end end
+  end
+  P.emotebar.enabled, P.emotebar.inpvp = true, false
+  P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
+  kudos.clear()
+  -- the defaults: four buttons, Spit Laugh Cry Roar, at the victim (realm left off)
+  core.registerKill("Gorrak-Realm")
+  local row = card()
+  assert(row and #row.buttons == 4, "no emote card with 4 buttons")
+  assert(row.label:GetText():find("Emote at.*Gorrak") and not row.label:GetText():find("Realm"), row.label:GetText())
+  local labels = {}
+  for i, b in ipairs(row.buttons) do labels[i] = b.token end
+  assert(table.concat(labels, ",") == "SPIT,LAUGH,CRY,ROAR", table.concat(labels, ","))
+  -- /target first: a secure macro button over each card button, with the full name
+  local sec = eb.secure
+  assert(#sec == 4 and sec[2].macro == "/target Gorrak-Realm" and sec[2].target == row.buttons[2] and sec[2]:IsShown(),
+    "no /target button over the card's buttons")
+  assert(eb.macroName("Bad\n/run x;y") == "Badrun xy", eb.macroName("Bad\n/run x;y"))
+  -- the click goes through the secure button (only on the press it acts on), then emotes
+  local savedCVar = GetCVarBool
+  GetCVarBool = function() return false end
+  sec[2].__scripts.PostClick(sec[2], "LeftButton", true)
+  assert(#did == 0, "emoted on the press /target didn't use")
+  sec[2].__scripts.PostClick(sec[2], "LeftButton", false)
+  GetCVarBool = savedCVar
+  assert(did[#did] == "LAUGH>Gorrak", tostring(did[#did]))
+  assert(not card(), "the card stayed after a click")
+  assert(not sec[2]:IsShown() and sec[2].target == nil, "the /target button stayed")
+  -- secure buttons come off when a fight starts and go back on after it
+  core.registerKill("Gorrak")
+  assert(sec[1]:IsShown())
+  fire("PLAYER_REGEN_DISABLED")
+  assert(not sec[1]:IsShown(), "/target button left on in combat")
+  fire("PLAYER_REGEN_ENABLED"); runTimers()
+  assert(sec[1]:IsShown() and sec[1].macro == "/target Gorrak", "/target button not back after the fight")
+  -- the preview gets none
+  kudos.clear()
+  eb.offer({ victim = "Gorrak", preview = true })
+  for _, b in ipairs(sec) do assert(not b:IsShown() or not b.target or not b.target:IsShown(), "secure button on the preview") end
+  kudos.clear()
+  fire("PLAYER_REGEN_DISABLED"); fire("PLAYER_REGEN_ENABLED"); runTimers()
+  -- one card at a time: a new kill takes over
+  core.registerKill("One"); core.registerKill("Two")
+  local n = 0
+  for _, r in ipairs(kudos.rows) do if r.emotebar and r:IsShown() then n = n + 1 end end
+  assert(n == 1 and card().label:GetText():find("Two"), "more than one emote card")
+  -- in combat: queued for after the fight, not sent now
+  InCombatLockdown = function() return true end
+  local before = #did
+  card().buttons[1].__scripts.OnClick(card().buttons[1])
+  assert(#did == before, "emoted in combat")
+  InCombatLockdown = function() return false end
+  fire("PLAYER_REGEN_ENABLED"); runTimers(); runTimers()
+  assert(did[#did] == "SPIT>Two", "the queued emote didn't go out after combat: " .. tostring(did[#did]))
+  -- picked slots: "none" left out; all none = no card
+  P.emotebar.emotes = { "BOW", "none", "none", "WAVE" }
+  kudos.clear(); core.registerKill("Three")
+  assert(#card().buttons == 2, "none slots shown")
+  P.emotebar.emotes = { "none", "none", "none", "none" }
+  kudos.clear(); core.registerKill("Four")
+  assert(not card(), "a card with no emotes")
+  P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
+  -- switched off; and not in battlegrounds unless asked
+  P.emotebar.enabled = false
+  kudos.clear(); core.registerKill("Five")
+  assert(not card(), "card while switched off")
+  P.emotebar.enabled = true
+  IsInInstance = function() return true, "pvp" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  kudos.clear(); core.registerKill("Six")
+  assert(not card(), "card in a battleground")
+  P.emotebar.inpvp = true
+  kudos.clear(); core.registerKill("Seven")
+  assert(card(), "no card in a battleground with inpvp on")
+  P.emotebar.inpvp = false
+  -- the preview emotes nothing
+  kudos.clear()
+  local pv = eb.offer({ victim = "Gorrak", preview = true })
+  before = #did
+  pv.buttons[1].__scripts.OnClick(pv.buttons[1])
+  assert(#did == before, "the preview emoted")
+  kudos.clear()
+  IsInInstance, InCombatLockdown, C_ChatInfo.PerformEmote = savedIn, savedLock, savedPE
+  fire("ZONE_CHANGED_NEW_AREA")
+end)
 step("request aid: offer on a player kill, send, a friend's request, on my way, avenged", function()
   local core, aid, kudos = ns.core, ns.aid, ns.kudos
   local P = core.db().profile

@@ -123,6 +123,8 @@ local defaults = {
 		duelemotewin = "BOW",
 		duelemoteloss = "BOW",
 		duelhumiliation = true,
+		-- the emote buttons card after a kill (Emotes.lua)
+		emotebar = { enabled = true, emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }, inpvp = false },
 		-- screenshots
 		shotkill = false,
 		shotstreak = false,
@@ -1985,6 +1987,8 @@ local function registerKill(victim, isDuel, notGank)
 			social("emote", profile.doemote, emoteTarget)
 		end
 	end
+	-- The emote buttons card (Emotes.lua)
+	if SPECIAL.ns.emotebar and emoteTarget then pcall(SPECIAL.ns.emotebar.offer, { victim = emoteTarget, duel = isDuel }) end
 
 	-- Screenshots
 	local shot = (isDuel and profile.shotduelwin)
@@ -5678,6 +5682,8 @@ SPECIAL.ns.core = {
 	placeAnchor = placeAnchor,
 	presets = FLARE_PRESETS,
 	emotes = EMOTES,
+	performEmote = performEmote,
+	queueEmote = function(token, target) social("emote", token, target) end,
 	fonts = FONTS,
 	rankColors = RANK_COLORS,
 	openStats = function() openOptions("stats") end,

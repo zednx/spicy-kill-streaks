@@ -23,6 +23,7 @@ Friends.lua
 Kos.lua
 War.lua
 Radar.lua
+Emotes.lua
 Preview.lua
 Records.lua
 Challenges.lua

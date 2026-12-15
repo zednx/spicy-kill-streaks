@@ -129,9 +129,13 @@ function PREVIEW.run(env)
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" } }
 		AbbreviateNumbers = function(n) return n >= 1000 and string.format("%.0fK", n / 1000) or tostring(n) end
 		ui.matchSummary(ns.core.special.sampleMatch())
-	elseif kind == "kudos" then
-		ns.kudos.preview()
-		ns.aid.offer({ killer = "Orcbro", level = 60, class = "WARRIOR", preview = true })
+	elseif kind == "kudos" or kind == "emotes" then
+		if kind == "emotes" then
+			ns.emotebar.offer({ victim = "Gorrak", preview = true })
+		else
+			ns.kudos.preview()
+			ns.aid.offer({ killer = "Orcbro", level = 60, class = "WARRIOR", preview = true })
+		end
 		-- (as they are once slid in: shown, in place, the timers part way)
 		for _, row in ipairs(ns.kudos.rows) do
 			row:SetScript("OnUpdate", nil)

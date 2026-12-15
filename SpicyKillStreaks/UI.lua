@@ -2770,6 +2770,22 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 		COLORS.muted), 1)
 	cards[#cards + 1] = c
 
+	-- The emote buttons card (Emotes.lua)
+	local function EB() return P().emotebar end
+	c = newCard("Emote buttons")
+	c:add(para("After you kill a player, a card by your Kudos offers up to four emotes: one click and you spit, "
+		.. "laugh or cry at them. In combat it waits until the fight ends.", 12, COLORS.muted), 1)
+	c:add(toggle("Show emote buttons after a kill", nil, function() return EB().enabled end,
+		function(v) EB().enabled = v end), 0.5)
+	c:add(toggle("In battlegrounds and arenas", nil, function() return EB().inpvp end,
+		function(v) EB().inpvp = v end), 0.5)
+	for i = 1, 4 do
+		c:add(dropdown("Button " .. i, emotes, emoteOrder, function() return EB().emotes[i] or "none" end,
+			function(v) EB().emotes[i] = v end), 0.25)
+	end
+	c:add(button("Show it", function() if ns.emotebar then ns.emotebar.offer({ victim = "Gorrak", preview = true }) end end), 0.3)
+	cards[#cards + 1] = c
+
 	c = newCard("Duels")
 	c:add(edit("Duel win text  ($k you, $v opponent)", function() return P().dueltext end,
 		function(v) P().dueltext = v end), 1)
