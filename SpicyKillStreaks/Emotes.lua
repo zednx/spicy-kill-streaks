@@ -1,5 +1,5 @@
 -- Spicy Kill Streaks: Emote buttons. After we kill a player (or win a duel), a card in the Kudos
--- stack offers up to four emotes of the player's choice (Spit, Laugh, Cry, Roar...): one click and
+-- stack offers up to eight emotes of the player's choice (Spit, Laugh, Cry, Roar...): one click and
 -- our character does it at the victim. One card at a time: a new kill takes over the open one.
 -- Built-in emotes can't be sent by an addon in combat, so a click in combat waits for the fight
 -- to end (core().queueEmote, as the automatic kill emote does).
@@ -18,7 +18,7 @@ local function cfg() return ns.core.db().profile.emotebar end
 local function cards() return ns.kudos and ns.kudos.cards end
 local function kit() return ns.ui and ns.ui.kit end
 
-emotebar.SLOTS = 4
+emotebar.SLOTS = 8
 emotebar.SHOW_FOR = 12 -- seconds the card stays
 local open -- the card on screen, or nil
 

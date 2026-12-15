@@ -131,6 +131,9 @@ function PREVIEW.run(env)
 		ui.matchSummary(ns.core.special.sampleMatch())
 	elseif kind == "kudos" or kind == "emotes" then
 		if kind == "emotes" then
+			if name == "8" then
+				ns.core.db().profile.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR", "BOW", "WAVE", "DANCE", "CHICKEN" }
+			end
 			ns.emotebar.offer({ victim = "Gorrak", preview = true })
 		else
 			ns.kudos.preview()

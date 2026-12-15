@@ -2773,13 +2773,13 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 	-- The emote buttons card (Emotes.lua)
 	local function EB() return P().emotebar end
 	c = newCard("Emote buttons")
-	c:add(para("After you kill a player, a card by your Kudos offers up to four emotes: one click and you spit, "
+	c:add(para("After you kill a player, a card by your Kudos offers up to eight emotes: one click and you spit, "
 		.. "laugh or cry at them. In combat it waits until the fight ends.", 12, COLORS.muted), 1)
 	c:add(toggle("Show emote buttons after a kill", nil, function() return EB().enabled end,
 		function(v) EB().enabled = v end), 0.5)
 	c:add(toggle("In battlegrounds and arenas", nil, function() return EB().inpvp end,
 		function(v) EB().inpvp = v end), 0.5)
-	for i = 1, 4 do
+	for i = 1, (ns.emotebar and ns.emotebar.SLOTS or 8) do
 		c:add(dropdown("Button " .. i, emotes, emoteOrder, function() return EB().emotes[i] or "none" end,
 			function(v) EB().emotes[i] = v end), 0.25)
 	end

@@ -1968,6 +1968,11 @@ step("emote buttons: a card after a player kill, the picked emotes, a click emot
   P.emotebar.emotes = { "BOW", "none", "none", "WAVE" }
   kudos.clear(); core.registerKill("Three")
   assert(#card().buttons == 2, "none slots shown")
+  -- up to eight, in four lines of two
+  P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR", "BOW", "WAVE", "DANCE", "FLEX", "CHICKEN" }
+  kudos.clear(); core.registerKill("Eight")
+  assert(#card().buttons == 8, "not eight buttons: " .. #card().buttons)
+  assert(#eb.secure == 8 and eb.secure[8].macro == "/target Eight", "no /target on the eighth")
   P.emotebar.emotes = { "none", "none", "none", "none" }
   kudos.clear(); core.registerKill("Four")
   assert(not card(), "a card with no emotes")
