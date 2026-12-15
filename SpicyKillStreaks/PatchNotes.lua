@@ -9,9 +9,10 @@ ns.patchNotes = {
 		summary = "A new voice pack: Inquisitor.",
 		new = {
 			{ "Voice", "An inquisitor voice pack who enjoys the purge far too much: pick Inquisitor under Voice" },
+			{ "Voice", "Documentary has four new gank lines" },
 		},
 		fixed = {
-			{ "Ganks", "Movie Trailer and Inquisitor play their next gank line on every gank, not a rank line" },
+			{ "Ganks", "Movie Trailer, Documentary and Inquisitor play their next gank line every gank, not a rank line" },
 			{ "Voice", "The last letter of a voice pack's name on its card is no longer cut off" },
 		},
 	},

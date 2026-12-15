@@ -6,7 +6,8 @@
 - Its lines show under the callouts, as the other story packs' do.
 - Wicked Sick, Holy Shit, Humiliation and the gank line take turns through a few lines each.
 - The voice cards sit in two rows (setup and the Voice page), and the last letter of a pack's name is no longer clipped.
-- Ganks: packs with a few gank lines (Movie Trailer, Inquisitor) play the next one on every gank, not Headshot or Ownage after the first.
+- **Documentary has four new gank lines**, five in all.
+- Ganks: packs with a few gank lines (Movie Trailer, Documentary, Inquisitor) play the next one on every gank, not Headshot or Ownage after the first.
 
 ## v2.8.0
 

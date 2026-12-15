@@ -850,6 +850,7 @@ SPECIAL.ROTATION = {
 		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg" },
 		["whickedsick.ogg"] = { "whickedsick.ogg", "whickedsick2.ogg", "whickedsick3.ogg" },
 		["holyshit.ogg"] = { "holyshit.ogg", "holyshit2.ogg" },
+		["gank.ogg"] = { "gank.ogg", "gank2.ogg", "gank3.ogg", "gank4.ogg", "gank5.ogg" },
 	},
 	inquisitor = {
 		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg" },

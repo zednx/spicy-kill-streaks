@@ -1544,6 +1544,13 @@ step("gank line at most once a minute, Headshot and Ownage in between", function
   PlaySoundFile = old
   P.soundpack = "male"
   assert(table.concat(played, " ") == "gank.ogg gank2.ogg gank3.ogg", table.concat(played, " "))
+  -- Documentary too: five gank lines in turn
+  played, P.soundpack = {}, "nature"
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f):match("([^\\]+)$") return true end
+  for _ = 1, 6 do sp.playGank() end
+  PlaySoundFile = old
+  P.soundpack = "male"
+  assert(table.concat(played, " ") == "gank.ogg gank2.ogg gank3.ogg gank4.ogg gank5.ogg gank.ogg", table.concat(played, " "))
 end)
 step("battleground probes write to the debug log", function()
   local sp = ns.core.special
