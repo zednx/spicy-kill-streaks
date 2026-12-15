@@ -299,6 +299,10 @@ local function buildAlert(look, parent)
 	setFont(f.tag, 10, look)
 	f.tag:SetPoint("TOPRIGHT", -10, -8)
 	f.tag:SetJustifyH("RIGHT")
+	f.badge = f:CreateTexture(nil, "ARTWORK") -- (Hostile or Peaceful)
+	f.badge:SetSize(13, 13)
+	f.badge:SetPoint("RIGHT", f.tag, "LEFT", -4, 0)
+	f.badge:Hide()
 	if look == "classic" then
 		f.sub:SetTextColor(0.75, 0.75, 0.75)
 		f.tag:SetTextColor(1, 0.82, 0)
@@ -334,6 +338,7 @@ local function alertFrame()
 end
 radar.alertFrame = alertFrame
 
+local setBadge -- (with Hostile and Peaceful, below)
 local function fillAlert(f, e)
 	local r, g, b = classColor(e.class)
 	f.icon:SetTexture(classIcon(e.class))
@@ -342,8 +347,8 @@ local function fillAlert(f, e)
 	f.strip:SetVertexColor(r, g, b, 1)
 	f.sub:SetText(detail(e) ~= "" and detail(e) or "Enemy player")
 	f.extra = 0
-	local mood = radar.mood(e)
-	f.tag:SetText(mood and radar.MOOD_TEXT[mood]:lower() or "nearby")
+	f.tag:SetText("nearby")
+	setBadge(f.badge, e)
 end
 
 -- Show the alert for a player. A second one while it's up joins it ("+1 more"), quietly.
@@ -400,9 +405,13 @@ local function buildList(look, parent)
 		setFont(row.info, 10, look)
 		row.info:SetPoint("RIGHT", 0, 0)
 		row.info:SetJustifyH("RIGHT")
+		row.badge = row:CreateTexture(nil, "ARTWORK")
+		row.badge:SetSize(13, 13)
+		row.badge:SetPoint("RIGHT", row.info, "LEFT", -5, 0)
+		row.badge:Hide()
 		row.name:ClearAllPoints()
 		row.name:SetPoint("LEFT", 8, 0)
-		row.name:SetPoint("RIGHT", row.info, "LEFT", -6, 0)
+		row.name:SetPoint("RIGHT", row.badge, "LEFT", -5, 0)
 		row:Hide()
 		f.rows[i] = row
 		if not parent then
@@ -418,8 +427,12 @@ local function buildList(look, parent)
 				if not self.entry or not GameTooltip then return end
 				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 				GameTooltip:SetText(self.entry.name or "?")
+				local _, what = radar.badgeOf(self.entry)
+				local word = what == "KOS" and "|cffff5544On your KOS list|r" or what == "WAR" and "|cffff5544From a guild you're at war with|r"
+					or radar.MOOD_TEXT[what or ""]
+				if word then GameTooltip:AddLine(word) end
 				local line = radar.moodLine(self.entry)
-				if line then GameTooltip:AddLine(line, 1, 0.82, 0.5) end
+				if line then GameTooltip:AddLine(line, 0.85, 0.82, 0.78) end
 				GameTooltip:AddLine("Right-click: KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
 				GameTooltip:Show()
 			end)
@@ -523,6 +536,31 @@ function radar.mood(e)
 	return nil, m
 end
 radar.MOOD_TEXT = { hostile = "|cffff8a3dHostile|r", peaceful = "|cff7fd18bPeaceful|r" }
+-- The small icon before a player's level: KOS and At War (theirs), else Hostile or Peaceful
+radar.BADGES = {
+	KOS = { icon = "kos", color = { 1, 0.33, 0.27 } },
+	WAR = { icon = "war", color = { 1, 0.33, 0.27 } },
+	hostile = { icon = "hostile", color = { 1, 0.54, 0.24 } },
+	peaceful = { icon = "peaceful", color = { 0.5, 0.82, 0.55 } },
+}
+function radar.badgeOf(e)
+	if e.tag then return radar.BADGES[e.tag], e.tag end
+	local mood = radar.mood(e)
+	return mood and radar.BADGES[mood], mood
+end
+function setBadge(tex, e)
+	local b = e and radar.badgeOf(e)
+	if b then
+		tex:SetTexture(MEDIA .. "Icons\\" .. b.icon)
+		tex:SetVertexColor(b.color[1], b.color[2], b.color[3], 1)
+		tex:SetWidth(13)
+		tex:Show()
+	else
+		tex:SetWidth(1)
+		tex:Hide()
+	end
+	return b
+end
 
 -- One line for the tooltip: "Engaged you 2x, ganked you 1x, passed you by 5x"
 function radar.moodLine(e)
@@ -591,11 +629,7 @@ local function fillRows(f, rows, now)
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
-			if e.tag then info = (e.tag == "KOS" and "|cffff5544KOS|r " or "|cffff5544WAR|r ") .. info
-			else
-				local mood = radar.mood(e)
-				if mood then info = radar.MOOD_TEXT[mood] .. " " .. info end
-			end
+			setBadge(row.badge, e)
 			row.info:SetText(info .. "  |cff9a8f86" .. ago(age) .. "|r")
 			row.info:SetTextColor(0.85, 0.82, 0.78)
 			row:SetAlpha(e.onPlate and 1 or math.max(0.4, 1 - age / radar.KEEP * 0.6))

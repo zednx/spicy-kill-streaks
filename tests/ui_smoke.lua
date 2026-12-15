@@ -3320,6 +3320,12 @@ step("several things at once cascade in: the voiced callout first, with its taun
 end)
 step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in battlegrounds; the Nearby list", function()
   local R, P = ns.radar, ns.core.db().profile
+  -- the icon a row or the alert shows (kos, war, hostile, peaceful), or nil
+  local function badge(f)
+    local t = f.badge
+    if not t or t.__shown == false or not t.__shown then return nil end
+    return tostring(t.__texture or t.__tex or ""):match("Icons\\(%w+)$")
+  end
   -- the alert starts just above the Kudos cards (left, above the chat window), unless moved
   do
     local savedChat = rawget(_G, "ChatFrame1")
@@ -3438,7 +3444,7 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
     assert(add and item(m, "Do not kill") and item(m, "Copy name"), "the menu's choices")
     add.__scripts.OnClick(add)
     assert(not m.__shown and ns.kos.entry(who.guid), "Add to KOS didn't add them")
-    assert(tostring(list.rows[1].info.__text):find("KOS", 1, true) or tostring(list.rows[2].info.__text):find("KOS", 1, true),
+    assert(badge(list.rows[1]) == "kos" or badge(list.rows[2]) == "kos",
       "the list didn't tag them KOS")
     row.__scripts.OnMouseUp(row, "RightButton")
     assert(item(m, "Remove from KOS"), "the menu should offer to take them off KOS")
@@ -3476,7 +3482,7 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
   ns.kos.entry = savedEntry
   assert(not alert.__shown, "a KOS player got the radar alert too")
-  assert(tostring(list.rows[1].info.__text):find("KOS", 1, true), "no KOS tag: " .. tostring(list.rows[1].info.__text))
+  assert(badge(list.rows[1]) == "kos", "no KOS icon: " .. tostring(badge(list.rows[1])))
   -- in a battleground: nothing
   R.forget()
   fire("PLAYER_ENTERING_WORLD", false, false)
@@ -3535,14 +3541,14 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
     local list = R.listFrame()
     local found
     for _, row in ipairs(list.rows) do if row.entry and row.entry.guid == foe.guid then found = row end end
-    assert(found and tostring(found.info.__text):find("Hostile", 1, true), "no Hostile tag on the list")
+    assert(found and badge(found) == "hostile", "no Hostile icon on the list: " .. tostring(found and badge(found)))
     found.__scripts.OnEnter(found)
     assert(R.moodLine(R.seen[foe.guid]) == "Engaged you 2x", "the tooltip line: " .. tostring(R.moodLine(R.seen[foe.guid])))
     -- the alert says so too
     R.seen[foe.guid].alerted = nil
     alert:Hide()
     R.showAlert(R.seen[foe.guid], true)
-    assert(tostring(alert.tag.__text):find("hostile", 1, true), "the alert doesn't say hostile: " .. tostring(alert.tag.__text))
+    assert(badge(alert) == "hostile", "no Hostile icon on the alert: " .. tostring(badge(alert)))
     -- switched off: no tags
     P.radar.mood = false
     assert(R.mood(R.seen[foe.guid]) == nil, "tags while switched off")
