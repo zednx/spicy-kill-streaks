@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.10.0", date = "2026-12-16",
+		summary = "Your score against the players on the Enemy radar's Nearby list.",
+		new = {
+			{ "Enemy radar", "The Nearby list shows your kills and deaths against each player you've fought" },
+		},
+	},
+	{
 		version = "2.9.0", date = "2026-12-16",
 		summary = "A new voice pack: Inquisitor.",
 		new = {
@@ -23,7 +30,6 @@ ns.patchNotes = {
 			{ "Enemy radar", "A small alert when an enemy player flagged for PvP shows up near you, in the open world" },
 			{ "Enemy radar", "Nearby list: who you've seen in the last minute, fading as they go (off until you turn it on)" },
 			{ "Enemy radar", "Its page checks your nameplates show out of combat and far away, and fixes them in one click" },
-			{ "Enemy radar", "The Nearby list shows your kills and deaths against each player you've fought" },
 			{ "Enemy radar", "Right-click someone on the Nearby list: add to KOS or Do not kill, or copy their name" },
 			{ "Enemy radar", "Sees nameplates, your target and mouseover, and your group's targets: no mouseover needed" },
 			{ "Enemy radar", "Its own soft sound, Simmer (a warm chord that swells up slowly), or Sonar, or pick another" },
