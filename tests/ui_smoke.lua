@@ -3735,6 +3735,33 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
     fire("NAME_PLATE_UNIT_REMOVED", "nameplate6")
     local m = R.moodOf(calm.guid)
     assert(m.p == 5 and m.e == 1 and R.mood(R.seen[calm.guid]) == nil, "a fight still counted as passing by, or they stayed peaceful")
+    -- your own mark: the row's little button cycles Hostile -> Peaceful -> back to the guess
+    R.refreshList()
+    local crow
+    for _, row in ipairs(list.rows) do if row.entry and row.entry.guid == calm.guid then crow = row end end
+    assert(crow and crow.markBtn and crow.markBtn.__shown, "no mark button on the row")
+    assert(badge(crow) == "hostile" and crow.badge.__vc[4] < 0.5, "no faint hint where the mark goes")
+    crow.markBtn.__scripts.OnClick(crow.markBtn)
+    assert(R.markOf(R.seen[calm.guid]) == "hostile" and R.mood(R.seen[calm.guid]) == "hostile", "the button didn't mark Hostile")
+    assert(badge(crow) == "hostile" and crow.badge.__vc[4] == 1, "the row doesn't show the mark")
+    crow.markBtn.__scripts.OnClick(crow.markBtn)
+    assert(R.mood(R.seen[calm.guid]) == "peaceful", "the second click didn't mark Peaceful")
+    -- the mark wins over the guess, and shows with the guesses switched off
+    P.radar.mood = false
+    assert(R.mood(R.seen[calm.guid]) == "peaceful", "the mark hidden with the guesses off")
+    P.radar.mood = true
+    crow.markBtn.__scripts.OnClick(crow.markBtn)
+    assert(R.markOf(R.seen[calm.guid]) == nil and R.mood(R.seen[calm.guid]) == nil, "the third click didn't clear it")
+    -- the right-click menu has them too
+    local function item(e, text) for _, it in ipairs(R.menuItems(e)) do if it.text == text then return it end end end
+    item(R.seen[calm.guid], "Mark Hostile").run()
+    assert(R.markOf(R.seen[calm.guid]) == "hostile" and item(R.seen[calm.guid], "Clear my mark") and not item(R.seen[calm.guid], "Mark Hostile"),
+      "the menu's marks")
+    item(R.seen[calm.guid], "Clear my mark").run()
+    assert(R.markOf(R.seen[calm.guid]) == nil)
+    -- a mark on someone never seen in a fight is saved (a new record)
+    R.setMark({ guid = "Player-1-0970" }, "peaceful")
+    assert(R.mood({ guid = "Player-1-0970" }) == "peaceful", "a mark on a new player wasn't saved")
     units.nameplate5, units.nameplate6 = nil, nil
     g.radarMood, UnitIsUnit = savedMood, savedIsUnit
     R.forget()

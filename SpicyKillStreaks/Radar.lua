@@ -415,6 +415,35 @@ local function buildList(look, parent)
 		row:Hide()
 		f.rows[i] = row
 		if not parent then
+			-- the little mark button, over the badge: Hostile, Peaceful or back to the guess
+			local mb = CreateFrame("Button", nil, row)
+			mb:SetSize(17, 17)
+			mb:SetPoint("CENTER", row.badge, "CENTER", 0, 0)
+			mb:SetFrameLevel((row:GetFrameLevel() or 1) + 2)
+			mb:RegisterForClicks("LeftButtonUp")
+			mb:SetScript("OnClick", function()
+				local e = row.entry
+				if not e or e.tag then return end
+				radar.cycleMark(e)
+				local onEnter = mb:GetScript("OnEnter")
+				if onEnter and GameTooltip and GameTooltip:IsOwned(mb) then onEnter(mb) end
+			end)
+			mb:SetScript("OnEnter", function(self)
+				local e = row.entry
+				if not e or not GameTooltip then return end
+				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+				if e.tag then
+					GameTooltip:SetText(e.tag == "KOS" and "On your KOS list" or "At war")
+				else
+					local mark = radar.markOf(e)
+					GameTooltip:SetText(mark and ("You marked them " .. radar.MOOD_TEXT[mark]) or "Mark this player")
+					local nextMark = radar.MARK_NEXT[mark or "none"]
+					GameTooltip:AddLine("Click: " .. (nextMark and ("mark " .. radar.MOOD_TEXT[nextMark]) or "clear your mark"), 0.75, 0.75, 0.75)
+				end
+				GameTooltip:Show()
+			end)
+			mb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+			row.markBtn = mb
 			-- right-click: KOS, Do not kill, copy name (a left drag still moves the list)
 			row:EnableMouse(true)
 			row:RegisterForDrag("LeftButton")
@@ -431,9 +460,10 @@ local function buildList(look, parent)
 				local word = what == "KOS" and "|cffff5544On your KOS list|r" or what == "WAR" and "|cffff5544From a guild you're at war with|r"
 					or radar.MOOD_TEXT[what or ""]
 				if word then GameTooltip:AddLine(word) end
+				if radar.markOf(self.entry) and not self.entry.tag then GameTooltip:AddLine("(your mark)", 0.75, 0.75, 0.75) end
 				local line = radar.moodLine(self.entry)
 				if line then GameTooltip:AddLine(line, 0.85, 0.82, 0.78) end
-				GameTooltip:AddLine("Right-click: KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
+				GameTooltip:AddLine("Right-click: mark, KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
 				GameTooltip:Show()
 			end)
 			row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -525,15 +555,39 @@ radar.moodOf = moodOf
 
 -- "hostile", "peaceful" or nil (and the tally it comes from)
 function radar.mood(e)
-	if not e or cfg().mood == false then return nil end
+	if not e then return nil end
 	local m = e.mood or moodOf(e.guid) -- (samples carry their own)
 	if not m then return nil end
+	-- the player's own mark wins (shown even with the guesses switched off)
+	if m.mark == "hostile" or m.mark == "peaceful" then return m.mark, m end
+	if cfg().mood == false then return nil end
 	local engaged, ganked, passed = tonumber(m.e) or 0, tonumber(m.g) or 0, tonumber(m.p) or 0
 	if engaged + 2 * ganked >= radar.HOSTILE_AT then return "hostile", m end
 	local killedMe = 0
 	if not e.mood and ns.kos and ns.kos.score then local _, d = ns.kos.score(e.guid) killedMe = d or 0 end
 	if passed >= radar.PEACEFUL_AT and engaged == 0 and ganked == 0 and killedMe == 0 then return "peaceful", m end
 	return nil, m
+end
+-- The player's own mark: "hostile", "peaceful" or nil (back to the guess)
+function radar.markOf(e)
+	local m = e and (e.mood or moodOf(e.guid))
+	return m and (m.mark == "hostile" or m.mark == "peaceful") and m.mark or nil
+end
+function radar.setMark(e, mark)
+	if not e then return end
+	if mark ~= "hostile" and mark ~= "peaceful" then mark = nil end
+	local m = e.mood or moodOf(e.guid, mark ~= nil)
+	if e.sample and not e.mood then e.mood = {} m = e.mood end
+	if not m then return end
+	m.mark = mark
+	if radar.refreshList then radar.refreshList() end
+end
+-- The row's little button: none -> Hostile -> Peaceful -> none
+radar.MARK_NEXT = { none = "hostile", hostile = "peaceful", peaceful = nil }
+function radar.cycleMark(e)
+	local nextMark = radar.MARK_NEXT[radar.markOf(e) or "none"]
+	radar.setMark(e, nextMark)
+	return nextMark
 end
 radar.MOOD_TEXT = { hostile = "|cffff8a3dHostile|r", peaceful = "|cff7fd18bPeaceful|r" }
 -- The small icon before a player's level: KOS and At War (theirs), else Hostile or Peaceful
@@ -629,7 +683,14 @@ local function fillRows(f, rows, now)
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
-			setBadge(row.badge, e)
+			if not setBadge(row.badge, e) and row.markBtn then
+				-- (nothing to show: a faint skull, the mark button's hint)
+				row.badge:SetTexture(MEDIA .. "Icons\\hostile")
+				row.badge:SetVertexColor(0.6, 0.56, 0.52, 0.3)
+				row.badge:SetWidth(13)
+				row.badge:Show()
+			end
+			if row.markBtn then row.markBtn:SetShown(not e.tag) end
 			row.info:SetText(info .. "  |cff9a8f86" .. ago(age) .. "|r")
 			row.info:SetTextColor(0.85, 0.82, 0.78)
 			row:SetAlpha(e.onPlate and 1 or math.max(0.4, 1 - age / radar.KEEP * 0.6))
@@ -814,6 +875,13 @@ function radar.menuItems(e)
 	if e.sample then -- (the "Try it" samples: the lists stay as they are)
 		for _, it in ipairs(out) do it.run = function() core().chat("That's a sample player: your lists stay as they are.") end end
 	end
+	-- your own mark (KOS and At War players have theirs already)
+	if not e.tag then
+		local mark = radar.markOf(e)
+		if mark ~= "hostile" then out[#out + 1] = { text = "Mark Hostile", run = function() radar.setMark(e, "hostile") end } end
+		if mark ~= "peaceful" then out[#out + 1] = { text = "Mark Peaceful", run = function() radar.setMark(e, "peaceful") end } end
+		if mark then out[#out + 1] = { text = "Clear my mark", run = function() radar.setMark(e, nil) end } end
+	end
 	out[#out + 1] = { text = "Copy name", run = function() radar.copyName(e.name) end }
 	return out
 end
@@ -835,7 +903,7 @@ function radar.openRowMenu(owner, e)
 		menu.title:SetJustifyH("LEFT")
 		menu.title:SetWordWrap(false)
 		menu.items = {}
-		for i = 1, 4 do
+		for i = 1, 6 do
 			local b = CreateFrame("Button", nil, menu)
 			b:SetSize(MENU_W - 12, ITEM_H)
 			b:SetPoint("TOPLEFT", 6, -26 - (i - 1) * ITEM_H)

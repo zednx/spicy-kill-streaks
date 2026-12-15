@@ -10,6 +10,7 @@ ns.patchNotes = {
 		new = {
 			{ "Emotes", "After a kill, a card with up to eight emote buttons: spit, laugh, cry or roar at them in one click (pick them under Extras)" },
 			{ "Enemy radar", "Players who keep engaging or ganking you get a Hostile skull, ones who leave you be a Peaceful sprig" },
+			{ "Enemy radar", "Mark a player Hostile or Peaceful yourself: click the little icon on their Nearby row" },
 			{ "Enemy radar", "The Nearby list shows your kills and deaths against each player you've fought" },
 		},
 	},
