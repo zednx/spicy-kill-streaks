@@ -171,6 +171,10 @@ function PREVIEW.run(env)
 		f:SetAlpha(1)
 		f:SetScript("OnUpdate", nil)
 		if name == "2" then f.extra = 1 f.tag:SetText("+1 more") end
+		if name == "marks" then -- (a mark of your own on the fourth player: its sprig lit)
+			local row = R.listFrame().rows[4]
+			if row and row.entry then R.setMark(row.entry, "peaceful") end
+		end
 		if name == "menu" then -- (right-click on a row of the list)
 			local row = R.listFrame().rows[3]
 			row:GetScript("OnMouseUp")(row, "RightButton")

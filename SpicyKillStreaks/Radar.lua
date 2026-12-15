@@ -415,35 +415,40 @@ local function buildList(look, parent)
 		row:Hide()
 		f.rows[i] = row
 		if not parent then
-			-- the little mark button, over the badge: Hostile, Peaceful or back to the guess
-			local mb = CreateFrame("Button", nil, row)
-			mb:SetSize(17, 17)
-			mb:SetPoint("CENTER", row.badge, "CENTER", 0, 0)
-			mb:SetFrameLevel((row:GetFrameLevel() or 1) + 2)
-			mb:RegisterForClicks("LeftButtonUp")
-			mb:SetScript("OnClick", function()
-				local e = row.entry
-				if not e or e.tag then return end
-				radar.cycleMark(e)
-				local onEnter = mb:GetScript("OnEnter")
-				if onEnter and GameTooltip and GameTooltip:IsOwned(mb) then onEnter(mb) end
-			end)
-			mb:SetScript("OnEnter", function(self)
-				local e = row.entry
-				if not e or not GameTooltip then return end
-				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-				if e.tag then
-					GameTooltip:SetText(e.tag == "KOS" and "On your KOS list" or "At war")
-				else
-					local mark = radar.markOf(e)
-					GameTooltip:SetText(mark and ("You marked them " .. radar.MOOD_TEXT[mark]) or "Mark this player")
-					local nextMark = radar.MARK_NEXT[mark or "none"]
-					GameTooltip:AddLine("Click: " .. (nextMark and ("mark " .. radar.MOOD_TEXT[nextMark]) or "clear your mark"), 0.75, 0.75, 0.75)
-				end
-				GameTooltip:Show()
-			end)
-			mb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-			row.markBtn = mb
+			-- your own mark: a skull and a sprig just outside the list's right edge
+			row.marks = {}
+			for j, kind in ipairs({ "hostile", "peaceful" }) do
+				local mb = CreateFrame("Button", nil, row)
+				mb:SetSize(18, 18)
+				mb:SetPoint("LEFT", row, "RIGHT", 14 + (j - 1) * 21, 0)
+				mb:RegisterForClicks("LeftButtonUp")
+				mb.bg = mb:CreateTexture(nil, "BACKGROUND")
+				mb.bg:SetAllPoints()
+				mb.bg:SetTexture(WHITE)
+				mb.icon = mb:CreateTexture(nil, "ARTWORK")
+				mb.icon:SetSize(12, 12)
+				mb.icon:SetPoint("CENTER", 0, 0)
+				mb.icon:SetTexture(MEDIA .. "Icons\\" .. radar.BADGES[kind].icon)
+				mb.kind = kind
+				mb:SetScript("OnClick", function(self)
+					local e = row.entry
+					if not e or e.tag then return end
+					radar.setMark(e, radar.markOf(e) ~= kind and kind or nil)
+					local onEnter = self:GetScript("OnEnter")
+					if onEnter then onEnter(self) end
+				end)
+				mb:SetScript("OnEnter", function(self)
+					local e = row.entry
+					if not e or not GameTooltip then return end
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					local on = radar.markOf(e) == kind
+					GameTooltip:SetText(on and ("You marked " .. (e.name or "them") .. " " .. radar.MOOD_TEXT[kind]) or ("Mark " .. radar.MOOD_TEXT[kind]))
+					GameTooltip:AddLine(on and "Click: clear your mark (back to the guess)" or "Your mark wins over the addon's guess", 0.75, 0.75, 0.75)
+					GameTooltip:Show()
+				end)
+				mb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+				row.marks[kind] = mb
+			end
 			-- right-click: KOS, Do not kill, copy name (a left drag still moves the list)
 			row:EnableMouse(true)
 			row:RegisterForDrag("LeftButton")
@@ -582,12 +587,26 @@ function radar.setMark(e, mark)
 	m.mark = mark
 	if radar.refreshList then radar.refreshList() end
 end
--- The row's little button: none -> Hostile -> Peaceful -> none
-radar.MARK_NEXT = { none = "hostile", hostile = "peaceful", peaceful = nil }
-function radar.cycleMark(e)
-	local nextMark = radar.MARK_NEXT[radar.markOf(e) or "none"]
-	radar.setMark(e, nextMark)
-	return nextMark
+-- A Nearby row's two mark buttons: lit in their colour when that's your mark, else dim
+-- (none for KOS and At War players: they have theirs)
+function radar.styleMarks(row, e)
+	local mark = radar.markOf(e)
+	for kind, mb in pairs(row.marks) do
+		if e.tag then
+			mb:Hide()
+		else
+			local c, on = radar.BADGES[kind].color, mark == kind
+			if on then
+				mb.icon:SetVertexColor(c[1], c[2], c[3], 1)
+				mb.bg:SetVertexColor(c[1] * 0.3, c[2] * 0.3, c[3] * 0.3, 0.95)
+			else
+				mb.icon:SetVertexColor(0.62, 0.58, 0.55, 0.75)
+				mb.bg:SetVertexColor(0.08, 0.07, 0.06, 0.85)
+			end
+			mb.on = on
+			mb:Show()
+		end
+	end
 end
 radar.MOOD_TEXT = { hostile = "|cffff8a3dHostile|r", peaceful = "|cff7fd18bPeaceful|r" }
 -- The small icon before a player's level: KOS and At War (theirs), else Hostile or Peaceful
@@ -683,14 +702,8 @@ local function fillRows(f, rows, now)
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
-			if not setBadge(row.badge, e) and row.markBtn then
-				-- (nothing to show: a faint skull, the mark button's hint)
-				row.badge:SetTexture(MEDIA .. "Icons\\hostile")
-				row.badge:SetVertexColor(0.6, 0.56, 0.52, 0.3)
-				row.badge:SetWidth(13)
-				row.badge:Show()
-			end
-			if row.markBtn then row.markBtn:SetShown(not e.tag) end
+			setBadge(row.badge, e)
+			if row.marks then radar.styleMarks(row, e) end
 			row.info:SetText(info .. "  |cff9a8f86" .. ago(age) .. "|r")
 			row.info:SetTextColor(0.85, 0.82, 0.78)
 			row:SetAlpha(e.onPlate and 1 or math.max(0.4, 1 - age / radar.KEEP * 0.6))
