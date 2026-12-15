@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.8.0"
+local VERSION = "2.9.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -22,7 +22,7 @@ local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- there falls back to sounds\
 -- "humiliation" only has humiliation (the default humiliation voice).
 local PACK_FOLDER = { male = "", female = "female\\", sexy = "sexy\\", baby = "baby\\", flamboyant = "flamboyant\\",
-	zealot = "zealot\\", trailer = "trailer\\", nature = "nature\\", humiliation = "humiliation\\", custom = "custom\\" }
+	zealot = "zealot\\", trailer = "trailer\\", nature = "nature\\", inquisitor = "inquisitor\\", humiliation = "humiliation\\", custom = "custom\\" }
 -- Files a voice pack does not ship; these are played from sounds\ instead
 local PACK_MISSING = {}
 
@@ -107,10 +107,10 @@ local defaults = {
 		soundchannel = "Master",
 		doprepare = false,
 		dodeathsound = true, -- "humiliation" when we die
-		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer / nature
+		multivoice = "pack",  -- the multikills' voice: "pack" = the chosen voice pack, or male / female / ... / trailer / nature / inquisitor
 		retributionvoice = "pack", -- Retribution's voice, the same way
 		pancakevoice = "pack",     -- Pancake's voice, the same way
-		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / nature / custom
+		humiliationvoice = "humiliation", -- the bundled one, or "pack" = the chosen voice pack, or male / female / sexy / baby / flamboyant / zealot / trailer / nature / inquisitor / custom
 		-- text
 		dochat = true,
 		doscreen = true,
@@ -751,7 +751,7 @@ SPECIAL.CANDLE, SPECIAL.CANDLE_CHANCE = 5769482, 0.15
 -- With surprises on, a comeback is "Meat's back on the menu!", or one time in three for packs with
 -- a comeback line of their own:
 SPECIAL.MEAT, SPECIAL.MEAT_DEATHS, SPECIAL.MEAT_CHANCE = 995083, 3, 1 / 3
-SPECIAL.COMEBACK_PACKS = { zealot = true, nature = true }
+SPECIAL.COMEBACK_PACKS = { zealot = true, nature = true, inquisitor = true }
 
 -- Voice packs that say something else get matching callout text (in rainbow letters)
 SPECIAL.PACK_TEXT = {
@@ -818,6 +818,23 @@ SPECIAL.PACK_TAUNTS = {
 		["ULTRA KILL!!!"] = "THIS IS NO LONGER HUNTING. THIS IS A MASSACRE!",
 		["MONSTER KILL!!!"] = "GOOD HEAVENS, IT'S TAKING THEM ALL!", ["LUDICROUS KILL!!!"] = "THE FOOD CHAIN HAS COLLAPSED!",
 	},
+	-- (Wicked Sick and Holy Shit take turns through a few lines: no taunt, so it never mismatches)
+	inquisitor = {
+		["HEADSHOT!"] = "ONE HERETIC DOWN. THE LIGHT KEEPS COUNT.",
+		["FIRST BLOOD!"] = "FIRST BLOOD. THE INQUISITION IS NOW IN SESSION.",
+		["OWNAGE!"] = "ANOTHER SINNER KNEELS. PERMANENTLY.", ["KILLING SPREE!"] = "PURGE THEM, CHAMPION! EVERY LAST ONE!",
+		["RAMPAGE!"] = "THE CLEANSING HAS BEGUN! LET THEM BURN!", ["DOMINATING!"] = "THEY RUN FROM SALVATION! HOW ADORABLE!",
+		["UNSTOPPABLE!"] = "NO HERETIC SHALL BE SPARED! NOT ONE!",
+		["GODLIKE!"] = "THE LIGHT FLOWS THROUGH YOU! YOU ARE ITS BLADE!",
+		["RETRIBUTION!"] = "VENGEANCE IS A SACRAMENT. RECEIVE IT.",
+		["GRUDGE SETTLED!"] = "I NEVER FORGET A HERETIC'S FACE.", ["NEMESIS SLAIN!"] = "AT LAST, THE GREAT HERETIC KNEELS!",
+		["BIG GAME HUNTER!"] = "THE BIGGER THE HERETIC, THE BRIGHTER THE FIRE!",
+		["COMEBACK!"] = "FALLEN, THEN RISEN. THE LIGHT IS NOT DONE WITH YOU.",
+		["DOUBLE KILL!"] = "TWO AT ONCE! OH, HOW DELIGHTFUL!", ["TRIPLE KILL!"] = "THREE! BURN THEM ALL TOGETHER!",
+		["MULTI KILL!"] = "HA! MORE KINDLING FOR THE PYRE!", ["MEGA KILL!"] = "LOOK AT THEM FALL! LIKE WHEAT BEFORE THE SCYTHE!",
+		["ULTRA KILL!!!"] = "YES! YES! CLEANSE THEM ALL!", ["MONSTER KILL!!!"] = "THE FIRE! OH, THE FIRE IS SINGING!",
+		["LUDICROUS KILL!!!"] = "HERESY IS BEING WIPED FROM THIS WORLD!",
+	},
 }
 -- Moments only some packs have a line for (playSound returns false elsewhere, so the usual sound plays)
 SPECIAL.comebackSound, SPECIAL.duelWinSound, SPECIAL.avengedSound = "comeback.ogg", "duelwin.ogg", "avenged.ogg"
@@ -833,6 +850,13 @@ SPECIAL.ROTATION = {
 		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg" },
 		["whickedsick.ogg"] = { "whickedsick.ogg", "whickedsick2.ogg", "whickedsick3.ogg" },
 		["holyshit.ogg"] = { "holyshit.ogg", "holyshit2.ogg" },
+		["gank.ogg"] = { "gank.ogg", "gank2.ogg", "gank3.ogg", "gank4.ogg", "gank5.ogg" },
+	},
+	inquisitor = {
+		["humiliation.ogg"] = { "humiliation.ogg", "humiliation2.ogg", "humiliation3.ogg", "humiliation4.ogg" },
+		["whickedsick.ogg"] = { "whickedsick.ogg", "whickedsick2.ogg", "whickedsick3.ogg" },
+		["holyshit.ogg"] = { "holyshit.ogg", "holyshit2.ogg", "holyshit3.ogg", "holyshit4.ogg" },
+		["gank.ogg"] = { "gank.ogg", "gank2.ogg", "gank3.ogg" },
 	},
 }
 SPECIAL.turn = {} -- pack .. sound -> the clip it played last
@@ -1688,10 +1712,14 @@ SPECIAL.gank = "gank.ogg"     -- (a surprise; Flamboyant has its own)
 SPECIAL.GANK_COOLDOWN = 60    -- seconds: the gank line plays at most once a minute
 
 -- A gank's sound (ours or a friend's): the gank line, or within a minute of it Headshot and
--- Ownage taking turns, so a run of ganks doesn't repeat the same line
+-- Ownage taking turns, so a run of ganks doesn't repeat the same line. A pack with a few gank
+-- lines (SPECIAL.ROTATION) always plays the next one: they don't repeat, and a rank line would
+-- sound wrong for a gank
 function SPECIAL.playGank()
 	local now = GetTime()
-	if not SPECIAL.lastGankLine or now - SPECIAL.lastGankLine >= SPECIAL.GANK_COOLDOWN then
+	local pack = SPECIAL.ownVoice(SPECIAL.gank) or db.profile.soundpack
+	local lines = SPECIAL.ROTATION[pack] and SPECIAL.ROTATION[pack][SPECIAL.gank]
+	if lines or not SPECIAL.lastGankLine or now - SPECIAL.lastGankLine >= SPECIAL.GANK_COOLDOWN then
 		if playSound(SPECIAL.gank) then
 			SPECIAL.lastGankLine = now
 			return
@@ -5113,7 +5141,7 @@ local function buildSetup()
 		function(page, refreshers)
 			local packs = { { "male", "Male" }, { "female", "Female" }, { "sexy", "Sexy" }, { "baby", "Baby" },
 				{ "flamboyant", "Flamboyant" }, { "zealot", "Zealot" }, { "trailer", "Movie Trailer" },
-				{ "nature", "Documentary" } }
+				{ "nature", "Documentary" }, { "inquisitor", "Inquisitor" } }
 			local buttons = {}
 			for i, pack in ipairs(packs) do
 				local b = makeButton(page, pack[2], 100, function()

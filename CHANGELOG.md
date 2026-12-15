@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.9.0
+
+- **A new voice pack: Inquisitor.** A zealous inquisitor who enjoys the purge far too much: cold and pleased at first, cackling and unhinged by Godlike. It voices everything: the ranks, multikills, First Blood, Retribution, Pancake, ganks, deaths, Comeback, Big Game Hunter, Grudge, Nemesis, Avenged and duel wins.
+- Its lines show under the callouts, as the other story packs' do.
+- Wicked Sick, Holy Shit, Humiliation and the gank line take turns through a few lines each.
+- The voice cards sit in two rows (setup and the Voice page), and the last letter of a pack's name is no longer clipped.
+- **Documentary has four new gank lines**, five in all.
+- Ganks: packs with a few gank lines (Movie Trailer, Documentary, Inquisitor) play the next one on every gank, not Headshot or Ownage after the first.
+
 ## v2.8.0
 
 - **Enemy radar** (a new page under PvP): a small, quiet card when an enemy player flagged for PvP shows up near you in the open world: their class icon, name in class colour, level and guild, with a soft sound: **Simmer**, our own (a warm chord that swells up slowly and brightens, like heat coming up), **Sonar**, also ours (a soft, low submarine ping with its echo; also a higher one), or Map ping, Soft click, or sounds from elsewhere in the addon (the At War sizzle, the first sound of each assist stinger set (Stars, Synth, Inferno, Blaster), KOS's ready check and alarm drum, the raid warning). It fades after a few seconds and clicks go straight through it. The same player alerts again after 5 minutes at the earliest; several at once join one card ("+2 more"). Off in battlegrounds, arenas, instances, sanctuaries and (unless you turn it on) cities and inns. Players on your KOS list or from a guild you're at war with keep their own, louder alerts.

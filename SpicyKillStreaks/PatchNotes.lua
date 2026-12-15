@@ -5,6 +5,18 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.9.0", date = "2026-12-16",
+		summary = "A new voice pack: Inquisitor.",
+		new = {
+			{ "Voice", "An inquisitor voice pack who enjoys the purge far too much: pick Inquisitor under Voice" },
+			{ "Voice", "Documentary has four new gank lines" },
+		},
+		fixed = {
+			{ "Ganks", "Movie Trailer, Documentary and Inquisitor play their next gank line every gank, not a rank line" },
+			{ "Voice", "The last letter of a voice pack's name on its card is no longer cut off" },
+		},
+	},
+	{
 		version = "2.8.0", date = "2026-12-13",
 		summary = "Enemy radar: a quiet heads-up when an enemy player flagged for PvP shows up.",
 		new = {
