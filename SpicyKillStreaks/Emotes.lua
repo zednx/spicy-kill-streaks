@@ -7,6 +7,8 @@
 -- can't target from code (TargetUnit is protected), so a secure macro button (`armed`) sits over
 -- each card button. Secure buttons can't be changed in combat: they come off when a fight starts
 -- (PLAYER_REGEN_DISABLED, the last moment we may) and go back on after it.
+-- In the Kudos stack (the default), or in its own window (profile.emotebar.window): the same card,
+-- in a holder of its own that the card drags (saved in profile.emotebar.point).
 -- Uses the card stack from Kudos.lua and talks to SpicyKillStreaks.lua through ns.core.
 local ADDON, ns = ...
 
@@ -176,6 +178,56 @@ function emotebar.drawPreview(parent, look)
 	end
 end
 
+-- Its own window: a holder the card sits in, moved by dragging the card
+emotebar.DEFAULT_POINT = { "BOTTOM", "UIParent", "BOTTOM", 0, 300 }
+local holder
+function emotebar.placeWindow()
+	if not holder then return end
+	local p = cfg().point or emotebar.DEFAULT_POINT
+	holder:ClearAllPoints()
+	holder:SetPoint(p[1], UIParent, p[3] or p[1], p[4] or 0, p[5] or 0)
+end
+function emotebar.window()
+	if holder then return holder end
+	holder = CreateFrame("Frame", "SpicyKillStreaksEmoteWindow", UIParent)
+	holder:SetSize(220, 1)
+	holder:SetFrameStrata("MEDIUM")
+	holder:SetClampedToScreen(true)
+	holder:SetMovable(true)
+	emotebar.placeWindow()
+	return holder
+end
+function emotebar.resetWindow()
+	cfg().point = nil
+	emotebar.placeWindow()
+end
+
+-- A card for the kill: in the Kudos stack, or in its own window
+local function newCard(height)
+	local c = cards()
+	if not cfg().window then return c.newRow(height, "kill") end
+	local h = emotebar.window()
+	local row = ns.kudos.drawCard(h, height, "kill", 220)
+	row.ownWindow = true
+	row:SetPoint("TOP", h, "TOP", 0, 0)
+	row:EnableMouse(true)
+	row:RegisterForDrag("LeftButton")
+	row:SetScript("OnDragStart", function() h:StartMoving() end)
+	row:SetScript("OnDragStop", function()
+		h:StopMovingOrSizing()
+		local point, _, rel, x, y = h:GetPoint()
+		cfg().point = { point, "UIParent", rel, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) }
+	end)
+	row.close:SetScript("OnClick", function() disarm() cards().removeRow(row) end)
+	if core().special.quietScreen() then -- (snoozed, as the Kudos stack: made but never shown)
+		row:Hide()
+		row.snoozed = true
+		return row
+	end
+	row:Show()
+	return row
+end
+
 -- A kill (SpicyKillStreaks.lua): info = { victim = name, duel = true/nil, preview = true/nil }
 function emotebar.offer(info)
 	local c = cards()
@@ -188,7 +240,7 @@ function emotebar.offer(info)
 	if #tokens == 0 then return nil end
 	close()
 	local victim = info.victim and strmatch(info.victim, "^([^%-]+)") or nil
-	local row = c.newRow(emotebar.height(#tokens), "kill")
+	local row = newCard(emotebar.height(#tokens))
 	open = row
 	row.emotebar, row.preview = true, info.preview
 	row.target = info.victim -- (with the realm, for /target)

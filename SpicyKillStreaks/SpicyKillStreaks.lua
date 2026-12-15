@@ -125,7 +125,7 @@ local defaults = {
 		duelemoteloss = "BOW",
 		duelhumiliation = true,
 		-- the emote buttons card after a kill (Emotes.lua)
-		emotebar = { enabled = true, emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }, inpvp = false },
+		emotebar = { enabled = true, emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }, inpvp = false, window = false },
 		-- screenshots
 		shotkill = false,
 		shotstreak = false,

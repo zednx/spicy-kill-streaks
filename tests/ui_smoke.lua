@@ -1949,7 +1949,7 @@ step("emote buttons: a card after a player kill, the picked emotes, a click emot
   local function card()
     for _, r in ipairs(kudos.rows) do if r.emotebar and r:IsShown() then return r end end
   end
-  P.emotebar.enabled, P.emotebar.inpvp = true, false
+  P.emotebar.enabled, P.emotebar.inpvp, P.emotebar.window = true, false, false
   P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
   kudos.clear()
   -- the defaults: four buttons, Spit Laugh Cry Roar, at the victim (realm left off)
@@ -2027,6 +2027,21 @@ step("emote buttons: a card after a player kill, the picked emotes, a click emot
   kudos.clear(); core.registerKill("Seven")
   assert(card(), "no card in a battleground with inpvp on")
   P.emotebar.inpvp = false
+  -- in its own window: not in the Kudos stack; dragged, the spot is saved
+  P.emotebar.window = true
+  kudos.clear(); core.registerKill("Solo")
+  for _, r in ipairs(kudos.rows) do assert(not r.emotebar, "the emote card went in the Kudos stack") end
+  local w = rawget(_G, "SpicyKillStreaksEmoteWindow")
+  local own = eb.offer({ victim = "Solo", preview = true })
+  assert(w and own.ownWindow and own.__points[1].rel == w and own:IsShown(), "no emote window")
+  assert(#own.buttons == 4, "the window card has no buttons")
+  own.__scripts.OnDragStart(own); own.__scripts.OnDragStop(own)
+  assert(type(P.emotebar.point) == "table", "the window's spot wasn't saved")
+  eb.resetWindow()
+  assert(P.emotebar.point == nil, "Reset spot didn't")
+  own.close.__scripts.OnClick(own.close)
+  assert(not own:IsShown(), "the window card's cross didn't close it")
+  P.emotebar.window = false
   -- the preview emotes nothing
   kudos.clear()
   local pv = eb.offer({ victim = "Gorrak", preview = true })

@@ -2773,7 +2773,7 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 	-- The emote buttons card (Emotes.lua)
 	local function EB() return P().emotebar end
 	c = newCard("Emote buttons")
-	c:add(para("After you kill a player, a card by your Kudos offers up to eight emotes: one click and you spit, "
+	c:add(para("After you kill a player, a card (by your Kudos, or in its own window) offers up to eight emotes: one click and you spit, "
 		.. "laugh or cry at them. In combat it waits until the fight ends.", 12, COLORS.muted), 1)
 	c:add(toggle("Show emote buttons after a kill", nil, function() return EB().enabled end,
 		function(v) EB().enabled = v end), 0.5)
@@ -2783,7 +2783,10 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 		c:add(dropdown("Button " .. i, emotes, emoteOrder, function() return EB().emotes[i] or "none" end,
 			function(v) EB().emotes[i] = v end), 0.25)
 	end
-	c:add(button("Show it", function() if ns.emotebar then ns.emotebar.offer({ victim = "Gorrak", preview = true }) end end), 0.3)
+	c:add(toggle("In its own window", "Off: in the Kudos stack. Drag it to move",
+		function() return EB().window end, function(v) EB().window = v and true or false end), 0.5)
+	c:add(button("Show it", function() if ns.emotebar then ns.emotebar.offer({ victim = "Gorrak", preview = true }) end end), 0.25)
+	c:add(button("Reset spot", function() if ns.emotebar then ns.emotebar.resetWindow() end end), 0.25)
 	cards[#cards + 1] = c
 
 	c = newCard("Duels")
