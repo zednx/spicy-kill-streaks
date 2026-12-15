@@ -2960,6 +2960,9 @@ sections[#sections + 1] = { id = "news", label = "Patch notes", hint = "What cha
 	local cards = {}
 	local c = newCard("Patch notes")
 	c:add(para("What changed in each version. Click a version to open or close it.", 13, COLORS.muted), 1)
+	c:add(toggle("What's new popup after an update", "Off: just the short note in chat",
+		function() return db().global.whatsNewPopup ~= false end,
+		function(v) db().global.whatsNewPopup = v and true or false end), 1)
 	cards[1] = c
 	for i, v in ipairs(ns.patchNotes or {}) do
 		local open = notesOpen[v.version]

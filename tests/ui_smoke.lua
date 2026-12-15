@@ -549,6 +549,14 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   local no = find("No thanks")
   no.__scripts.OnClick(no)
   assert(P.doassist == false and not f.__shown, "No thanks turned assists on")
+  -- the Patch notes page's switch: no popup after an update, and nothing left waiting
+  assert(g.whatsNewPopup == true, "the What's new popup should be on by default")
+  g.whatsNewPopup, g.emotesOffer = false, "pending"
+  f:Hide()
+  sp.assistsOfferQueued = false
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  assert(not f.__shown and g.emotesOffer == "shown", "the popup opened while switched off")
+  g.whatsNewPopup = true
   -- /sks new opens on the emote buttons alone (a link to the radar); Turn them off closes it
   local wn = ns.ui.openWhatsNew()
   assert(wn.page == "emotes" and not wn.chainRadar and wn.radarLink.__shown, "/sks new should open on the emote buttons alone")

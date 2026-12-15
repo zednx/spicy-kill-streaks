@@ -74,6 +74,7 @@ local defaults = {
 		debugWindow = {}, -- position and size of the debug log window
 		window = {},      -- position of the settings window
 		minimap = { angle = 200, hide = false }, -- the chilli on the minimap
+		whatsNewPopup = true, -- the What's new popup after an update (off: Patch notes page)
 	},
 	profile = {
 		-- kills
@@ -4903,6 +4904,12 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
 			local older, radar, emotes = g.assistsOffer == "pending", g.radarOffer == "pending", g.emotesOffer == "pending"
 			if not (older or radar or emotes) then return end -- (already shown)
+			if g.whatsNewPopup == false then -- (switched off on the Patch notes page: nothing opens, and nothing waits)
+				if emotes then g.emotesOffer = "shown" end
+				if radar then g.radarOffer = "shown" end
+				if older then g.assistsOffer = "shown" end
+				return
+			end
 			if emotes then
 				pcall(ui.openWhatsNew, older, radar)
 			elseif radar then
