@@ -978,7 +978,7 @@ step("voice cards: click one to pick it", function()
   ns.ui.show("sound", true)
   local zealot
   for _, fs in ipairs(FONTSTRINGS) do
-    if fs.__text == "ZEALOT" and fs.__parent and fs.__parent.__scripts.OnClick then zealot = fs.__parent end
+    if fs.__text and fs.__text:match("^ZEALOT%s*$") and fs.__parent and fs.__parent.__scripts.OnClick then zealot = fs.__parent end
   end
   assert(zealot, "no Zealot card on the Sound page")
   zealot.__scripts.OnClick(zealot)
@@ -987,7 +987,7 @@ step("voice cards: click one to pick it", function()
   -- a status on each card (Zealot has every line now, Baby doesn't), the details on hover
   local baby
   for _, fs in ipairs(FONTSTRINGS) do
-    if fs.__text == "BABY" and fs.__parent and fs.__parent.__scripts.OnClick then baby = fs.__parent end
+    if fs.__text and fs.__text:match("^BABY%s*$") and fs.__parent and fs.__parent.__scripts.OnClick then baby = fs.__parent end
   end
   local status = {}
   for _, fs in ipairs(FONTSTRINGS) do
@@ -1489,6 +1489,39 @@ step("nature pack: Wicked Sick, Holy Shit and Humiliation take turns; every rota
     end
   end
 end)
+step("inquisitor pack: Holy Shit and Gank take turns, and its lines show under the callouts", function()
+  local P = ns.core.db().profile
+  local saved = { P.soundpack, P.dosound, P.multivoice, P.doscreen }
+  P.soundpack, P.dosound, P.multivoice = "inquisitor", true, "pack"
+  ns.core.db().global.snoozeUntil = 0
+  P.mutebg, P.mutedungeon, P.muteraid = false, false, false
+  local played = {}
+  local oldPSF = PlaySoundFile
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f) return true end
+  local function names(n, play)
+    played = {}
+    for _ = 1, n do play() end
+    for i, f in ipairs(played) do played[i] = f:match("([^\\]+)$") end
+    return table.concat(played, " ")
+  end
+  for k in pairs(ns.core.special.turn) do ns.core.special.turn[k] = nil end
+  local holy = names(5, function() ns.core.playSound("holyshit.ogg") end)
+  local gank = names(4, function() ns.core.playSound("gank.ogg") end)
+  local oldPrint = print
+  P.doscreen, print = true, function() end
+  clearShown()
+  ns.core.announce("RAMPAGE!", "rank", 3)
+  ns.core.announce("LUDICROUS KILL!!!", "multi", 7)
+  print = oldPrint
+  local shown = {}
+  for _, f in ipairs(FONTSTRINGS) do if f.__text then shown[#shown + 1] = f.__text end end
+  shown = table.concat(shown, "|")
+  PlaySoundFile = oldPSF
+  P.soundpack, P.dosound, P.multivoice, P.doscreen = unpack(saved)
+  assert(shown:find("LET THEM BURN!", 1, true) and shown:find("HERESY IS BEING WIPED FROM THIS WORLD!", 1, true), shown)
+  assert(holy == "holyshit.ogg holyshit2.ogg holyshit3.ogg holyshit4.ogg holyshit.ogg", holy)
+  assert(gank == "gank.ogg gank2.ogg gank3.ogg gank.ogg", gank)
+end)
 step("gank line at most once a minute, Headshot and Ownage in between", function()
   local played = {}
   local old = PlaySoundFile
@@ -1503,6 +1536,14 @@ step("gank line at most once a minute, Headshot and Ownage in between", function
   PlaySoundFile = old
   assert(played[1]:find("gank%.ogg$"), played[1])
   assert(played[2]:find("headshot%.ogg$") and played[3]:find("ownage%.ogg$"), table.concat(played, " "))
+  -- a pack with a few gank lines plays the next one every time
+  played, P.soundpack, sp.lastGankLine = {}, "inquisitor", nil
+  for k in pairs(sp.turn) do sp.turn[k] = nil end
+  PlaySoundFile = function(f) played[#played + 1] = tostring(f):match("([^\\]+)$") return true end
+  sp.playGank(); sp.playGank(); sp.playGank()
+  PlaySoundFile = old
+  P.soundpack = "male"
+  assert(table.concat(played, " ") == "gank.ogg gank2.ogg gank3.ogg", table.concat(played, " "))
 end)
 step("battleground probes write to the debug log", function()
   local sp = ns.core.special

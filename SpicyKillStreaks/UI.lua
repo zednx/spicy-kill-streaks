@@ -685,23 +685,25 @@ end
 -- Lists the settings use
 -- ---------------------------------------------------------------------------------------------
 local PACKS = { male = "Male", female = "Female", sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot",
-	trailer = "Movie Trailer", nature = "Documentary" }
-local PACK_ORDER = { "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature" }
+	trailer = "Movie Trailer", nature = "Documentary", inquisitor = "Inquisitor" }
+local PACK_ORDER = { "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature", "inquisitor" }
 local HUMILIATION = {
 	humiliation = "Humiliation (classic)", pack = "Same as the voice pack", male = "Male", female = "Female",
 	sexy = "Sexy", baby = "Baby", flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", nature = "Documentary",
+	inquisitor = "Inquisitor",
 	custom = "Custom file",
 }
 -- The multikills' voice (multivoice): the voice pack's own, or another pack's
 local MULTIVOICE = { pack = "Same as the voice pack", male = "Male", female = "Female", sexy = "Sexy", baby = "Baby",
-	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", nature = "Documentary" }
-local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature" }
+	flamboyant = "Flamboyant", zealot = "Zealot", trailer = "Movie Trailer", nature = "Documentary",
+	inquisitor = "Inquisitor" }
+local MULTIVOICE_ORDER = { "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature", "inquisitor" }
 -- Retribution and Pancake in a voice of their own (retributionvoice / pancakevoice), as the multikills
 local OWN_VOICES = {
 	{ key = "retributionvoice", label = "Retribution", file = "retribution.ogg" },
 	{ key = "pancakevoice", label = "Pancake", file = "pancake.ogg" },
 }
-local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature", "custom" }
+local HUMILIATION_ORDER = { "humiliation", "pack", "male", "female", "sexy", "baby", "flamboyant", "zealot", "trailer", "nature", "inquisitor", "custom" }
 local CHANNELS = { Master = "Master", SFX = "Effects", Dialog = "Dialog", Music = "Music", Ambience = "Ambience" }
 local CHANNEL_ORDER = { "Master", "SFX", "Dialog", "Music", "Ambience" }
 local SPARKLES = { mix = "Mix", star = "Stars", chilli = "Chillies", confetti = "Confetti" }
@@ -721,7 +723,7 @@ local VOICE_COMPLETE = "All features are fully voiced by this pack."
 local VOICE_SAMPLE = {
 	male = "KILLING SPREE!", female = "KILLING SPREE!", sexy = "KILLING SPREE!", baby = "KILLING SPREE!",
 	flamboyant = "HOMICIDAL!", zealot = "INSTRUMENT OF DEATH!", trailer = "THE BODY COUNT RISES!",
-	nature = "IT KILLS FOR JOY.",
+	nature = "IT KILLS FOR JOY.", inquisitor = "LET THEM BURN!",
 }
 local function voicePicker(onPick)
 	local f = CreateFrame("Frame", nil, UIParent)
@@ -761,7 +763,7 @@ local function voicePicker(onPick)
 			font(b.name, 20, "OUTLINE", logo)
 			b.name:SetTextColor(1, 1, 1)
 			b.name:SetPoint("TOPLEFT", 10, -8)
-			b.name:SetText(strupper(PACKS[key]))
+			b.name:SetText(strupper(PACKS[key]) .. " ") -- the space keeps the slanted font's last letter from being clipped
 			b.sample = b:CreateFontString(nil, "OVERLAY")
 			font(b.sample, 13, "OUTLINE", logo)
 			b.sample:SetTextColor(1, 0.6, 0.15)
@@ -814,7 +816,7 @@ local function voicePicker(onPick)
 	return {
 		frame = f, refresh = refresh, label = "Voice pack", desc = "Pick the announcer: click one to hear it",
 		fit = function(width)
-			local per, gapX, h = 4, 8, native and 72 or 82
+			local per, gapX, h = math.ceil(#cards / 2), 8, native and 72 or 82 -- two rows
 			local w = math.floor((width - gapX * (per - 1)) / per)
 			for i, b in ipairs(cards) do
 				local col, row = (i - 1) % per, math.floor((i - 1) / per)
@@ -3960,6 +3962,7 @@ local VOICE_INFO = {
 	{ key = "zealot", title = "Zealot", desc = "Holy-warrior taunts, as callouts too", sample = "INSTRUMENT OF DEATH!", sampleSize = 14 },
 	{ key = "trailer", title = "Movie Trailer", desc = "A narrator who slowly loses it", sample = "RAMPAGE!" },
 	{ key = "nature", title = "Documentary", desc = "A wildlife narrator who loves a kill", sample = "IT KILLS FOR JOY." },
+	{ key = "inquisitor", title = "Inquisitor", desc = "A zealous inquisitor who loves a purge", sample = "LET THEM BURN!" },
 }
 STEPS[2] = {
 	title = "Pick a voice",
@@ -3967,9 +3970,11 @@ STEPS[2] = {
 	primary = "Next",
 	hint = "More voice settings (Humiliation, mute, snooze) are under Sound in /sks.",
 	build = function(page)
-		-- a row of four over a row of four
-		local cards = cardRow(page, 4, 0, 138, 190)
-		for _, b in ipairs(cardRow(page, #VOICE_INFO - 4, 152, 138, 190)) do cards[#cards + 1] = b end
+		-- two rows, the top one taking the odd card, all the same width
+		local perRow = math.ceil(#VOICE_INFO / 2)
+		local width = math.min(190, (PAGE_W - 14 * (perRow - 1)) / perRow)
+		local cards = cardRow(page, perRow, 0, 138, width)
+		for _, b in ipairs(cardRow(page, #VOICE_INFO - perRow, 152, 138, width)) do cards[#cards + 1] = b end
 		return function()
 			for i, b in ipairs(cards) do
 				local v = VOICE_INFO[i]
