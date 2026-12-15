@@ -4499,11 +4499,13 @@ ui.ASSIST_SETS = { -- the sets shown here, with their callout colour and a line 
 	{ key = "blaster", color = { 0.75, 0.5, 1 }, desc = "Laser shot, big boom" },
 	{ key = "none", color = { 0.62, 0.58, 0.55 }, desc = "Just the callout" },
 }
+ui.NEWS_SCALE = 0.78 -- What's new, smaller than the setup window
 local function buildAssistsNews()
 	local H = 700
 	local f = CreateFrame("Frame", "SpicyKillStreaksAssistsNews", UIParent, "BackdropTemplate")
 	ui.assistsNews = f
 	f:SetSize(SETUP_W, H)
+	f:SetScale(ui.NEWS_SCALE) -- (laid out at the setup's size, shown smaller)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("HIGH")
 	f:SetToplevel(true)
