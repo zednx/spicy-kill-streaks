@@ -4879,6 +4879,10 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 				end
 				if rawget(db.profile.radar, "enabled") == nil then db.profile.radar.enabled = false end
 			end
+			-- Updated from before Emote buttons (2.10.0): What's new shows them (once)
+			if db.global.emotesOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", "2.10.0") then
+				db.global.emotesOffer = "pending"
+			end
 			-- Classic WoW became the default theme in 2.7.0: players from before keep the look they
 			-- had (Modern, saved as "spicy") unless they had picked Classic WoW
 			if SPECIAL.versionBefore(db.global.notesSeen or "1", "2.7.0") then
@@ -4891,20 +4895,23 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		end
 		db.global.notesSeen = VERSION
 	end
-	-- What's new, once: the Enemy radar (2.8), then from before 2.7 the look and Assists
+	-- What's new, once: Emote buttons (2.10), the Enemy radar (2.8), then from before 2.7 the look and Assists
 	local g = db.global
-	if (g.radarOffer == "pending" or g.assistsOffer == "pending") and not SPECIAL.assistsOfferQueued and ui and ui.openWhatsNew then
+	if (g.emotesOffer == "pending" or g.radarOffer == "pending" or g.assistsOffer == "pending") and not SPECIAL.assistsOfferQueued and ui and ui.openWhatsNew then
 		SPECIAL.assistsOfferQueued = true
 		C_Timer.After(5, function()
 			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
-			local older = g.assistsOffer == "pending"
-			if not older and g.radarOffer ~= "pending" then return end -- (already shown)
-			if g.radarOffer == "pending" then
-				pcall(ui.openWhatsNew, older)
+			local older, radar, emotes = g.assistsOffer == "pending", g.radarOffer == "pending", g.emotesOffer == "pending"
+			if not (older or radar or emotes) then return end -- (already shown)
+			if emotes then
+				pcall(ui.openWhatsNew, older, radar)
+			elseif radar then
+				pcall(ui.openAssistsNews, "radar", older, false)
 			else
 				pcall(ui.openAssistsNews, 1)
 			end
-			if g.radarOffer == "pending" then g.radarOffer = "shown" end
+			if emotes then g.emotesOffer = "shown" end
+			if radar then g.radarOffer = "shown" end
 			if older then g.assistsOffer = "shown" end
 		end)
 	end

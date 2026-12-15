@@ -4515,27 +4515,107 @@ local function buildAssistsNews()
 		title = "NEW IN |cff8ccdff2.8|r", classicTitle = "New in 2.8",
 		tagline = "", close = function() f:Hide() end })
 	local BANNERS = {
+		emotes = { "NEW IN |cff8ccdff2.10|r", "New in 2.10", "Emote buttons: spit, laugh or cry at whoever you just killed, in one click." },
 		radar = { "NEW IN |cff8ccdff2.8|r", "New in 2.8", "The Enemy radar: a quiet heads-up when a flagged enemy player is near." },
 		older = { "NEW IN |cff8ccdff2.7|r", "New in 2.7", "A new look that fits in with WoW, and assists: your share of the kill." },
 	}
 
-	-- Three screens: the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
-	local rp, lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	-- Four screens: Emote buttons (2.10), the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
+	local ep, rp, lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	ep:SetAllPoints()
+	f.emotesPage = ep
 	rp:SetAllPoints()
 	lp:SetAllPoints()
 	ap:SetAllPoints()
 	f.radarPage, f.lookPage, f.assistPage = rp, lp, ap
 	function f.showPage(n)
-		f.page = (n == 2 or n == 1) and n or "radar"
+		f.page = (n == 2 or n == 1) and n or (n == "emotes" and "emotes" or "radar")
+		ep:SetShown(f.page == "emotes")
 		rp:SetShown(f.page == "radar")
 		lp:SetShown(f.page == 1)
 		ap:SetShown(f.page == 2)
-		local b = BANNERS[f.page == "radar" and "radar" or "older"]
+		local b = BANNERS[(f.page == "radar" or f.page == "emotes") and f.page or "older"]
 		bannerTitle:SetText(skin.classic and b[2] or b[1])
 		bannerLine:SetText(b[3])
 		if f.page == 2 then f.idle() end
 		if f.radarPreview then f.radarPreview.running(f.page == "radar") end
 	end
+
+	-- Emote buttons: what they do, the card as it will look, and the emotes on it (up to eight).
+	-- (On for everyone: this screen picks the emotes, or turns them off.)
+	local emoteTitle = ep:CreateFontString(nil, "OVERLAY")
+	font(emoteTitle, 30)
+	if skin.classic then emoteTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) emoteTitle:SetShadowOffset(1, -1) end
+	emoteTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 24))
+	emoteTitle:SetText("Emote buttons")
+	local emoteIntro = ep:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	emoteIntro:SetPoint("TOP", emoteTitle, "BOTTOM", 0, -10)
+	emoteIntro:SetWidth(SETUP_W - 140)
+	emoteIntro:SetText("After you kill a player, a card by your Kudos: click an emote and you target them and do it. "
+		.. "In combat it waits until the fight ends.")
+	local estage = CreateFrame("Frame", nil, ep, "BackdropTemplate")
+	estage:SetSize(600, 170)
+	estage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 96))
+	paint(estage, { 0.05, 0.065, 0.06 }, 1)
+	f.emoteStage = estage
+	local drawEmotes = ns.emotebar and ns.emotebar.drawPreview(estage, skin.classic and "classic" or "spicy")
+	local eb0 = P().emotebar or {}
+	local epick = {}
+	for i = 1, (ns.emotebar and ns.emotebar.SLOTS or 8) do
+		local t = eb0.emotes and eb0.emotes[i]
+		if t and t ~= "none" and core().emotes[t] then epick[#epick + 1] = t end
+	end
+	f.emotePick = epick
+	local SLOTS = ns.emotebar and ns.emotebar.SLOTS or 8
+	local emoteHead = ep:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	emoteHead:SetPoint("TOP", estage, "BOTTOM", 0, -16)
+	emoteHead:SetText("PICK UP TO " .. SLOTS .. "  " .. (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. "(click to add or take off)|r")
+	local emoteOrder = sortedKeys(core().emotes, "none")
+	table.remove(emoteOrder, 1)
+	local PER, ecw, ech, egap = 8, 96, 26, 8
+	local etotal = ecw * PER + egap * (PER - 1)
+	local chips = {}
+	for i, token in ipairs(emoteOrder) do
+		local b = makeCard(ep)
+		b:SetSize(ecw, ech)
+		local col, line = (i - 1) % PER, math.floor((i - 1) / PER)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - etotal) / 2 + col * (ecw + egap), -(bannerH + 312 + line * (ech + egap)))
+		b.title:SetFontObject(skin.classic and "GameFontNormal" or "GameFontHighlight")
+		local path, _, flags = b.title:GetFont()
+		if path then b.title:SetFont(path, 13, flags or "") end
+		b.token = token
+		b:SetScript("OnClick", function()
+			for j, t in ipairs(epick) do
+				if t == token then table.remove(epick, j) f.refresh() return end
+			end
+			if #epick < SLOTS then epick[#epick + 1] = token end
+			f.refresh()
+		end)
+		chips[i] = b
+	end
+	f.emoteChips = chips
+	local function emotesDone()
+		if f.chainRadar then f.showPage("radar") elseif f.chain then f.showPage(1) else f:Hide() end
+	end
+	f.emotesSave = makeButton(ep, "Save emote buttons", function()
+		local e = P().emotebar
+		e.enabled = #epick > 0
+		e.emotes = {}
+		for i = 1, SLOTS do e.emotes[i] = epick[i] or "none" end
+		core().chat(#epick > 0 and "Emote buttons are on. Change them any time: |cffffd100/sks|r > Extras."
+			or "Emote buttons are off. Turn them on any time: |cffffd100/sks|r > Extras.")
+		emotesDone()
+	end, "primary", skin.classic and 200 or 260, 42)
+	f.emotesSave:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
+	local emotesNo = makeButton(ep, "Turn them off", function()
+		P().emotebar.enabled = false
+		core().chat("Emote buttons are off. Turn them on any time: |cffffd100/sks|r > Extras.")
+		emotesDone()
+	end, "ghost", 130, 32)
+	emotesNo:SetPoint("LEFT", f.emotesSave, "RIGHT", 18, 0)
+	local toRadar = makeButton(ep, "2.8: Enemy radar  >", function() f.showPage("radar") end, "ghost", 190, 28)
+	toRadar:SetPoint("BOTTOMRIGHT", -24, 18)
+	f.radarLink = toRadar
 
 	-- The Enemy radar: what it does, a live preview, a sound and two switches; on or off.
 	-- (Players from before 2.8 have it off until they turn it on here, or on its page.)
@@ -4775,6 +4855,18 @@ local function buildAssistsNews()
 			b.desc:SetPoint("TOP", b.title, "BOTTOM", 0, -6)
 		end
 		older:SetShown(not f.chain)
+		toRadar:SetShown(not f.chainRadar)
+		for _, b in ipairs(chips) do
+			local at
+			for j, t in ipairs(epick) do if t == b.token then at = j end end
+			setCard(b, { title = core().emotes[b.token], badge = at and tostring(at) or nil }, at ~= nil)
+			b.check:Hide()
+			b.title:ClearAllPoints()
+			b.title:SetPoint("CENTER", b, "CENTER", 0, 0)
+			b.badge:ClearAllPoints()
+			b.badge:SetPoint("LEFT", b, "LEFT", 6, 0)
+		end
+		if drawEmotes then f.emoteCard = drawEmotes(epick) end
 		fillLookCards(lookCards, function() if f:IsShown() then f.refresh() end end)
 		for i, v in ipairs(ui.ASSIST_SETS) do
 			local label = ns.stingers and ns.stingers.label(v.key) or v.key
@@ -4817,9 +4909,10 @@ local function buildAssistsNews()
 end
 
 -- Built in the theme's look, and again if the theme has changed since. Nothing plays on opening.
--- page: "radar" (2.8), 1 (2.7's look) or 2 (Assists). chain: after the radar, go on to 2.7's screens
--- (opened after an update from before 2.7)
-function ui.openAssistsNews(page, chain)
+-- page: "emotes" (2.10), "radar" (2.8), 1 (2.7's look) or 2 (Assists). chain: after the radar, go on to
+-- 2.7's screens (opened after an update from before 2.7); chainRadar: after the emotes, go on to the
+-- radar (an update from before 2.8)
+function ui.openAssistsNews(page, chain, chainRadar)
 	local f = ui.assistsNews
 	if f and f.look ~= ui.theme() then f:Hide() f = nil end
 	if not f then
@@ -4828,13 +4921,14 @@ function ui.openAssistsNews(page, chain)
 		f.look = look
 	end
 	if chain ~= nil then f.chain = chain and true or false end
+	if chainRadar ~= nil then f.chainRadar = chainRadar and true or false end
 	f.refresh()
 	f:Show()
 	f.showPage(page or f.page or 1)
 	return f
 end
--- /sks new and the Home page's What's new: the latest (the radar)
-function ui.openWhatsNew(chain) return ui.openAssistsNews("radar", chain or false) end
+-- /sks new and the Home page's What's new: the latest (Emote buttons)
+function ui.openWhatsNew(chain, chainRadar) return ui.openAssistsNews("emotes", chain or false, chainRadar or false) end
 
 -- ---------------------------------------------------------------------------------------------
 -- Minimap button
@@ -5417,10 +5511,14 @@ function ui.applyTheme()
 	if setup and setup:IsShown() and setup.look ~= look then ui.reskinSetup() end
 	local an = ui.assistsNews
 	if an and an:IsShown() and an.look ~= look then
-		local picked, rpicked = an.pick, an.radarPick
+		local picked, rpicked, epicked = an.pick, an.radarPick, an.emotePick
 		an:Hide()
-		local new = ui.openAssistsNews(an.page, an.chain)
+		local new = ui.openAssistsNews(an.page, an.chain, an.chainRadar)
 		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked, on the same screen)
+		if epicked and new.emotePick then
+			wipe(new.emotePick)
+			for i, v in ipairs(epicked) do new.emotePick[i] = v end
+		end
 		for k, v in pairs(rpicked or {}) do new.radarPick[k] = v end
 		if new.radarPreview then new.radarPreview.setList(new.radarPick.list) end
 		new.refresh()

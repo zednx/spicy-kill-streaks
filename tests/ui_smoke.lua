@@ -462,7 +462,28 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   -- nothing plays as it opens, and no sound is picked yet
   assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
   assert(f.pick.set == "none", "the popup should start on None")
-  -- first the Enemy radar (2.8): off for players updating, until they turn it on here
+  -- first Emote buttons (2.10): the card as it will look, and a pick of up to eight
+  assert(g.emotesOffer == "shown", "Emote buttons not offered: " .. tostring(g.emotesOffer))
+  assert(f.page == "emotes" and f.emotesPage.__shown and not f.radarPage.__shown and f.chainRadar, "the popup should open on the emote buttons")
+  assert(not f.radarLink.__shown, "the 2.8 link shows while the radar comes next anyway")
+  P.emotebar.enabled, P.emotebar.emotes = true, { "SPIT", "LAUGH", "CRY", "ROAR" }
+  assert(#f.emotePick == 4, "the pick doesn't start from the saved emotes")
+  local function previewButtons() return f.emoteCard and #f.emoteCard.buttons or 0 end
+  local function chip(token) for _, b in ipairs(f.emoteChips) do if b.token == token then return b end end end
+  local flex, spit = chip("FLEX"), chip("SPIT")
+  flex.__scripts.OnClick(flex)
+  spit.__scripts.OnClick(spit)
+  assert(table.concat(f.emotePick, ",") == "LAUGH,CRY,ROAR,FLEX", table.concat(f.emotePick, ","))
+  assert(flex.badge:GetText() == "4" and spit.badge:GetText() == "", "chips don't show the order")
+  assert(previewButtons() == 4, "the preview card doesn't follow the pick: " .. previewButtons())
+  for _, t in ipairs({ "BOW", "WAVE", "DANCE", "CHICKEN", "KISS" }) do local c = chip(t) c.__scripts.OnClick(c) end
+  assert(#f.emotePick == 8, "more than eight picked: " .. #f.emotePick)
+  assert(P.emotebar.emotes[1] == "SPIT", "saved before the button")
+  local esave = find("Save emote buttons")
+  esave.__scripts.OnClick(esave)
+  assert(P.emotebar.enabled and P.emotebar.emotes[1] == "LAUGH" and P.emotebar.emotes[8] == "CHICKEN", "Save didn't keep the pick")
+  P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
+  -- then the Enemy radar (2.8): off for players updating, until they turn it on here
   assert(g.radarOffer == "shown" and P.radar.enabled == false, "updating should leave the radar off and offered")
   assert(f.page == "radar" and f.radarPage.__shown and not f.lookPage.__shown and f.chain, "the popup should open on the radar")
   assert(not f.olderBtn.__shown, "the 2.7 link shows while 2.7's screens come next anyway")
@@ -528,9 +549,17 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   local no = find("No thanks")
   no.__scripts.OnClick(no)
   assert(P.doassist == false and not f.__shown, "No thanks turned assists on")
-  -- the radar's No thanks, from /sks new: off, and closed (no chain)
+  -- /sks new opens on the emote buttons alone (a link to the radar); Turn them off closes it
   local wn = ns.ui.openWhatsNew()
-  assert(wn.page == "radar" and not wn.chain and wn.olderBtn.__shown, "/sks new should open on the radar alone")
+  assert(wn.page == "emotes" and not wn.chainRadar and wn.radarLink.__shown, "/sks new should open on the emote buttons alone")
+  local eoff = find("Turn them off")
+  eoff.__scripts.OnClick(eoff)
+  assert(P.emotebar.enabled == false and not wn.__shown, "Turn them off didn't")
+  P.emotebar.enabled = true
+  -- the radar's No thanks, from its link: off, and closed (no chain)
+  wn = ns.ui.openWhatsNew()
+  wn.radarLink.__scripts.OnClick(wn.radarLink)
+  assert(wn.page == "radar" and not wn.chain and wn.olderBtn.__shown, "the 2.8 link should open the radar alone")
   local rno = find("No thanks")
   rno.__scripts.OnClick(rno)
   assert(P.radar.enabled == false and not wn.__shown, "the radar's No thanks didn't leave it off")

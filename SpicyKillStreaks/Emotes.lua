@@ -132,6 +132,50 @@ local function close()
 end
 emotebar.close = close
 
+-- The card's height for n buttons (two to a line)
+function emotebar.height(n)
+	local c = cards()
+	return 38 + math.max(1, math.ceil(n / 2)) * 26 + (c and c.extra() or 0)
+end
+
+-- The title and buttons on a card (the stack's, or one drawn elsewhere); onPick(token)
+function emotebar.fill(row, tokens, victim, preview, onPick)
+	local c = cards()
+	row.label:SetText("|cffffffffEmote at|r " .. (victim and ("|cffff7733" .. victim .. "|r") or "them")
+		.. (preview and " |cff9a8f86(preview)|r" or ""))
+	for _, b in ipairs(row.buttons or {}) do b:Hide() end
+	row.buttons = {}
+	local rows = math.max(1, math.ceil(#tokens / 2))
+	local inner = (row.w or row:GetWidth() or 220) - 2 * c.PAD
+	local width = math.floor((inner - 6) / 2)
+	local names = core().emotes
+	for i, token in ipairs(tokens) do
+		local b = cardButton(row, names[token] or token, function() onPick(token) end, width)
+		if b then
+			local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
+			b:SetPoint("BOTTOMLEFT", c.PAD + col * (width + 6), c.buttonY(row) + (rows - 1 - line) * 26)
+			b.token = token
+			row.buttons[#row.buttons + 1] = b
+		end
+	end
+end
+
+-- A card drawn somewhere else (What's new): the same look, not in the stack, nothing emoted.
+-- Returns a function to draw it again with other emotes.
+function emotebar.drawPreview(parent, look)
+	local k = ns.kudos
+	if not (k and k.drawCard and cards()) then return nil end
+	local current
+	return function(tokens)
+		if current then current:Hide() end
+		if #tokens == 0 then current = nil return nil end
+		current = k.drawCard(parent, emotebar.height(#tokens), "kill", 220, look)
+		current:SetPoint("CENTER", parent, "CENTER", 0, 0)
+		emotebar.fill(current, tokens, "Gorrak", false, function() end)
+		return current
+	end
+end
+
 -- A kill (SpicyKillStreaks.lua): info = { victim = name, duel = true/nil, preview = true/nil }
 function emotebar.offer(info)
 	local c = cards()
@@ -144,34 +188,20 @@ function emotebar.offer(info)
 	if #tokens == 0 then return nil end
 	close()
 	local victim = info.victim and strmatch(info.victim, "^([^%-]+)") or nil
-	local rows = math.ceil(#tokens / 2)
-	local row = c.newRow(38 + rows * 26 + c.extra(), "kill")
+	local row = c.newRow(emotebar.height(#tokens), "kill")
 	open = row
 	row.emotebar, row.preview = true, info.preview
 	row.target = info.victim -- (with the realm, for /target)
-	row.label:SetText("|cffffffffEmote at|r " .. (victim and ("|cffff7733" .. victim .. "|r") or "them")
-		.. (info.preview and " |cff9a8f86(preview)|r" or ""))
-	row.buttons = {}
-	local inner = (row:GetWidth() or 220) - 2 * c.PAD
-	local width = math.floor((inner - 6) / 2)
 	local names = core().emotes
-	for i, token in ipairs(tokens) do
-		local b = cardButton(row, names[token] or token, function()
-			if open == row then open = nil end
-			disarm()
-			c.removeRow(row)
-			if info.preview then return end
-			if not emotebar.perform(token, victim) then
-				core().chat((names[token] or token) .. " after the fight (WoW doesn't let addons emote in combat).")
-			end
-		end, width)
-		if b then
-			local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
-			b:SetPoint("BOTTOMLEFT", c.PAD + col * (width + 6), c.buttonY(row) + (rows - 1 - line) * 26)
-			b.token = token
-			row.buttons[#row.buttons + 1] = b
+	emotebar.fill(row, tokens, victim, info.preview, function(token)
+		if open == row then open = nil end
+		disarm()
+		c.removeRow(row)
+		if info.preview then return end
+		if not emotebar.perform(token, victim) then
+			core().chat((names[token] or token) .. " after the fight (WoW doesn't let addons emote in combat).")
 		end
-	end
+	end)
 	c.expireAfter(row, emotebar.SHOW_FOR, true)
 	arm(row)
 	return row

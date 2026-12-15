@@ -108,6 +108,7 @@ function PREVIEW.run(env)
 			PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070dd" } }
 		ns.core.db().profile.radar.enabled = false -- (as for a player updating: not on yet)
 		local f = ui.openWhatsNew()
+		if name ~= "emotes" then f.showPage("radar") end
 		local tick = f.radarStage and f.radarStage:GetScript("OnUpdate")
 		if tick then
 			tick(f.radarStage, 0.1)
