@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.11.1
+
+- **KOS list:** sharing your KOS and Do not kill lists with the guild is now on by default (KOS list > Settings > Share with the guild; it still needs guild sharing on).
+
 ## v2.11.0
 
 - **Emote buttons.** After you kill a player, a card by your Kudos offers up to eight emotes (Spit, Laugh, Cry and Roar to start): one click and your character targets them and does it. Pick them (up to eight) under Extras > Emote buttons. WoW doesn't let addons emote or change buttons in combat, so a click mid-fight emotes once the fight ends (at them by name). Off in battlegrounds and arenas unless you switch it on. The card sits in the Kudos stack, or in its own window you drag where you like (In its own window). What's new (`/sks new`) shows the card and lets you pick your emotes.

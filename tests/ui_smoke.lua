@@ -388,9 +388,9 @@ step("patch notes: newest open, a click opens another, /sks news", function()
   assert(ns.ui.current == "news")
   local out = shownText()
   local newest = ns.patchNotes[1]
-  assert(out:find((newest.new or newest.fixed)[1][2], 1, true), "newest notes not open")
+  assert(out:find((newest.new or newest.fixed or newest.changed)[1][2], 1, true), "newest notes not open")
   local older = ns.patchNotes[2]
-  assert(not out:find(older.summary or (older.new or older.fixed)[1][2], 1, true), "older notes should start closed")
+  assert(not out:find(older.summary or (older.new or older.fixed or older.changed)[1][2], 1, true), "older notes should start closed")
   -- click the second version's header
   local second
   for _, fs in ipairs(FONTSTRINGS) do
@@ -749,10 +749,11 @@ step("Do not kill: add the target, reminded once, on the tooltip, off the KOS li
   for _, item in ipairs(K.dnkSorted()) do K.dnkRemove(item.key) end
   UnitExists, UnitIsPlayer, UnitCanAttack, UnitGUID, GetUnitName, UnitIsUnit = unpack(saved)
 end)
-step("KOS guild sharing: theirs on our tooltips, ours in answer, off by default", function()
+step("KOS guild sharing: theirs on our tooltips, ours in answer, on by default", function()
   local K = ns.kos
   local P = ns.core.db().profile
-  assert(P.kos.guildshare == false, "guild sharing should be off by default")
+  assert(P.kos.guildshare == true, "guild sharing should be on by default")
+  P.kos.guildshare = false
   local saved = { UnitIsPlayer, UnitGUID }
   UnitIsPlayer = function() return true end
   UnitGUID = function() return "Player-1-0999" end

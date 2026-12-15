@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.11.1", date = "2026-12-17",
+		summary = "KOS lists shared with the guild by default.",
+		changed = {
+			{ "KOS list", "Sharing your lists with the guild is now on by default" },
+		},
+	},
+	{
 		version = "2.11.0", date = "2026-12-17",
 		summary = "Emote buttons after a kill, and Hostile and Peaceful players on the radar.",
 		new = {

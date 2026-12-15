@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.11.0"
+local VERSION = "2.11.1"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -186,7 +186,7 @@ local defaults = {
 			sightings = true,  -- an alert when a listed player is our target, mouseover or on a nameplate
 			sightsound = true, -- a sound with a sighting
 			sightkit = "raidwarning", -- which one (Kos.lua SIGHT_SOUNDS)
-			guildshare = false, -- share our lists with guildmates who share too; theirs show on tooltips
+			guildshare = true, -- (on since 2.11.1) share our lists with guildmates who share too; theirs show on tooltips
 		},
 		-- Enemy radar (Radar.lua): a quiet alert when a PvP-flagged enemy player shows up, and a Nearby list
 		radar = {
