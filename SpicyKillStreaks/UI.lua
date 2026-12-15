@@ -4523,12 +4523,12 @@ local function buildAssistsNews()
 		title = "NEW IN |cff8ccdff2.8|r", classicTitle = "New in 2.8",
 		tagline = "", close = function() f:Hide() end })
 	local BANNERS = {
-		emotes = { "NEW IN |cff8ccdff2.10|r", "New in 2.10", "Emote buttons: spit, laugh or cry at whoever you just killed, in one click." },
+		emotes = { "NEW IN |cff8ccdff2.11|r", "New in 2.11", "Emote buttons: spit, laugh or cry at whoever you just killed, in one click." },
 		radar = { "NEW IN |cff8ccdff2.8|r", "New in 2.8", "The Enemy radar: a quiet heads-up when a flagged enemy player is near." },
 		older = { "NEW IN |cff8ccdff2.7|r", "New in 2.7", "A new look that fits in with WoW, and assists: your share of the kill." },
 	}
 
-	-- Four screens: Emote buttons (2.10), the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
+	-- Four screens: Emote buttons (2.11), the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
 	local ep, rp, lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
 	ep:SetAllPoints()
 	f.emotesPage = ep

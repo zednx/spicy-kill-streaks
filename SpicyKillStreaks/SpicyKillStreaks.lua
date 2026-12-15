@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.10.0"
+local VERSION = "2.11.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -4880,8 +4880,8 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 				end
 				if rawget(db.profile.radar, "enabled") == nil then db.profile.radar.enabled = false end
 			end
-			-- Updated from before Emote buttons (2.10.0): What's new shows them (once)
-			if db.global.emotesOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", "2.10.0") then
+			-- Updated from before Emote buttons (2.11.0): What's new shows them (once)
+			if db.global.emotesOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", "2.11.0") then
 				db.global.emotesOffer = "pending"
 			end
 			-- Classic WoW became the default theme in 2.7.0: players from before keep the look they

@@ -462,7 +462,7 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   -- nothing plays as it opens, and no sound is picked yet
   assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
   assert(f.pick.set == "none", "the popup should start on None")
-  -- first Emote buttons (2.10): the card as it will look, and a pick of up to eight
+  -- first Emote buttons (2.11): the card as it will look, and a pick of up to eight
   assert(g.emotesOffer == "shown", "Emote buttons not offered: " .. tostring(g.emotesOffer))
   assert(f.page == "emotes" and f.emotesPage.__shown and not f.radarPage.__shown and f.chainRadar, "the popup should open on the emote buttons")
   assert(not f.radarLink.__shown, "the 2.8 link shows while the radar comes next anyway")
