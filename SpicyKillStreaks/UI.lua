@@ -184,7 +184,7 @@ local function popupBanner(f, o)
 	local chilli = f:CreateTexture(nil, "ARTWORK")
 	chilli:SetTexture(core().MEDIA .. "Chilli")
 	local name = f:CreateFontString(nil, "OVERLAY")
-	local tagline = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	local tagline = f:CreateFontString(nil, "OVERLAY", o.smallTagline and "GameFontHighlight" or "GameFontHighlightLarge")
 	if skin.classic then
 		local size = math.floor(o.chilli * 0.7)
 		chilli:SetSize(size, size)
@@ -4501,7 +4501,7 @@ ui.ASSIST_SETS = { -- the sets shown here, with their callout colour and a line 
 }
 ui.NEWS_SCALE = 0.78 -- What's new, smaller than the setup window
 local function buildAssistsNews()
-	local H = 700
+	local H = 654
 	local f = CreateFrame("Frame", "SpicyKillStreaksAssistsNews", UIParent, "BackdropTemplate")
 	ui.assistsNews = f
 	f:SetSize(SETUP_W, H)
@@ -4518,8 +4518,8 @@ local function buildAssistsNews()
 	paint(f, COLORS.bg, 0.98)
 	tinsert(UISpecialFrames, "SpicyKillStreaksAssistsNews")
 	-- the banner, as in What's new
-	local bannerH = 110
-	local bannerTitle, bannerLine = popupBanner(f, { height = bannerH, chilli = 76, x = 40, titleSize = 46,
+	local bannerH = 64
+	local bannerTitle, bannerLine = popupBanner(f, { height = bannerH, chilli = 44, x = 26, titleSize = 26, smallTagline = true,
 		title = "NEW IN |cff8ccdff2.8|r", classicTitle = "New in 2.8",
 		tagline = "", close = function() f:Hide() end })
 	local BANNERS = {
@@ -4552,7 +4552,7 @@ local function buildAssistsNews()
 	-- Emote buttons: what they do, the card as it will look, and the emotes on it (up to eight).
 	-- (On for everyone: this screen picks the emotes, or turns them off.)
 	local emoteTitle = ep:CreateFontString(nil, "OVERLAY")
-	font(emoteTitle, 30)
+	font(emoteTitle, 22)
 	if skin.classic then emoteTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) emoteTitle:SetShadowOffset(1, -1) end
 	emoteTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 24))
 	emoteTitle:SetText("Emote buttons")
@@ -4628,7 +4628,7 @@ local function buildAssistsNews()
 	-- The Enemy radar: what it does, a live preview, a sound and two switches; on or off.
 	-- (Players from before 2.8 have it off until they turn it on here, or on its page.)
 	local radarTitle = rp:CreateFontString(nil, "OVERLAY")
-	font(radarTitle, 30)
+	font(radarTitle, 22)
 	if skin.classic then radarTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) radarTitle:SetShadowOffset(1, -1) end
 	radarTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 24))
 	radarTitle:SetText("Enemy radar")
@@ -4724,7 +4724,7 @@ local function buildAssistsNews()
 
 	-- 1: the look. Classic WoW is the new default; players from before keep theirs, and can try it here.
 	local lookTitle = lp:CreateFontString(nil, "OVERLAY")
-	font(lookTitle, 30)
+	font(lookTitle, 22)
 	if skin.classic then lookTitle:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) lookTitle:SetShadowOffset(1, -1) end
 	lookTitle:SetPoint("TOP", f, "TOP", 0, -(bannerH + 28))
 	lookTitle:SetText("A new look")
