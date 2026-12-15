@@ -342,7 +342,8 @@ local function fillAlert(f, e)
 	f.strip:SetVertexColor(r, g, b, 1)
 	f.sub:SetText(detail(e) ~= "" and detail(e) or "Enemy player")
 	f.extra = 0
-	f.tag:SetText("nearby")
+	local mood = radar.mood(e)
+	f.tag:SetText(mood and radar.MOOD_TEXT[mood]:lower() or "nearby")
 end
 
 -- Show the alert for a player. A second one while it's up joins it ("+1 more"), quietly.
@@ -393,14 +394,15 @@ local function buildList(look, parent)
 		row.dot:SetPoint("LEFT", 0, 0)
 		row.name = row:CreateFontString(nil, "OVERLAY")
 		setFont(row.name, 11, look)
-		row.name:SetPoint("LEFT", 8, 0)
-		row.name:SetPoint("RIGHT", -62, 0)
 		row.name:SetJustifyH("LEFT")
 		row.name:SetWordWrap(false)
 		row.info = row:CreateFontString(nil, "OVERLAY")
 		setFont(row.info, 10, look)
 		row.info:SetPoint("RIGHT", 0, 0)
 		row.info:SetJustifyH("RIGHT")
+		row.name:ClearAllPoints()
+		row.name:SetPoint("LEFT", 8, 0)
+		row.name:SetPoint("RIGHT", row.info, "LEFT", -6, 0)
 		row:Hide()
 		f.rows[i] = row
 		if not parent then
@@ -416,6 +418,8 @@ local function buildList(look, parent)
 				if not self.entry or not GameTooltip then return end
 				GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 				GameTooltip:SetText(self.entry.name or "?")
+				local line = radar.moodLine(self.entry)
+				if line then GameTooltip:AddLine(line, 1, 0.82, 0.5) end
 				GameTooltip:AddLine("Right-click: KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
 				GameTooltip:Show()
 			end)
@@ -471,6 +475,108 @@ function radar.scoreText(e)
 	return ("  |c%s%d-%d|r"):format(colour, kills, deaths)
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- How a player usually behaves around us (saved by GUID in db.global.radarMood, our own encounters
+-- only): e engaged us (we dropped into combat, or they turned on us mid-fight, while they targeted
+-- us and we weren't targeting them), g ganked us (killed us 10+ levels above), p passed us by
+-- (on a nameplate a while, never in a fight with us). No combat log: a best guess, not proof.
+-- ---------------------------------------------------------------------------------------------
+radar.MOOD_MAX = 1000    -- players remembered (the oldest go first)
+radar.PASS_MIN = 5       -- seconds on a nameplate before leaving counts as passing us by
+radar.PASS_EVERY = 600   -- at most one pass per player every 10 minutes
+radar.HOSTILE_AT = 2     -- engaged us this many times (a gank counts as two)
+radar.PEACEFUL_AT = 5    -- passed us by this many times, and never engaged or killed us
+local function moodStore()
+	local g = core().db().global
+	if type(g.radarMood) ~= "table" then g.radarMood = {} end
+	return g.radarMood
+end
+local function moodOf(guid, make)
+	if not isPlayerGUID(guid) then return nil end
+	local store = moodStore()
+	local m = store[guid]
+	if not m and make then
+		local count, oldest, oldestAt = 0, nil, nil
+		for g, r in pairs(store) do
+			count = count + 1
+			if not oldestAt or (r.t or 0) < oldestAt then oldest, oldestAt = g, r.t or 0 end
+		end
+		if count >= radar.MOOD_MAX and oldest then store[oldest] = nil end
+		m = { e = 0, g = 0, p = 0 }
+		store[guid] = m
+	end
+	if m and make then m.t = time() end
+	return m
+end
+radar.moodOf = moodOf
+
+-- "hostile", "peaceful" or nil (and the tally it comes from)
+function radar.mood(e)
+	if not e or cfg().mood == false then return nil end
+	local m = e.mood or moodOf(e.guid) -- (samples carry their own)
+	if not m then return nil end
+	local engaged, ganked, passed = tonumber(m.e) or 0, tonumber(m.g) or 0, tonumber(m.p) or 0
+	if engaged + 2 * ganked >= radar.HOSTILE_AT then return "hostile", m end
+	local killedMe = 0
+	if not e.mood and ns.kos and ns.kos.score then local _, d = ns.kos.score(e.guid) killedMe = d or 0 end
+	if passed >= radar.PEACEFUL_AT and engaged == 0 and ganked == 0 and killedMe == 0 then return "peaceful", m end
+	return nil, m
+end
+radar.MOOD_TEXT = { hostile = "|cffff8a3dHostile|r", peaceful = "|cff7fd18bPeaceful|r" }
+
+-- One line for the tooltip: "Engaged you 2x, ganked you 1x, passed you by 5x"
+function radar.moodLine(e)
+	local _, m = radar.mood(e)
+	if not m then return nil end
+	local parts = {}
+	if (m.e or 0) > 0 then parts[#parts + 1] = "engaged you " .. m.e .. "x" end
+	if (m.g or 0) > 0 then parts[#parts + 1] = "ganked you " .. m.g .. "x" end
+	if (m.p or 0) > 0 then parts[#parts + 1] = "passed you by " .. m.p .. "x" end
+	if #parts == 0 then return nil end
+	local line = table.concat(parts, ", ")
+	return line:sub(1, 1):upper() .. line:sub(2)
+end
+
+-- In a fight: who's turned on us? (each player once per fight)
+local engagedNow = {}
+local function lookForEngage(unit)
+	local ok, guid, onMe = pcall(function()
+		if not UnitExists(unit) or not UnitIsPlayer(unit) or not UnitCanAttack("player", unit) then return nil end
+		return UnitGUID(unit), UnitIsUnit(unit .. "target", "player")
+	end)
+	if not ok or isSecret(guid) or isSecret(onMe) or not isPlayerGUID(guid) then return end
+	local mine = UnitGUID("target")
+	if isSecret(mine) then mine = nil end
+	local e = seen[guid]
+	if e and (onMe or mine == guid) then e.fought = true end -- (fighting: not passing by)
+	if onMe and mine ~= guid and not engagedNow[guid] then
+		engagedNow[guid] = true
+		local m = moodOf(guid, true)
+		m.e = (m.e or 0) + 1
+		if e then e.fought = true end
+	end
+end
+function radar.checkEngaged()
+	if not radar.on() or not radar.here() then return end
+	for unit in pairs(plates) do lookForEngage(unit) end
+	lookForEngage("target")
+	lookForEngage("mouseover")
+end
+radar.lookForEngage = lookForEngage
+function radar.combatStarted()
+	wipe(engagedNow)
+	radar.checkEngaged()
+	C_Timer.After(0.5, radar.checkEngaged)
+	C_Timer.After(1.5, radar.checkEngaged)
+end
+
+-- A player killed us (SpicyKillStreaks.lua): a gank counts against them
+function radar.onDeath(guid, ganked)
+	if not ganked or not radar.on() or not radar.here() then return end
+	local m = moodOf(guid, true)
+	if m then m.g = (m.g or 0) + 1 end
+end
+
 -- Fill a list's rows (the real list, or a preview's)
 local function fillRows(f, rows, now)
 	local shown = math.min(#rows, radar.ROWS)
@@ -485,7 +591,11 @@ local function fillRows(f, rows, now)
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
-			if e.tag then info = (e.tag == "KOS" and "|cffff5544KOS|r " or "|cffff5544WAR|r ") .. info end
+			if e.tag then info = (e.tag == "KOS" and "|cffff5544KOS|r " or "|cffff5544WAR|r ") .. info
+			else
+				local mood = radar.mood(e)
+				if mood then info = radar.MOOD_TEXT[mood] .. " " .. info end
+			end
 			row.info:SetText(info .. "  |cff9a8f86" .. ago(age) .. "|r")
 			row.info:SetTextColor(0.85, 0.82, 0.78)
 			row:SetAlpha(e.onPlate and 1 or math.max(0.4, 1 - age / radar.KEEP * 0.6))
@@ -545,6 +655,7 @@ function radar.notice(unit)
 	e.tag = tagOf(guid, e.name, e.guild)
 	if type(unit) == "string" and unit:match("^nameplate%d+$") then
 		plates[unit] = guid
+		if not e.onPlate then e.since, e.fought = now, false end -- (a new visit)
 		e.onPlate = true
 	end
 	if cfg().alert and not e.tag and not friendlyPick(guid, e.name) and (not e.alerted or now - e.alerted >= radar.EVERY) then
@@ -563,13 +674,22 @@ local function plateGone(unit)
 	e.last = GetTime()
 	e.onPlate = false
 	for _, g in pairs(plates) do if g == guid then e.onPlate = true end end
+	-- gone again after a while without a fight: they passed us by
+	if not e.onPlate and e.since and not e.sample and not e.fought and e.last - e.since >= radar.PASS_MIN
+		and radar.on() and radar.here() then
+		local m = moodOf(guid, true)
+		if m and (not m.pt or time() - m.pt >= radar.PASS_EVERY) then
+			m.p, m.pt = (m.p or 0) + 1, time()
+		end
+	end
+	e.since = nil
 end
 
 -- Samples, for the settings page and the preview
 radar.SAMPLES = {
-	{ name = "Gorrak", class = "WARRIOR", level = 60, guild = "Bad Company", score = { 3, 1 } },
+	{ name = "Gorrak", class = "WARRIOR", level = 60, guild = "Bad Company", score = { 3, 1 }, mood = { e = 3, g = 1, p = 0 } },
 	{ name = "Shadowfen", class = "ROGUE", level = 58, score = { 1, 4 } },
-	{ name = "Zul'mara", class = "PRIEST", level = 60, guild = "Bad Company" },
+	{ name = "Zul'mara", class = "PRIEST", level = 60, guild = "Bad Company", mood = { e = 0, g = 0, p = 6 } },
 	{ name = "Thrallson", class = "SHAMAN", level = 57, guild = "Iron Horde" },
 }
 function radar.sample()
@@ -583,7 +703,7 @@ function radar.sampleList()
 	local now = GetTime()
 	for i, s in ipairs(radar.SAMPLES) do
 		local guid = "Player-0-SAMPLE" .. i
-		seen[guid] = { guid = guid, name = s.name, class = s.class, level = s.level, guild = s.guild, score = s.score,
+		seen[guid] = { guid = guid, name = s.name, class = s.class, level = s.level, guild = s.guild, score = s.score, mood = s.mood,
 			first = now, last = now - (i - 1) * 14, onPlate = i == 1, sample = true }
 	end
 	seen["Player-0-SAMPLE2"].tag = "KOS"
@@ -817,7 +937,7 @@ function radar.buildPreview(stage, look)
 		a:Show()
 		-- the list: this one at the top, now
 		for i = #listed, 1, -1 do if listed[i].name == e.name then table.remove(listed, i) end end
-		table.insert(listed, 1, { name = e.name, class = e.class, level = e.level, score = e.score, last = clock, onPlate = true })
+		table.insert(listed, 1, { name = e.name, class = e.class, level = e.level, score = e.score, mood = e.mood, last = clock, onPlate = true })
 		for i = 2, #listed do listed[i].onPlate = false end
 		while #listed > 4 do table.remove(listed) end
 		if pv.sound and pv.sound ~= "none" and pv.heard then radar.play(pv.sound, true) end
@@ -855,7 +975,8 @@ end
 -- ---------------------------------------------------------------------------------------------
 local watch = CreateFrame("Frame")
 for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
-	"UPDATE_MOUSEOVER_UNIT", "UNIT_TARGET", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING" }) do
+	"UPDATE_MOUSEOVER_UNIT", "UNIT_TARGET", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING",
+	"PLAYER_REGEN_DISABLED" }) do
 	pcall(watch.RegisterEvent, watch, event)
 end
 watch:SetScript("OnEvent", function(_, event, unit)
@@ -872,6 +993,13 @@ watch:SetScript("OnEvent", function(_, event, unit)
 	elseif event == "UNIT_TARGET" then
 		-- (a groupmate's new target: they can see further than we can)
 		if usable(unit) and (unit:match("^party%d+$") or unit:match("^raid%d+$")) then pcall(radar.notice, unit .. "target") end
+		-- an enemy player turning on us mid-fight
+		if usable(unit) and unit:match("^nameplate%d+$") and plates[unit] and InCombatLockdown and InCombatLockdown()
+			and radar.on() and radar.here() then
+			lookForEngage(unit)
+		end
+	elseif event == "PLAYER_REGEN_DISABLED" then
+		pcall(radar.combatStarted)
 	else
 		-- a new zone, or resting changed: nameplates start afresh, and the list follows where we are
 		if event ~= "PLAYER_UPDATE_RESTING" then wipe(plates) end

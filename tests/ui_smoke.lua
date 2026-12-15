@@ -3500,6 +3500,86 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   R.unlock(true); assert(R.alertFrame().__shown and R.alertFrame().takesMouse, "Move doesn't let the alert be dragged")
   R.unlock(false)
   R.clearSamples(); R.forget()
+  -- Hostile and Peaceful: how they've behaved around us
+  do
+    local g = ns.core.db().global
+    local savedMood, savedIsUnit, savedLock = g.radarMood, rawget(_G, "UnitIsUnit"), InCombatLockdown
+    g.radarMood = {}
+    local targets = {} -- unit -> what it targets
+    UnitIsUnit = function(a, b)
+      local base = a:match("^(.-)target$")
+      return base and targets[base] == b or a == b
+    end
+    local foe = { guid = "Player-1-0950", name = "Brute", class = "WARRIOR", flagged = true }
+    units.nameplate5 = foe
+    fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
+    -- a fight starts while they target us and we don't target them: engaged once, however often we look
+    targets.nameplate5 = "player"
+    fire("PLAYER_REGEN_DISABLED"); runTimers(); R.checkEngaged()
+    assert(R.moodOf(foe.guid).e == 1, "engaged once per fight: " .. tostring(R.moodOf(foe.guid).e))
+    assert(R.mood(R.seen[foe.guid]) == nil, "hostile after one fight")
+    -- a fight we started (we target them): not counted
+    units.target = foe
+    fire("PLAYER_REGEN_DISABLED"); runTimers()
+    assert(R.moodOf(foe.guid).e == 1, "a fight we started counted against them")
+    units.target = nil
+    -- mid-fight they turn on us: counted
+    InCombatLockdown = function() return true end
+    fire("PLAYER_REGEN_DISABLED"); targets.nameplate5 = nil; runTimers()
+    targets.nameplate5 = "player"
+    fire("UNIT_TARGET", "nameplate5")
+    InCombatLockdown = savedLock
+    assert(R.moodOf(foe.guid).e == 2 and R.mood(R.seen[foe.guid]) == "hostile", "turning on us mid-fight didn't make them hostile")
+    P.radar.list = true
+    R.refreshList()
+    local list = R.listFrame()
+    local found
+    for _, row in ipairs(list.rows) do if row.entry and row.entry.guid == foe.guid then found = row end end
+    assert(found and tostring(found.info.__text):find("Hostile", 1, true), "no Hostile tag on the list")
+    found.__scripts.OnEnter(found)
+    assert(R.moodLine(R.seen[foe.guid]) == "Engaged you 2x", "the tooltip line: " .. tostring(R.moodLine(R.seen[foe.guid])))
+    -- the alert says so too
+    R.seen[foe.guid].alerted = nil
+    alert:Hide()
+    R.showAlert(R.seen[foe.guid], true)
+    assert(tostring(alert.tag.__text):find("hostile", 1, true), "the alert doesn't say hostile: " .. tostring(alert.tag.__text))
+    -- switched off: no tags
+    P.radar.mood = false
+    assert(R.mood(R.seen[foe.guid]) == nil, "tags while switched off")
+    P.radar.mood = true
+    -- a gank alone makes them hostile
+    R.onDeath("Player-1-0951", true)
+    assert(R.mood({ guid = "Player-1-0951" }) == "hostile", "a gank didn't count")
+    -- passing by: on a nameplate a while, no fight, gone
+    local calm = { guid = "Player-1-0960", name = "Calm", class = "ROGUE", flagged = true }
+    units.nameplate6 = calm
+    targets.nameplate6 = nil
+    local function visit(seconds)
+      fire("NAME_PLATE_UNIT_ADDED", "nameplate6")
+      clock = clock + seconds
+      fire("NAME_PLATE_UNIT_REMOVED", "nameplate6")
+    end
+    visit(2)
+    assert(not R.moodOf(calm.guid), "a quick glimpse counted as passing by")
+    visit(10)
+    assert(R.moodOf(calm.guid).p == 1, "passing by wasn't counted")
+    visit(10)
+    assert(R.moodOf(calm.guid).p == 1, "passing by counted twice within 10 minutes")
+    for _ = 1, 4 do R.moodOf(calm.guid).pt = time() - 700 visit(10) end
+    assert(R.moodOf(calm.guid).p == 5 and R.mood(R.seen[calm.guid]) == "peaceful", "five passes didn't make them peaceful")
+    -- a visit with a fight in it doesn't count
+    R.moodOf(calm.guid).pt = time() - 700
+    fire("NAME_PLATE_UNIT_ADDED", "nameplate6")
+    targets.nameplate6 = "player"
+    fire("PLAYER_REGEN_DISABLED"); runTimers()
+    clock = clock + 10
+    fire("NAME_PLATE_UNIT_REMOVED", "nameplate6")
+    local m = R.moodOf(calm.guid)
+    assert(m.p == 5 and m.e == 1 and R.mood(R.seen[calm.guid]) == nil, "a fight still counted as passing by, or they stayed peaceful")
+    units.nameplate5, units.nameplate6 = nil, nil
+    g.radarMood, UnitIsUnit = savedMood, savedIsUnit
+    R.forget()
+  end
   P.radar.list = false
   UnitExists, UnitIsPlayer, UnitCanAttack, UnitClass, UnitGUID, GetUnitName, UnitLevel, GetGuildInfo,
     UnitIsPVP, IsInInstance, GetTime, PlaySound, RAID_CLASS_COLORS, IsResting = unpack(saved, 1, 14)

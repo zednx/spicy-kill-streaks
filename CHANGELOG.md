@@ -2,6 +2,7 @@
 
 ## v2.10.0
 
+- **Enemy radar: Hostile and Peaceful.** The radar remembers how each enemy player behaves around you: when they turn on you (you drop into combat, or they switch to you mid-fight, while they target you and you weren't targeting them), when they gank you, and when they pass you by (on your screen a while, no fight; at most once every 10 minutes). Engage you twice, or gank you once, and they show as **Hostile**; pass you by five times without ever engaging or killing you and they show as **Peaceful**, on the alert and the Nearby list. Hover a Nearby row for the tally. It's a best guess from your own encounters (WoW Forever gives addons no combat log); switch it off under Enemy radar > Settings.
 - **Enemy radar:** the Nearby list shows your score against each player you've fought, after their name: your kills and deaths against them (green when you're ahead, red when they are).
 
 ## v2.9.0

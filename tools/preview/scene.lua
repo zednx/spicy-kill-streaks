@@ -148,8 +148,16 @@ function PREVIEW.run(env)
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
 			PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070dd" } }
 		local R = ns.radar
+		-- (the chat window where WoW puts it: the alert sits above it, where Kudos cards start)
+		local chat = rawget(_G, "ChatFrame1") or CreateFrame("Frame", "ChatFrame1", UIParent)
+		ChatFrame1 = chat
+		chat:ClearAllPoints()
+		chat:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 32, 95)
+		chat:SetSize(430, 120)
+		chat.GetTop = function() return 215 end
 		R.sampleList()
 		local f = R.showAlert(R.SAMPLES[1], true)
+		R.resetPlaces()
 		f.age = 1
 		f:SetAlpha(1)
 		f:SetScript("OnUpdate", nil)

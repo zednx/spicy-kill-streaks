@@ -194,6 +194,7 @@ local defaults = {
 			list = false,       -- the Nearby list
 			resting = false,    -- in cities and inns too
 			mineflagged = false, -- only while we're flagged for PvP ourselves
+			mood = true,        -- Hostile / Peaceful tags, from how they've behaved around us (db.global.radarMood)
 			-- ax, ay / lx, ly: where the alert and the list sit once moved
 		},
 		-- At War (War.lua): guild wars, Scoville reputation and sighting alerts
@@ -2036,6 +2037,7 @@ local function registerDeath(killer, isDuel, killerGUID)
 	-- Killed by a player: the KOS tally, nemeses and "Add to KOS?" (Kos.lua)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and SPECIAL.ns.kos then
 		pcall(SPECIAL.ns.kos.onDeath, killer, killerGUID, Levels.of(killer))
+		if SPECIAL.ns.radar then pcall(SPECIAL.ns.radar.onDeath, killerGUID, gankedBy and true or false) end
 	end
 	-- Killed by a player: offer to ask friends for help (Aid.lua; not from battlegrounds or arenas)
 	if not isDuel and killer ~= SPECIAL.UNKNOWN_KILLER and usableString(killerGUID) and strsub(killerGUID, 1, 7) == "Player-"

@@ -6,8 +6,9 @@ local _, ns = ...
 ns.patchNotes = {
 	{
 		version = "2.10.0", date = "2026-12-16",
-		summary = "Your score against the players on the Enemy radar's Nearby list.",
+		summary = "Enemy radar: Hostile and Peaceful players, and your score against them.",
 		new = {
+			{ "Enemy radar", "Players who keep engaging or ganking you show as Hostile, ones who leave you be as Peaceful" },
 			{ "Enemy radar", "The Nearby list shows your kills and deaths against each player you've fought" },
 		},
 	},
