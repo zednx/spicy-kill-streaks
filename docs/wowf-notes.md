@@ -41,6 +41,8 @@ When unsure, add a `/<addon> debug` log line and ask the user to try it in game.
 ### Other signals
 
 - **Enemy health is secret in combat**, so "finish him" / low-health warnings mostly can't work.
+- **In battlegrounds, our group's health is secret too** (verified 2.13.0 heal probe): `UnitHealth` / `UnitHealthMax` / `UnitGetTotalAbsorbs` on `raidN` and even on `"player"` come back secret in combat, and `UnitGetIncomingHeals` is secret or nil. Every group `UNIT_HEALTH` event had hidden health. So no heal "saves" from health in battlegrounds.
+- **Our casts are readable in battlegrounds:** `UNIT_SPELLCAST_SUCCEEDED` for `"player"` gives a readable spell ID (and `C_Spell.GetSpellName`), and `UnitName("target")` is readable. But the target isn't the heal's recipient: a heal cast with an enemy targeted lands on us.
 - **Our own death:** `PLAYER_DEAD`, with the killer taken from the **Death Recap** (the entry with `overkill >= 0`). No killer in the recap almost always means falling, drowning or lava.
 - **Duels:** the system chat lines "X has defeated Y in a duel" / "Y has fled".
 - **Levels:** battlegrounds bracket them, so level-based logic (ganks, grey kills) only works outside them. "Grey" uses the game's own rule (no honor or XP).
