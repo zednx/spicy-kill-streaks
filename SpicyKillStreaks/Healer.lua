@@ -1,0 +1,270 @@
+-- Spicy Kill Streaks: rewards for healers.
+-- The combat log is blocked, so the addon can't see heals land. For now:
+--  * At the end of a battleground, the final scoreboard's healing: our share of our team's, our
+--    place on the team, "TOP HEALER!" when we healed the most (profile.dohealer), and records.
+--  * A probe for the debug log (/sks debug): what the game lets us read for healing in combat
+--    (our casts, our group's health, incoming heals, absorbs) and the "saves" it would count, to
+--    find out in game which healer ideas can work.
+-- Talks to SpicyKillStreaks.lua through ns.core.
+local _, ns = ...
+
+local healer = {}
+ns.healer = healer
+
+local function core() return ns.core end
+local function S() return ns.core.special end
+local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
+local function readable(v) return type(v) == "number" and not isSecret(v) end
+local function shown(v) return isSecret(v) and "<secret>" or tostring(v) end
+local function log(...)
+	local c = ns.core
+	if not (c and c.isDebugOn and c.isDebugOn()) then return end
+	local parts = {}
+	for i = 1, select("#", ...) do parts[i] = shown((select(i, ...))) end
+	c.debugLog.add(table.concat(parts, " "))
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The end of a match: our healing on the final scoreboard
+-- ---------------------------------------------------------------------------------------------
+healer.MIN_TEAM = 3      -- players on our team for a place to mean something (not 2v2)
+healer.MIN_SHARE = 0.20  -- of the team's healing, for TOP HEALER (a team with no healers doesn't crown a warrior)
+
+-- Our healing against our team's, from the scoreboard rows: { mine, team, share, rank, of } or nil
+-- when it can't be read (hidden values, no row of ours, no healing)
+function healer.fromRows(rows, isMe)
+	local mine, faction
+	for _, info in ipairs(rows) do
+		if type(info) == "table" and type(info.name) == "string" and not isSecret(info.name) and isMe(info.name) then
+			mine, faction = info.healingDone, info.faction
+		end
+	end
+	if not readable(mine) or not readable(faction) or mine <= 0 then return nil end
+	local team, of, rank = 0, 0, 1
+	for _, info in ipairs(rows) do
+		if type(info) == "table" and readable(info.faction) and info.faction == faction then
+			local h = info.healingDone
+			if not readable(h) then return nil end
+			team, of = team + h, of + 1
+			if h > mine then rank = rank + 1 end
+		end
+	end
+	if team <= 0 then return nil end
+	return { mine = mine, team = team, share = mine / team, rank = rank, of = of }
+end
+
+function healer.scoreRows()
+	local rows = {}
+	local okN, count = pcall(GetNumBattlefieldScores)
+	if not (okN and readable(count) and C_PvP and C_PvP.GetScoreInfo) then return rows end
+	for i = 1, count do
+		local ok, info = pcall(C_PvP.GetScoreInfo, i)
+		if ok and type(info) == "table" then rows[#rows + 1] = info end
+	end
+	return rows
+end
+
+-- Is this TOP HEALER?
+function healer.isTop(heal)
+	return heal ~= nil and heal.rank == 1 and heal.of >= healer.MIN_TEAM and heal.share >= healer.MIN_SHARE
+end
+
+-- The match card's line: "38% of your team's (1st of 10)"
+function healer.shareText(heal)
+	local n = heal.rank
+	local suffix = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
+	return string.format("%d%% of your team's (%d%s of %d)", math.floor(heal.share * 100 + 0.5), n, suffix, heal.of)
+end
+
+-- From SPECIAL.matchEnd, after the scoreboard was read; before the card shows
+function healer.onMatch(match, rows)
+	local heal = healer.fromRows(rows or healer.scoreRows(), S().isMe)
+	match.heal = heal
+	if not heal then
+		log("healer: no readable healing on the scoreboard for us and our team")
+		return
+	end
+	log("healer: healed", heal.mine, "of the team's", heal.team, string.format("(%.0f%%)", heal.share * 100),
+		"- place", heal.rank, "of", heal.of)
+	local top = healer.isTop(heal)
+	S().feat("heal", { amount = heal.mine, share = heal.share, top = top })
+	if not top or not core().db().profile.dohealer then return end
+	local p = core().db().profile
+	if p.doscreen then core().showText("TOP HEALER!", "rank", 5) end
+	if ns.stingers then pcall(ns.stingers.play, p.assistset, 5) end
+	core().celebrate("other")
+	core().chat("Top healer: " .. healer.shareText(heal) .. ".")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The probe (only with /sks debug on): what can be read for healing, in game
+-- ---------------------------------------------------------------------------------------------
+healer.SAVE_LOW, healer.SAVE_BACK, healer.SAVE_WITHIN = 0.20, 0.50, 6 -- a "save": under 20%, back over 50% within 6 s
+
+local probe = { units = {}, casts = 0, lastHeal = nil }
+healer.probe = probe
+local f = CreateFrame("Frame")
+
+-- The group's units (not us), at most 5 of them
+function healer.groupUnits()
+	local out = {}
+	local okR, raid = pcall(IsInRaid)
+	local n = 0
+	if okR and raid then
+		for i = 1, 40 do
+			local u = "raid" .. i
+			local okE, exists = pcall(UnitExists, u)
+			local okP, me = pcall(UnitIsUnit, u, "player")
+			if okE and exists == true and not (okP and me == true) then
+				out[#out + 1] = u
+				n = n + 1
+				if n >= 5 then break end
+			end
+		end
+	else
+		for i = 1, 4 do
+			local u = "party" .. i
+			local okE, exists = pcall(UnitExists, u)
+			if okE and exists == true then out[#out + 1] = u end
+		end
+	end
+	return out
+end
+
+-- One unit: health, max, incoming heals, absorbs; and whether each could be read
+function healer.read(unit)
+	local function get(fn, ...)
+		if type(fn) ~= "function" then return nil, "missing" end
+		local ok, v = pcall(fn, ...)
+		if not ok then return nil, "error" end
+		if v == nil then return nil, "nil" end
+		if isSecret(v) then return nil, "secret" end
+		return v, "ok"
+	end
+	local r = {}
+	r.hp, r.hpState = get(UnitHealth, unit)
+	r.max, r.maxState = get(UnitHealthMax, unit)
+	r.inc, r.incState = get(UnitGetIncomingHeals, unit)
+	r.abs, r.absState = get(UnitGetTotalAbsorbs, unit)
+	if readable(r.hp) and readable(r.max) and r.max > 0 then r.pct = r.hp / r.max end
+	return r
+end
+
+local function where()
+	local ok, inInstance, kind = pcall(IsInInstance)
+	if not ok then return "?" end
+	return inInstance and tostring(kind) or "world"
+end
+
+-- A snapshot of everyone in the group: logged at the start of a fight, then only when what can be
+-- read changes; with a tally at the end
+function healer.sample(force)
+	local units = healer.groupUnits()
+	local now = GetTime()
+	for _, unit in ipairs(units) do
+		local r = healer.read(unit)
+		local state = r.hpState .. "/" .. r.maxState .. "/" .. r.incState .. "/" .. r.absState
+		local u = probe.units[unit] or {}
+		probe.units[unit] = u
+		u.samples, u.readable = (u.samples or 0) + 1, (u.readable or 0) + (r.pct and 1 or 0)
+		if force or u.state ~= state then
+			log("heal probe:", where(), unit, "health", r.hpState, "max", r.maxState, "incoming", r.incState,
+				"absorbs", r.absState, r.pct and string.format("(%.0f%%)", r.pct * 100) or "")
+			u.state = state
+		end
+		-- A save, as it would be counted
+		if r.pct then
+			local okD, dead = pcall(UnitIsDeadOrGhost, unit)
+			dead = okD and dead == true
+			if dead then
+				if u.lowAt then log("heal probe:", unit, "died after dropping low: no save") end
+				u.lowAt = nil
+			elseif r.pct < healer.SAVE_LOW then
+				if not u.lowAt then u.lowAt, u.lowPct = now, r.pct end
+				u.lowPct = math.min(u.lowPct or r.pct, r.pct)
+			elseif u.lowAt and r.pct >= healer.SAVE_BACK then
+				local took = now - u.lowAt
+				local heal = probe.lastHeal
+				if took <= healer.SAVE_WITHIN then
+					log("heal probe: would be a SAVE:", unit, string.format("from %.0f%% to %.0f%% in %.1f s;", u.lowPct * 100, r.pct * 100, took),
+						heal and string.format("our last cast %.1f s before (%s on %s)", now - heal.at, heal.spell, heal.target) or "no cast of ours")
+				end
+				u.lowAt = nil
+			elseif u.lowAt and now - u.lowAt > healer.SAVE_WITHIN then
+				u.lowAt = nil
+			end
+		end
+	end
+	if #units == 0 and force then log("heal probe:", where(), "no group: nothing to read (join a party or a battleground)") end
+end
+
+function healer.startProbe()
+	if not (core() and core().isDebugOn()) then return end
+	probe.units, probe.casts, probe.events, probe.secretEvents = {}, 0, 0, 0
+	local okP, myHp = pcall(UnitHealth, "player")
+	log("heal probe: fight started in", where(), "- our own health", okP and shown(myHp) or "error")
+	healer.sample(true)
+	if probe.ticker then probe.ticker:Cancel() end
+	pcall(f.RegisterEvent, f, "UNIT_HEALTH") -- (only while probing: it fires for every nameplate)
+	probe.ticker = C_Timer.NewTicker(0.5, function() healer.sample(false) end)
+end
+
+function healer.stopProbe()
+	if probe.ticker then probe.ticker:Cancel() probe.ticker = nil end
+	pcall(f.UnregisterEvent, f, "UNIT_HEALTH")
+	if not (core() and core().isDebugOn()) then return end
+	for unit, u in pairs(probe.units) do
+		log("heal probe: fight over:", unit, "readable in", u.readable or 0, "of", u.samples or 0, "samples")
+	end
+	log("heal probe: our casts", probe.casts, "- group UNIT_HEALTH events", probe.events or 0,
+		"(" .. (probe.secretEvents or 0) .. " with hidden health)")
+end
+
+-- Our casts: the spell, and whether its target can be read
+function healer.onCast(unit, _, spellID)
+	if unit ~= "player" or not core().isDebugOn() then return end
+	local spell = "?"
+	if readable(spellID) then
+		local ok, name = pcall(function() return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID) end)
+		spell = (ok and type(name) == "string" and not isSecret(name)) and name or tostring(spellID)
+	end
+	local okT, target = pcall(UnitName, "target")
+	local okF, friend = pcall(UnitIsFriend, "player", "target")
+	local tname = okT and target ~= nil and shown(target) or "none"
+	probe.casts = (probe.casts or 0) + 1
+	probe.lastHeal = { at = GetTime(), spell = spell, target = tname }
+	if InCombatLockdown() then
+		log("heal probe: cast", spell, "(id " .. shown(spellID) .. ") on", tname, okF and friend == true and "(friendly)" or "")
+	end
+end
+
+-- UNIT_HEALTH for our group: does it come, and is the health readable?
+function healer.onHealth(unit)
+	if not probe.ticker or type(unit) ~= "string" or isSecret(unit) then return end
+	if not (unit:match("^party%d") or unit:match("^raid%d")) then return end
+	probe.events = (probe.events or 0) + 1
+	local ok, hp = pcall(UnitHealth, unit)
+	if not ok or isSecret(hp) then probe.secretEvents = (probe.secretEvents or 0) + 1 end
+end
+
+-- /sks healprobe: a snapshot now (in or out of combat)
+function healer.snapshot()
+	log("heal probe: snapshot in", where(), "- in combat:", InCombatLockdown() and "yes" or "no")
+	healer.sample(true)
+end
+
+f:RegisterEvent("PLAYER_REGEN_DISABLED")
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
+pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+f:SetScript("OnEvent", function(_, event, ...)
+	if not (ns.core and ns.core.db and ns.core.db()) then return end
+	if event == "PLAYER_REGEN_DISABLED" then
+		healer.startProbe()
+	elseif event == "PLAYER_REGEN_ENABLED" then
+		healer.stopProbe()
+	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		pcall(healer.onCast, ...)
+	elseif event == "UNIT_HEALTH" then
+		pcall(healer.onHealth, ...)
+	end
+end)

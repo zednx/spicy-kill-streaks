@@ -1088,7 +1088,7 @@ BUNDLES.callouts = {
 	-- which had nothing to do when clicked)
 	options = { { "classic", "The basics" }, { "all", "All the spice" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary" }, -- (not assists: off until turned on, with their own switches)
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "dohealer" }, -- (not assists: off until turned on, with their own switches)
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
 		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, flag sounds and the match summary.",
@@ -1534,6 +1534,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
 	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
+	c:more(ptoggle("dohealer", "Top healer", "\"TOP HEALER!\" when you healed the most on your team"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
@@ -2545,6 +2546,15 @@ sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-
 	c:add(recordRow("Most kudos on one kill", nil, v("kudosOne") > 0 and ("+" .. v("kudosOne")) or "-",
 		r.kudosOne and r.kudosOne.deed or "", COLORS.gold), 1)
 	c:add(recordRow("Friends avenged", nil, dash(v("avenged")), "Request help"), 1)
+	local healed = v("healMatch")
+	if healed > 0 then
+		local fn = AbbreviateNumbers or AbbreviateLargeNumbers
+		local ok, short = false, nil
+		if fn then ok, short = pcall(fn, healed) end
+		c:add(recordRow("Most healing in a match", "from the final scoreboard", (ok and short) or tostring(healed),
+			place("healMatch"), { 0.4, 1, 0.5 }), 1)
+		c:add(recordRow("Top healer", "matches you healed the most", dash(v("topHealer")), "battlegrounds", { 0.4, 1, 0.5 }), 1)
+	end
 	c:add(recordRow("Longest death streak", "the one you'd rather forget", dash(v("deathStreak")), when(r.deathStreak and r.deathStreak.at),
 		COLORS.muted), 1)
 	cards[#cards + 1] = c
@@ -3036,7 +3046,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 28, 30, 22
 -- Classic switches the newer extras off; Modern puts them back to their defaults.
 local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
-	{ nil, "doflagsounds" }, { nil, "dobgsummary" },
+	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" },
 	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
@@ -5470,6 +5480,9 @@ function ui.matchSummary(match)
 	elseif row.honorableKills ~= nil then board[#board + 1] = { "Honorable kills", row.honorableKills } end
 	if row.damageDone ~= nil then board[#board + 1] = { "Damage done", row.damageDone, short = true } end
 	if row.healingDone ~= nil then board[#board + 1] = { "Healing done", row.healingDone, short = true } end
+	-- our share of the team's healing (Healer.lua), when the scoreboard let us read it
+	local heal = match.heal
+	local healTop = ns.healer and heal and ns.healer.isTop(heal)
 	for _, stat in ipairs(type(row.stats) == "table" and row.stats or {}) do
 		-- (a readable 0 is left off, as the scoreboard leaves it blank)
 		local v = type(stat) == "table" and stat.pvpStatValue
@@ -5490,6 +5503,9 @@ function ui.matchSummary(match)
 	if victim and v >= 2 then moments[#moments + 1] = { "Your favourite target", who(victim, v) } end
 	local killer, k = S().topOf(match.killers)
 	if killer and k >= 2 then moments[#moments + 1] = { "Your nemesis", who(killer, k) } end
+	if heal and ns.healer then
+		moments[#moments + 1] = { healTop and "Top healer" or "Your healing", ns.healer.shareText(heal), healTop and COLORS.gold or nil }
+	end
 	if (match.longestLife or 0) >= 60 then moments[#moments + 1] = { "Longest life", clockText(match.longestLife) } end
 	local teams = match.teams or {}
 	if match.faction and teams[0] and teams[1] then

@@ -103,6 +103,16 @@ function records.on(name, data)
 	elseif name == "death" then
 		best(r, "deathStreak", data.streak or 0)
 		tally(r.killers, data.killer)
+	elseif name == "heal" then
+		-- (a match's healing, from the final scoreboard: Healer.lua)
+		if type(data.amount) == "number" then
+			local beat, before = best(r, "healMatch", math.floor(data.amount))
+			if beat and before > 0 then
+				r.fresh.healMatch = true
+				core().chat("New record: most healing in a match.")
+			end
+		end
+		if data.top then count(r, "topHealer") end
 	elseif name == "kudosGot" then
 		best(r, "kudosOne", data.count or 0, { deed = data.deed })
 	end

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.13.0
+
+- **Top healer.** At the end of a battleground, the final scoreboard's healing is compared with your team's: heal the most (and at least a fifth of the team's healing, on a team of 3 or more) and you get a **TOP HEALER!** callout. The match card shows your share and place ("38% of your team's (1st of 10)"). Switch: Callouts > Battlegrounds > Top healer.
+- **Records:** most healing in a match, and how many matches you were top healer.
+- **For testing:** with `/sks debug` on, a healing probe writes to the debug log in every fight: whether your group's health, incoming heals and absorbs can be read, your casts, and the "saves" it would count (a teammate under 20% back over 50% within 6 seconds). `/sks healprobe` takes a snapshot.
+
 ## v2.12.0
 
 - **Emote in combat.** WoW doesn't let addons emote in combat, but it does let a key or a click on a macro button do it, so there are two new ways to use your emote buttons mid-fight:

@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.12.0"
+local VERSION = "2.13.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -90,6 +90,7 @@ local defaults = {
 		dogank = true,           -- shame instead of a callout for killing a grey-level player (SPECIAL.greyLevel)
 		doganked = true,         -- "got ganked by" when a player 10+ levels above you kills you
 		dopve = false,
+		dohealer = true,         -- "TOP HEALER!" when we healed the most on our team (from the final scoreboard)
 		dobgsummary = true,      -- at the end of a battleground or arena: our killing blows and best streak, to share or not
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
 		doflagsounds = true,     -- announcer lines for flags taken, dropped, returned and captured
@@ -4714,6 +4715,7 @@ function SPECIAL.sampleMatch()
 		multi = 2, multiText = MULTI_TEXTS[2], result = "win", faction = 1, score1 = 3, score2 = 1, gameTime = 872,
 		victims = { Shadowstep = 3, Brightmane = 1 }, killers = { Grumbletusk = 2 }, longestLife = 250,
 		classes = { Shadowstep = "ROGUE", Grumbletusk = "WARRIOR" }, teams = { [0] = 10, [1] = 10 },
+		heal = { mine = 38120, team = 100316, share = 0.38, rank = 1, of = 10 },
 		row = { damageDone = 412880, healingDone = 38120,
 			stats = { { name = "Flag Captures", pvpStatValue = 2 }, { name = "Flag Returns", pvpStatValue = 1 } } } }
 end
@@ -4780,6 +4782,10 @@ function SPECIAL.matchEnd(fromScoreboard)
 		if fromScoreboard then match.scoreKB = SPECIAL.ourScoreKB() end
 		local okRead, err = pcall(SPECIAL.matchRead, match)
 		if not okRead then debugPrint("match read:", tostring(err)) end
+		if SPECIAL.ns.healer then
+			local okHeal, errHeal = pcall(SPECIAL.ns.healer.onMatch, match)
+			if not okHeal then debugPrint("healer:", tostring(errHeal)) end
+		end
 		debugPrint("match over:", match.zone, "- addon counted", match.kills, "killing blows; scoreboard:",
 			match.scoreKB, "- best streak", match.best)
 		SPECIAL.topUpKills(match)
@@ -5625,6 +5631,10 @@ local function initialize()
 		elseif command == "aid" then
 			-- Previews: our "Need help!" card and a friend's request
 			if SPECIAL.ns.aid then SPECIAL.ns.aid.previewOffer(); SPECIAL.ns.aid.previewRequest() end
+		elseif command == "healprobe" then
+			-- What the game lets us read for healing right now (Healer.lua), in the debug log
+			if not debugOn then chat("Turn on /sks debug first: the probe writes to the debug log.")
+			elseif SPECIAL.ns.healer then SPECIAL.ns.healer.snapshot() end
 		elseif command == "summary" then
 			-- A sample end-of-match card (sharing from it posts the sample line)
 			if SPECIAL.ns.ui and SPECIAL.ns.ui.matchSummary then

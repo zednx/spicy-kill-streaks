@@ -5,6 +5,14 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.13.0", date = "2026-12-17",
+		summary = "Healers get their due: TOP HEALER at the end of a battleground.",
+		new = {
+			{ "Battlegrounds", "TOP HEALER! when you healed the most on your team, and your share of its healing on the match card" },
+			{ "Records", "Most healing in a match, and how often you were top healer" },
+		},
+	},
+	{
 		version = "2.12.0", date = "2026-12-17",
 		summary = "Emote in combat: keys for the emote buttons, and a pinned emote bar.",
 		new = {

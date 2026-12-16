@@ -3851,6 +3851,82 @@ step("enemy radar: flagged enemies alert once, quietly; not unflagged, not in ba
   SOUNDKIT = savedKits
   PlaySoundFile = savedFile
 end)
+step("healer: top healer from the final scoreboard, records, the card's line, and the probe", function()
+  local H, core = ns.healer, ns.core
+  assert(H, "no ns.healer")
+  local P = core.db().profile
+  local isMe = function(n) return n == "Tester" end
+  local function row(name, faction, heal) return { name = name, faction = faction, healingDone = heal } end
+  -- our share and place on our team (the other team doesn't count)
+  local rows = { row("Tester", 1, 40000), row("A", 1, 30000), row("B", 1, 20000), row("C", 1, 10000), row("X", 0, 90000) }
+  local h = H.fromRows(rows, isMe)
+  assert(h and h.mine == 40000 and h.team == 100000 and h.rank == 1 and h.of == 4, "wrong share")
+  assert(H.isTop(h) and H.shareText(h) == "40% of your team's (1st of 4)", H.shareText(h))
+  rows[2].healingDone = 50000
+  h = H.fromRows(rows, isMe)
+  assert(h.rank == 2 and not H.isTop(h) and H.shareText(h):find("2nd of 4"), H.shareText(h))
+  -- not for a tiny share (a team with no healers), a 2v2, no healing, or hidden numbers
+  assert(not H.isTop(H.fromRows({ row("Tester", 1, 500), row("A", 1, 400), row("B", 1, 3000) }, isMe)) )
+  assert(not H.isTop(H.fromRows({ row("Tester", 1, 5000), row("A", 1, 400) }, isMe)), "top healer in a 2v2")
+  assert(H.fromRows({ row("Tester", 1, 0), row("A", 1, 400) }, isMe) == nil, "no healing still counted")
+  local savedSecret = issecretvalue
+  issecretvalue = function(v) return v == 30000 end
+  assert(H.fromRows({ row("Tester", 1, 40000), row("A", 1, 30000), row("B", 1, 1) }, isMe) == nil, "a hidden number was used")
+  issecretvalue = savedSecret
+  -- the match's end: the callout, the chat line and the records
+  local said, texts = {}, {}
+  local savedShow, savedChat = core.showText, core.chat
+  core.showText = function(t) texts[#texts + 1] = t end
+  core.chat = function(t) said[#said + 1] = t end
+  P.dohealer, P.doscreen = true, true
+  local match = {}
+  H.onMatch(match, { row("Tester", 1, 40000), row("A", 1, 30000), row("B", 1, 20000), row("C", 1, 10000) })
+  assert(match.heal and texts[#texts] == "TOP HEALER!", "no TOP HEALER callout")
+  assert(said[#said] == "Top healer: 40% of your team's (1st of 4).", tostring(said[#said]))
+  local r = ns.records.mine()
+  assert(r.healMatch and r.healMatch.v == 40000 and r.topHealer and r.topHealer.v >= 1, "not in the records")
+  -- switched off: no callout, still a record
+  P.dohealer = false
+  local n = #texts
+  H.onMatch({}, { row("Tester", 1, 90000), row("A", 1, 30000), row("B", 1, 20000) })
+  assert(#texts == n and r.healMatch.v == 90000, "callout while off, or no record")
+  P.dohealer = true
+  core.showText, core.chat = savedShow, savedChat
+  -- the match card's moment, and the Records page's rows
+  if ns.ui and ns.ui.matchSummary then
+    clearShown()
+    ns.ui.matchSummary(core.special.sampleMatch())
+    local found = false
+    for _, fs in ipairs(FONTSTRINGS) do if type(fs.__text) == "string" and fs.__text:find("38%% of your team's") then found = true end end
+    assert(found, "no healing share on the match card")
+  end
+  -- the probe: our group's health, hidden or not, and a save as it would be counted
+  core.debugLog.setEnabled(true)
+  local saved = { UnitExists, UnitHealth, UnitHealthMax, UnitIsDeadOrGhost, InCombatLockdown, GetTime }
+  local hp, now = 15, 100
+  UnitExists = function(u) return u == "party1" end
+  UnitHealth = function(u) return u == "party1" and hp or 100 end
+  UnitHealthMax = function() return 100 end
+  UnitIsDeadOrGhost = function() return false end
+  GetTime = function() return now end
+  InCombatLockdown = function() return true end
+  fire("PLAYER_REGEN_DISABLED")
+  H.onCast("player", "cast-1", 2061)
+  now, hp = 102, 70
+  H.sample(false)
+  fire("UNIT_HEALTH", "party1")
+  InCombatLockdown = function() return false end
+  fire("PLAYER_REGEN_ENABLED")
+  local text = core.debugLog.text()
+  assert(text:find("heal probe: fight started"), "no probe at the fight's start")
+  assert(text:find("heal probe: world party1 health ok max ok"), "no health line")
+  assert(text:find("would be a SAVE: party1 from 15%% to 70%%"), "no save")
+  assert(text:find("heal probe: our casts 1"), "no tally")
+  SlashCmdList.SPICYKILLSTREAKS("healprobe")
+  assert(core.debugLog.text():find("heal probe: snapshot"), "no snapshot")
+  core.debugLog.setEnabled(false)
+  UnitExists, UnitHealth, UnitHealthMax, UnitIsDeadOrGhost, InCombatLockdown, GetTime = unpack(saved, 1, 6)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
