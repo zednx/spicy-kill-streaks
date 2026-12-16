@@ -1556,7 +1556,7 @@ step("inquisitor pack: Holy Shit and Gank take turns, and its lines show under t
   shown = table.concat(shown, "|")
   PlaySoundFile = oldPSF
   P.soundpack, P.dosound, P.multivoice, P.doscreen = unpack(saved)
-  assert(shown:find("LET THEM BURN!", 1, true) and shown:find("HERESY IS BEING WIPED FROM THIS WORLD!", 1, true), shown)
+  assert(shown:find("LET THEM BURN!", 1, true) and not shown:find("HERESY", 1, true), shown) -- she says the multikills themselves
   assert(holy == "holyshit.ogg holyshit2.ogg holyshit3.ogg holyshit4.ogg holyshit.ogg", holy)
   assert(gank == "gank.ogg gank2.ogg gank3.ogg gank.ogg", gank)
 end)

@@ -11,6 +11,9 @@ ns.patchNotes = {
 			{ "Emotes", "Bind keys to your emote buttons (Keybindings > AddOns > Spicy Kill Streaks): they work in combat too" },
 			{ "Emotes", "Pin the emote bar: always on screen, and its buttons work in combat (Extras > Emote buttons)" },
 		},
+		changed = {
+			{ "Voice", "Inquisitor's multikills say the callouts (Double kill... Holy shit), more frantic as they climb" },
+		},
 	},
 	{
 		version = "2.11.1", date = "2026-12-17",
