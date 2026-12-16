@@ -1950,7 +1950,8 @@ step("emote buttons: a card after a player kill, the picked emotes, a click emot
   local function card()
     for _, r in ipairs(kudos.rows) do if r.emotebar and r:IsShown() then return r end end
   end
-  P.emotebar.enabled, P.emotebar.inpvp, P.emotebar.window = true, false, false
+  P.emotebar.enabled, P.emotebar.inpvp, P.emotebar.window, P.emotebar.pinned = true, false, false, false
+  eb.refresh()
   P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
   kudos.clear()
   -- the defaults: four buttons, Spit Laugh Cry Roar, at the victim (realm left off)
@@ -2050,6 +2051,77 @@ step("emote buttons: a card after a player kill, the picked emotes, a click emot
   pv.buttons[1].__scripts.OnClick(pv.buttons[1])
   assert(#did == before, "the preview emoted")
   kudos.clear()
+  -- keys: hidden secure buttons with plain emote macros; /target only while a kill's card is up
+  IsInInstance = function() return false, "none" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  local keys = eb.keys
+  assert(#keys == 8 and keys[1].__gname == "SpicyKillStreaksEmoteKey1", "no key buttons")
+  assert(rawget(_G, "BINDING_NAME_CLICK SpicyKillStreaksEmoteKey3:LeftButton") == "Emote button 3", "no binding name")
+  assert(eb.slashFor("GOLFCLAP") == "/golfclap", eb.slashFor("GOLFCLAP"))
+  rawset(_G, "EMOTE1_TOKEN", "SPIT"); rawset(_G, "EMOTE1_CMD1", "/crache")
+  assert(eb.macroFor("ROAR", "Bad\n/run x") == "/target Badrun x\n/roar", eb.macroFor("ROAR", "Bad\n/run x"))
+  eb.refresh()
+  assert(keys[1].macro == "/spit" or keys[1].macro == "/crache", tostring(keys[1].macro))
+  assert(keys[5].macro == "", "an empty slot has a macro")
+  kudos.clear(); core.registerKill("Keyed-Realm")
+  assert(keys[2].macro == "/target Keyed-Realm\n/laugh", tostring(keys[2].macro))
+  -- a fight starts: no /target to an old name; a key press closes the card
+  fire("PLAYER_REGEN_DISABLED")
+  assert(keys[2].macro == "/laugh", "the key kept /target in combat: " .. keys[2].macro)
+  InCombatLockdown = function() return true end
+  local savedCVar2 = GetCVarBool
+  GetCVarBool = function() return false end
+  keys[2].__scripts.PostClick(keys[2], "LeftButton", false)
+  assert(not card(), "a key press didn't close the card")
+  InCombatLockdown = function() return false end
+  fire("PLAYER_REGEN_ENABLED"); runTimers()
+  -- the card going (expired or closed) takes /target off
+  kudos.clear(); core.registerKill("Gone")
+  assert(keys[1].macro:find("Gone"))
+  local gone = card(); gone:Hide(); gone.__scripts.OnHide(gone)
+  assert(not keys[1].macro:find("Gone"), "the key kept /target after the card went")
+  -- the card shows the bound keys
+  local savedGBK = GetBindingKey
+  GetBindingKey = function(b) if b == "CLICK SpicyKillStreaksEmoteKey1:LeftButton" then return "SHIFT-1" end end
+  kudos.clear(); core.registerKill("Hint")
+  local t1 = card().buttons[1].text:GetText()
+  assert(t1 and t1:find("S%-1"), "no key on the button: " .. tostring(t1))
+  GetBindingKey = savedGBK
+  -- the pinned bar: always there, secure buttons on it, no card in the stack
+  kudos.clear()
+  P.emotebar.pinned = true
+  eb.refresh()
+  local bar = eb.bar()
+  assert(bar and bar:IsShown() and #bar.buttons == 4 and rawget(_G, "SpicyKillStreaksEmoteBar"):IsShown(), "no pinned bar")
+  local bs = eb.barSecure
+  assert(bs[3]:IsShown() and bs[3].target == bar.buttons[3] and bs[3].macro == "/cry", tostring(bs[3].macro))
+  core.registerKill("Pinned")
+  assert(not card(), "a card with the bar pinned")
+  assert(bar.label:GetText():find("Pinned") and bs[1].macro:find("/target Pinned"), "the bar didn't point at the victim")
+  -- in combat the bar stays and its buttons work (their macros); a click puts it back to idle
+  fire("PLAYER_REGEN_DISABLED")
+  InCombatLockdown = function() return true end
+  assert(bs[1]:IsShown() and not bs[1].macro:find("target"), "the bar's buttons in combat")
+  before = #did
+  bs[1].__scripts.PostClick(bs[1], "LeftButton", false)
+  assert(#did == before, "the bar's click emoted from code too (the macro does it)")
+  assert(bar.label:GetText():find("Emotes"), "the bar didn't go back to idle")
+  -- settings changed in combat: rebuilt after the fight
+  P.emotebar.emotes = { "SPIT", "LAUGH" }
+  eb.refresh()
+  assert(eb.bar() == bar, "rebuilt in combat")
+  InCombatLockdown = function() return false end
+  GetCVarBool = savedCVar2
+  fire("PLAYER_REGEN_ENABLED"); runTimers()
+  assert(eb.bar() ~= bar and #eb.bar().buttons == 2 and not bs[3]:IsShown(), "not rebuilt after the fight")
+  eb.bar().__scripts.OnDragStart(eb.bar()); eb.bar().__scripts.OnDragStop(eb.bar())
+  eb.resetBar()
+  assert(P.emotebar.barPoint == nil)
+  P.emotebar.pinned = false
+  P.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }
+  eb.refresh()
+  assert(not rawget(_G, "SpicyKillStreaksEmoteBar"):IsShown(), "the bar stayed after unpinning")
+  rawset(_G, "EMOTE1_TOKEN", nil); rawset(_G, "EMOTE1_CMD1", nil)
   IsInInstance, InCombatLockdown, C_ChatInfo.PerformEmote = savedIn, savedLock, savedPE
   fire("ZONE_CHANGED_NEW_AREA")
 end)

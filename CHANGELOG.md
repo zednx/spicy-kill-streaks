@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.12.0
+
+- **Emote in combat.** WoW doesn't let addons emote in combat, but it does let a key or a click on a macro button do it, so there are two new ways to use your emote buttons mid-fight:
+  - **Keys:** bind *Emote button 1-8* under Options > Keybindings > AddOns > Spicy Kill Streaks. The card shows each button's key. Out of combat a key targets your victim first; in combat it emotes at your current target (after a kill, usually their body).
+  - **Pinned bar:** Extras > Emote buttons > *Pinned bar*. Your emote buttons stay on screen (drag the bar to move it, out of combat), and its buttons work in combat the same way. After a kill it says who, and out of combat it targets them first.
+- A click on the kill card in combat still waits until the fight ends, and now says how to emote in combat instead.
+
 ## v2.11.1
 
 - **KOS list:** sharing your KOS and Do not kill lists with the guild is now on by default (KOS list > Settings > Share with the guild; it still needs guild sharing on).

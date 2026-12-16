@@ -5,6 +5,14 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.12.0", date = "2026-12-17",
+		summary = "Emote in combat: keys for the emote buttons, and a pinned emote bar.",
+		new = {
+			{ "Emotes", "Bind keys to your emote buttons (Keybindings > AddOns > Spicy Kill Streaks): they work in combat too" },
+			{ "Emotes", "Pin the emote bar: always on screen, and its buttons work in combat (Extras > Emote buttons)" },
+		},
+	},
+	{
 		version = "2.11.1", date = "2026-12-17",
 		summary = "KOS lists shared with the guild by default.",
 		changed = {

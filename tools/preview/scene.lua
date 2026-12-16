@@ -133,6 +133,20 @@ function PREVIEW.run(env)
 	elseif kind == "kudos" or kind == "emotes" then
 		if kind == "emotes" then
 			if name == "window" then ns.core.db().profile.emotebar.window = true end
+			if name == "pinned" or name == "keys" then
+				-- (keys bound to the first four: shown on the buttons)
+				GetBindingKey = function(b)
+					local i = tonumber(b:match("EmoteKey(%d):"))
+					return i and i <= 4 and ("SHIFT-" .. i) or nil
+				end
+			end
+			if name == "pinned" then
+				ns.core.db().profile.emotebar.pinned = true
+				ns.emotebar.refresh()
+				local bh = rawget(_G, "SpicyKillStreaksEmoteBar")
+				bh:ClearAllPoints()
+				bh:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 80, -80)
+			end
 			if name == "8" then
 				ns.core.db().profile.emotebar.emotes = { "SPIT", "LAUGH", "CRY", "ROAR", "BOW", "WAVE", "DANCE", "CHICKEN" }
 			end

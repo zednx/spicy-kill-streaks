@@ -2773,20 +2773,24 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 	-- The emote buttons card (Emotes.lua)
 	local function EB() return P().emotebar end
 	c = newCard("Emote buttons")
+	local function refresh() if ns.emotebar then ns.emotebar.refresh() end end
 	c:add(para("After you kill a player, a card (by your Kudos, or in its own window) offers up to eight emotes: one click and you spit, "
-		.. "laugh or cry at them. In combat it waits until the fight ends.", 12, COLORS.muted), 1)
+		.. "laugh or cry at them. WoW doesn't let addons emote in combat, so a click on the card in combat waits until the fight ends. "
+		.. "To emote in combat, pin the bar, or bind keys: Options > Keybindings > AddOns > Spicy Kill Streaks (Emote button 1-8).", 12, COLORS.muted), 1)
 	c:add(toggle("Show emote buttons after a kill", nil, function() return EB().enabled end,
-		function(v) EB().enabled = v end), 0.5)
+		function(v) EB().enabled = v refresh() end), 0.5)
 	c:add(toggle("In battlegrounds and arenas", nil, function() return EB().inpvp end,
 		function(v) EB().inpvp = v end), 0.5)
 	for i = 1, (ns.emotebar and ns.emotebar.SLOTS or 8) do
 		c:add(dropdown("Button " .. i, emotes, emoteOrder, function() return EB().emotes[i] or "none" end,
-			function(v) EB().emotes[i] = v end), 0.25)
+			function(v) EB().emotes[i] = v refresh() end), 0.25)
 	end
 	c:add(toggle("In its own window", "Off: in the Kudos stack. Drag it to move",
 		function() return EB().window end, function(v) EB().window = v and true or false end), 0.5)
+	c:add(toggle("Pinned bar (works in combat)", "Always on screen. Drag it to move, out of combat",
+		function() return EB().pinned end, function(v) EB().pinned = v and true or false refresh() end), 0.5)
 	c:add(button("Show it", function() if ns.emotebar then ns.emotebar.offer({ victim = "Gorrak", preview = true }) end end), 0.25)
-	c:add(button("Reset spot", function() if ns.emotebar then ns.emotebar.resetWindow() end end), 0.25)
+	c:add(button("Reset spot", function() if ns.emotebar then ns.emotebar.resetWindow() ns.emotebar.resetBar() end end), 0.25)
 	cards[#cards + 1] = c
 
 	c = newCard("Duels")
@@ -4610,6 +4614,7 @@ local function buildAssistsNews()
 		e.enabled = #epick > 0
 		e.emotes = {}
 		for i = 1, SLOTS do e.emotes[i] = epick[i] or "none" end
+		if ns.emotebar then ns.emotebar.refresh() end
 		core().chat(#epick > 0 and "Emote buttons are on. Change them any time: |cffffd100/sks|r > Extras."
 			or "Emote buttons are off. Turn them on any time: |cffffd100/sks|r > Extras.")
 		emotesDone()
@@ -4617,6 +4622,7 @@ local function buildAssistsNews()
 	f.emotesSave:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
 	local emotesNo = makeButton(ep, "Turn them off", function()
 		P().emotebar.enabled = false
+		if ns.emotebar then ns.emotebar.refresh() end
 		core().chat("Emote buttons are off. Turn them on any time: |cffffd100/sks|r > Extras.")
 		emotesDone()
 	end, "ghost", 130, 32)

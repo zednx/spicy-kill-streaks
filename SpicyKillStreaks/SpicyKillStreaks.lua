@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.11.1"
+local VERSION = "2.12.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -125,7 +125,7 @@ local defaults = {
 		duelemoteloss = "BOW",
 		duelhumiliation = true,
 		-- the emote buttons card after a kill (Emotes.lua)
-		emotebar = { enabled = true, emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }, inpvp = false, window = false },
+		emotebar = { enabled = true, emotes = { "SPIT", "LAUGH", "CRY", "ROAR" }, inpvp = false, window = false, pinned = false },
 		-- screenshots
 		shotkill = false,
 		shotstreak = false,

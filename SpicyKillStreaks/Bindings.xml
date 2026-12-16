@@ -1,0 +1,11 @@
+<Bindings>
+	<!-- Emote buttons (Emotes.lua): each key clicks a hidden secure macro button, so it emotes in combat too -->
+	<Binding name="CLICK SpicyKillStreaksEmoteKey1:LeftButton" header="SPICYKILLSTREAKS"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey2:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey3:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey4:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey5:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey6:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey7:LeftButton"/>
+	<Binding name="CLICK SpicyKillStreaksEmoteKey8:LeftButton"/>
+</Bindings>
