@@ -3963,6 +3963,18 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
     "no LIFELINE card: " .. H.streak .. " " .. tostring(card and cardText(card.title)))
   assert(tostring(cardText(card.lines[1])):find("5 teammates kept alive", 1, true)
     and tostring(cardText(card.lines[2])):find("10 heals", 1, true), "the card's lines: " .. tostring(cardText(card.lines[1])) .. " / " .. tostring(cardText(card.lines[2])))
+  -- the card can be moved: shown still while moving, its spot saved, Reset puts it back
+  H.unlock(true)
+  assert(card.moving and card:IsShown(), "Move didn't show the card")
+  card.GetPoint = function() return "TOPLEFT", UIParent, "TOPLEFT", 100, -200 end -- (where the drag left it)
+  card:GetScript("OnDragStop")(card)
+  local hp = P.healpoint
+  assert(type(hp) == "table" and hp[1] == "TOPLEFT" and hp[3] == 100 and hp[4] == -200, "the moved spot wasn't saved")
+  card:GetScript("OnMouseUp")(card, "RightButton")
+  assert(not card.moving and not card:IsShown(), "right-click didn't finish moving")
+  H.resetCard()
+  assert(P.healpoint == nil, "Reset didn't clear the spot")
+  card.GetPoint = nil
   -- more heals on the same teammate before the watch ends count once
   H.onCast("player", "c", 1); H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1); runTimers()
   assert(H.streak == 6, "three heals in one watch counted more than once: " .. H.streak)
@@ -3973,9 +3985,13 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   assert(H.streak == 6, "counted a seal, a self-heal or a stranger")
   -- a big defensive and they lived: SAVED!, on the match and in the records
   target = "raid4"
+  local savedUnitName = UnitName
+  UnitName = function(u) return u == "target" and "Tank" or "Tester" end
   core.special.match = { kills = 0 }
   H.onCast("player", "c", 2); runTimers()
-  assert(texts[#texts] == "SAVED!" and core.special.match.saves == 1 and core.special.match.lifeline == 7, "no SAVED!")
+  assert(texts[#texts - 1] == "SAVED!" and texts[#texts] == "Tank - Blessing of Protection", "SAVED! without who and how: " .. tostring(texts[#texts]))
+  UnitName = savedUnitName
+  assert(core.special.match.saves == 1 and core.special.match.lifeline == 7, "no SAVED!")
   local r = ns.records.mine()
   assert(r.saves and r.saves.v >= 1 and r.lifeline and r.lifeline.v >= 7, "not in the records")
   -- a teammate we healed died: the streak ends

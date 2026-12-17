@@ -8,10 +8,10 @@ ns.patchNotes = {
 		version = "2.13.0", date = "2026-12-17",
 		summary = "Healers get their due: SAVED!, lifeline streaks and TOP HEALER.",
 		new = {
-			{ "Healers", "SAVED! when a big defensive (Blessing of Protection, Pain Suppression...) keeps a teammate alive" },
+			{ "Healers", "SAVED! when a big defensive (Blessing of Protection, Pain Suppression...) keeps a teammate alive, with who you saved" },
 			{ "Healers", "Lifeline streaks: teammates you heal (twice or more) who stay alive, from LIFELINE! to UNTOUCHABLE!" },
 			{ "Healers", "ASSIST! when a teammate you've been healing lands a killing blow" },
-			{ "Healers", "Lifeline callouts slide in at the side of the screen in blue, with what your streak was" },
+			{ "Healers", "Lifeline callouts slide in at the side of the screen in blue, with what your streak was (and can be moved)" },
 			{ "Battlegrounds", "TOP HEALER! when you healed the most on your team, and your share of its healing on the match card" },
 			{ "Records", "Most healing in a match, top healer finishes, teammates saved and your best lifeline streak" },
 			{ "Healers", "A Healers page in the menu: the switches, the callouts' sound, and your healing records" },

@@ -306,6 +306,10 @@ function healer.track(spell, unit)
 	watching[unit] = w
 	w.id = (w.id or 0) + 1
 	w.save = w.save or save
+	if save then w.saveSpell = spell end
+	-- (their name, when the game shows it: in battlegrounds it sometimes hides it)
+	local okN, name = pcall(UnitName, "target")
+	if okN and type(name) == "string" and not isSecret(name) and name ~= "" then w.name = name end
 	if heal then w.heals = (w.heals or 0) + 1 elseif healer.DISPELS[spell] then w.dispels = (w.dispels or 0) + 1 end
 	w.first = w.first or GetTime()
 	local id = w.id
@@ -355,9 +359,22 @@ function healer.resolve(unit, id)
 	if dead then healer.lost() else healer.kept(w.save, w) end
 end
 
-local function shout(text, level)
+-- Under SAVED!: who, and with what ("Orcbro - Blessing of Protection"); nil if neither is known
+function healer.savedLine(w)
+	if not w then return nil end
+	local name = type(w.name) == "string" and w.name:gsub("|", "||") or nil
+	local spell = type(w.saveSpell) == "string" and w.saveSpell or nil
+	if name and spell then return name .. " - " .. spell end
+	return name or spell
+end
+
+-- under: a smaller white line under the callout (who we saved, and with what)
+local function shout(text, level, under)
 	local p = core().db().profile
-	if p.doscreen then core().showText(text, "rank", level) end
+	if p.doscreen then
+		core().showText(text, "rank", level)
+		if under then core().showText(under, "taunt", level) end
+	end
 	if ns.stingers then pcall(ns.stingers.play, p.healset or "stars", math.min(level, 5)) end
 	core().celebrate("other")
 end
@@ -375,7 +392,7 @@ function healer.kept(save, w)
 	if save then
 		if m then m.saves = (m.saves or 0) + 1 end
 		S().feat("save", {})
-		shout("SAVED!", 4)
+		shout("SAVED!", 4, healer.savedLine(w))
 		return
 	end
 	local text = healer.LIFELINES[n] or (n > 30 and n % 10 == 0 and ("UNTOUCHABLE x" .. n))
@@ -428,8 +445,72 @@ function healer.cardFrame()
 	f.lines = {}
 	for i = 1, healer.CARD_MAX do f.lines[i] = f:CreateFontString(nil, "OVERLAY") end
 	f:SetScript("OnUpdate", function(self, dt) healer.cardStep(self, dt) end)
+	-- (moving it: healer.unlock shows it with this behind, to drag; right-click to finish)
+	f.bg = f:CreateTexture(nil, "BACKGROUND")
+	f.bg:SetAllPoints()
+	f.bg:SetColorTexture(0.25, 0.55, 0.9, 0.25)
+	f.bg:Hide()
+	f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	f.hint:SetPoint("BOTTOM", f, "BOTTOM", 0, 6)
+	f.hint:SetText("Drag to move - right-click when done")
+	f.hint:Hide()
+	f:SetMovable(true)
+	f:SetClampedToScreen(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(self) if self.moving then self:StartMoving() end end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, rel, x, y = self:GetPoint(1)
+		if point then core().db().profile.healpoint = { point, rel or point, x, y } end
+	end)
+	f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then healer.unlock(false) end end)
 	healer.card = f
 	return f
+end
+
+-- Where the card sits once slid in: where the player put it (profile.healpoint), or halfway
+-- between the middle of the screen and its edge on our side. off: the slide, outwards.
+function healer.placeCard(f, off)
+	local pt = core().db().profile.healpoint
+	local out = f.side == "left" and -1 or 1
+	f:ClearAllPoints()
+	if type(pt) == "table" and pt[1] then
+		f:SetPoint(pt[1], UIParent, pt[2] or pt[1], (tonumber(pt[3]) or 0) + out * (off or 0), tonumber(pt[4]) or 0)
+	else
+		local w = UIParent:GetWidth() or 1920
+		f:SetPoint("CENTER", UIParent, "CENTER", out * (w / 4 + (off or 0)), 60)
+	end
+end
+
+-- Moving the card: shown with sample lines and a backdrop, held still until right-clicked or
+-- unlocked again (the Healers page's Move button)
+function healer.unlock(on)
+	local f = healer.cardFrame()
+	if on then
+		healer.lifelineCallout("GUARDIAN ANGEL!", 10, healer.sampleRun(10), true, true)
+		f.moving = true
+		f.bg:Show()
+		f.hint:Show()
+		f:EnableMouse(true)
+		f:SetAlpha(1)
+		healer.placeCard(f, 0)
+	else
+		f.moving = false
+		f.bg:Hide()
+		f.hint:Hide()
+		f:EnableMouse(false)
+		f:Hide()
+	end
+end
+
+function healer.resetCard()
+	core().db().profile.healpoint = nil
+	local f = healer.card
+	if f and f:IsShown() then healer.placeCard(f, 0) end
+end
+
+function healer.sampleRun(n)
+	return { heals = n * 3 + 2, dispels = 4, saves = 1, assists = 2, started = GetTime() - n * 38 }
 end
 
 local function cardFont(fs, size)
@@ -440,6 +521,7 @@ local function cardFont(fs, size)
 end
 
 function healer.cardStep(f, dt)
+	if f.moving then return end
 	f.t = (f.t or 0) + (dt or 0)
 	local t = f.t
 	if t >= healer.CARD_LIFE then f:Hide(); return end
@@ -447,17 +529,13 @@ function healer.cardStep(f, dt)
 	local ease = 1 - (1 - x) * (1 - x) * (1 - x)
 	local alpha = x
 	if t > healer.CARD_LIFE - healer.CARD_OUT then alpha = (healer.CARD_LIFE - t) / healer.CARD_OUT end
-	local right = f.side ~= "left"
-	local off = (1 - ease) * healer.CARD_SLIDE
-	f:ClearAllPoints()
-	if right then f:SetPoint("RIGHT", UIParent, "RIGHT", -40 + off, 60)
-	else f:SetPoint("LEFT", UIParent, "LEFT", 40 - off, 60) end
+	healer.placeCard(f, (1 - ease) * healer.CARD_SLIDE)
 	f:SetAlpha(math.max(alpha, 0))
 end
 
-function healer.lifelineCallout(text, n, run, preview)
+function healer.lifelineCallout(text, n, run, preview, still)
 	local p = core().db().profile
-	if ns.stingers then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
+	if ns.stingers and not still then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
 	if not p.doscreen and not preview then return end
 	if S().quietScreen and S().quietScreen() and not preview then return end
 	local f = healer.cardFrame()
@@ -488,19 +566,31 @@ function healer.lifelineCallout(text, n, run, preview)
 			fs:Hide()
 		end
 	end
-	f.side, f.t = right and "right" or "left", 0
+	-- (as wide as its text, so halfway out means the text's middle is halfway out)
+	local okW, width = pcall(f.title.GetStringWidth, f.title)
+	width = okW and tonumber(width) or 0
+	for i, fs in ipairs(f.lines) do
+		if lines[i] then
+			local ok, lw = pcall(fs.GetStringWidth, fs)
+			if ok and tonumber(lw) and lw > width then width = lw end
+		end
+	end
+	f:SetWidth(math.max(width + 8, 160))
+	f:SetHeight(f.moving and 210 or 190)
+	f.side = right and "right" or "left"
+	if f.moving then healer.placeCard(f, 0); f:Show(); return end -- (being moved: stays put)
+	f.t = 0
 	healer.cardStep(f, 0)
 	f:Show()
 end
 
 -- The settings page's previews: the callout, nothing counted
 function healer.preview(what)
-	if what == "save" then shout("SAVED!", 4)
+	if what == "save" then shout("SAVED!", 4, healer.savedLine({ name = "Orcbro", saveSpell = "Blessing of Protection" }))
 	elseif what == "top" then shout("TOP HEALER!", 5)
 	else
 		local n = tonumber(what) or 5
-		healer.lifelineCallout(healer.LIFELINES[n] or "LIFELINE!", n,
-			{ heals = n * 3 + 2, dispels = 4, saves = 1, assists = 2, started = GetTime() - n * 38 }, true)
+		healer.lifelineCallout(healer.LIFELINES[n] or "LIFELINE!", n, healer.sampleRun(n), true)
 	end
 end
 

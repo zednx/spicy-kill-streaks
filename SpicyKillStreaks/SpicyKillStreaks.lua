@@ -94,6 +94,7 @@ local defaults = {
 		dohealer = true,         -- "TOP HEALER!" when we healed the most on our team (from the final scoreboard)
 		healset = "stars",       -- the healer callouts' stinger set (Stingers.lua), or "none"
 		healside = "right",      -- the lifeline card's side of the screen: "right" or "left"
+		healpoint = nil,         -- where the lifeline card was moved to: { point, relPoint, x, y }; nil: halfway out on its side
 		dobgsummary = true,      -- at the end of a battleground or arena: our killing blows and best streak, to share or not
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
 		doflagsounds = true,     -- announcer lines for flags taken, dropped, returned and captured

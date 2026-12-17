@@ -2526,9 +2526,12 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 		c:add(dropdown("Lifeline card", { right = "Right side", left = "Left side" }, { "right", "left" },
 			function() return P().healside or "right" end, function(v)
 				P().healside = v
-				H.preview(10)
-			end), 0.7)
-		c:add(button("Show", function() H.preview(10) end), 0.3)
+				P().healpoint = nil -- (back halfway out on the new side)
+				if H.card and H.card.moving then H.unlock(true) else H.preview(10) end
+			end), 0.4)
+		c:add(button("Show", function() H.preview(10) end), 0.2)
+		c:add(button("Move", function() H.unlock(not (H.card and H.card.moving)) end), 0.2)
+		c:add(button("Reset", function() H.resetCard() end), 0.2)
 	end
 	cards[#cards + 1] = c
 
