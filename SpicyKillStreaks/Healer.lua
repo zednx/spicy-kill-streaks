@@ -295,7 +295,13 @@ function healer.track(spell, unit)
 	local save = healer.DEFENSIVES[spell]
 	local heal = healer.HEALS[spell]
 	if not (save or heal or healer.DISPELS[spell]) then return end
-	if isDead(unit) ~= false then return end
+	local dead = isDead(unit)
+	if dead == true then log("lifeline:", unit, "- dead, not watched"); return end
+	if dead == nil then
+		-- (log what the game gave, to see why; the watch still runs, and resolve decides)
+		local ok, v = pcall(UnitIsDeadOrGhost, unit)
+		log("lifeline:", unit, "- dead or alive not readable now:", ok and (isSecret(v) and "<secret>" or tostring(v)) or "error")
+	end
 	local w = watching[unit] or {}
 	watching[unit] = w
 	w.id = (w.id or 0) + 1
