@@ -2501,19 +2501,12 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 	local cards = {}
 	local H = ns.healer
 	local c = newCard(nil)
-	c:add(para("Callouts for keeping your team alive. WoW Forever hides your teammates' health from addons in battlegrounds, "
-		.. "but not who you heal or whether they die. So a heal counts when the teammate you healed is still alive a few seconds later.", 13), 1)
+	c:add(para("Callouts for keeping your team alive: heal a teammate, and they're still standing a few seconds later.", 13), 1)
 	cards[#cards + 1] = c
 
 	c = newCard("Callouts")
-	c:add(ptoggle("dolifeline", "Saves and lifeline streaks", "In battlegrounds, arenas and groups in the open world"), 0.5)
-	c:add(ptoggle("dohealer", "Top healer", "At the end of a battleground, from the scoreboard"), 0.5)
-	c:add(para("|cffffd100SAVED!|r  A big defensive on a teammate (Blessing of Protection or Sacrifice, Lay on Hands, Pain Suppression, "
-		.. "Guardian Spirit, Ironbark), and they're alive 8 seconds later.", 12, COLORS.muted), 1)
-	c:add(para("|cffffd100Lifeline streak|r  Each teammate you heal or dispel who's alive 10 seconds later. A teammate you healed dying ends it. "
-		.. "LIFELINE! at 5, GUARDIAN ANGEL! at 10, MIRACLE WORKER! at 20, UNTOUCHABLE! at 30.", 12, COLORS.muted), 1)
-	c:add(para("|cffffd100Top healer|r  You healed the most on your team, and at least a fifth of its healing.", 12, COLORS.muted), 1)
-	c:add(para("Heals on yourself and on pets don't count. Spells go by name, so it needs an English game client for now.", 11, COLORS.muted), 1)
+	c:add(ptoggle("dolifeline", "Saves and lifeline streaks", "Teammates you heal who stay alive"), 0.5)
+	c:add(ptoggle("dohealer", "Top healer", "Most healing on your team in a battleground"), 0.5)
 	if H then
 		c:add(button("SAVED!", function() H.preview("save") end), 0.25)
 		c:add(button("LIFELINE!", function() H.preview(5) end), 0.25)
