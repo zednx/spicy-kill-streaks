@@ -91,7 +91,7 @@ function healer.onMatch(match, rows)
 	if not top or not core().db().profile.dohealer then return end
 	local p = core().db().profile
 	if p.doscreen then core().showText("TOP HEALER!", "rank", 5) end
-	if ns.stingers then pcall(ns.stingers.play, p.assistset, 5) end
+	if ns.stingers then pcall(ns.stingers.play, p.healset or "stars", 5) end
 	core().celebrate("other")
 	core().chat("Top healer: " .. healer.shareText(heal) .. ".")
 end
@@ -315,7 +315,7 @@ end
 local function shout(text, level)
 	local p = core().db().profile
 	if p.doscreen then core().showText(text, "rank", level) end
-	if ns.stingers then pcall(ns.stingers.play, p.assistset, math.min(level, 5)) end
+	if ns.stingers then pcall(ns.stingers.play, p.healset or "stars", math.min(level, 5)) end
 	core().celebrate("other")
 end
 

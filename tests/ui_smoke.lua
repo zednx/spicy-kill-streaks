@@ -3980,6 +3980,18 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   H.onCast("player", "c", 1); runTimers()
   assert(H.streak == 0, "counted while off")
   P.dolifeline = true
+  -- the callouts play the healers' own stinger set
+  local savedPlay, files = PlaySoundFile, {}
+  PlaySoundFile = function(f) files[#files + 1] = f; return true end
+  P.healset = "inferno"
+  H.preview("save")
+  P.healset = "none"
+  H.preview("save")
+  PlaySoundFile = savedPlay
+  local inferno = 0
+  for _, f in ipairs(files) do if f:find("Stingers\\inferno\\4.ogg", 1, true) then inferno = inferno + 1 end end
+  assert(inferno == 1, "the healer sound didn't follow its setting: " .. table.concat(files, ", "))
+  P.healset = "stars"
   core.special.match = nil
   core.showText, core.chat = savedShow, savedChat
   UnitIsUnit, UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Spell = unpack(saved, 1, 5)

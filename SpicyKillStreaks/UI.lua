@@ -2513,6 +2513,14 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 		c:add(button("GUARDIAN ANGEL!", function() H.preview(10) end), 0.25)
 		c:add(button("TOP HEALER!", function() H.preview("top") end), 0.25)
 	end
+	do
+		local list, order = ns.stingers.choices()
+		c:add(dropdown("Sound", list, order, function() return P().healset or "stars" end, function(v)
+			P().healset = v
+			ns.stingers.play(v, 1, true)
+		end), 0.7)
+		c:add(button("Play", function() ns.stingers.ladder(P().healset or "stars") end), 0.3)
+	end
 	cards[#cards + 1] = c
 
 	local r = ns.records and ns.records.mine()
