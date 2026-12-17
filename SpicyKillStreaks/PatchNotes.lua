@@ -12,6 +12,7 @@ ns.patchNotes = {
 			{ "Healers", "Lifeline streaks: teammates you heal who stay alive, from LIFELINE! to UNTOUCHABLE!" },
 			{ "Battlegrounds", "TOP HEALER! when you healed the most on your team, and your share of its healing on the match card" },
 			{ "Records", "Most healing in a match, top healer finishes, teammates saved and your best lifeline streak" },
+			{ "Healers", "A Healers page in the menu: the switches, what counts, and your healing records" },
 		},
 	},
 	{

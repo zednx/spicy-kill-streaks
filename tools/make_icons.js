@@ -22,6 +22,7 @@ challenges:'<path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/><path d="M14 17
 radar:'<circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M12 12l5.5-5.5"/><circle cx="15.5" cy="14.5" r="1.2"/>',
 hostile:'<path d="M12 3a8 8 0 0 0-8 8c0 2.6 1.2 4.4 3 5.5V20h10v-3.5c1.8-1.1 3-2.9 3-5.5a8 8 0 0 0-8-8z"/><circle cx="8.8" cy="11.5" r="1.8"/><circle cx="15.2" cy="11.5" r="1.8"/><path d="M12 14.5l-1 2h2z"/><path d="M10 20v-2M14 20v-2"/>',
 peaceful:'<path d="M5 20C9 16 13 12 19 4"/><path d="M9.5 15.5c-3-.3-4.8-2.2-5-5 3 .2 4.8 2 5 5z"/><path d="M12.8 11.8c.3-3 2.2-4.8 5-5-.2 3-2 4.8-5 5z"/><path d="M14.5 9.5c-2.6-.8-3.6-2.9-3.2-5.6 2.6.8 3.6 2.9 3.2 5.6z"/>',
+healers:'<path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');

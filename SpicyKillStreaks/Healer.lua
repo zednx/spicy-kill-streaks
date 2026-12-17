@@ -335,6 +335,13 @@ function healer.kept(save)
 	if text then shout(text, n >= 20 and 5 or (n >= 10 and 4 or 3)) end
 end
 
+-- The settings page's previews: the callout, nothing counted
+function healer.preview(what)
+	if what == "save" then shout("SAVED!", 4)
+	elseif what == "top" then shout("TOP HEALER!", 5)
+	else shout(healer.LIFELINES[what] or "LIFELINE!", what == 20 and 5 or (what == 10 and 4 or 3)) end
+end
+
 function healer.lost()
 	local n = healer.streak
 	healer.streak = 0

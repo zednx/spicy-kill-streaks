@@ -35,7 +35,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	aid = { 1, 0.4, 0.3 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
+	aid = { 1, 0.4, 0.3 }, healers = { 0.4, 1, 0.5 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1149,7 +1149,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Settings window
 -- ---------------------------------------------------------------------------------------------
-local WIN_W, WIN_H = 940, 760   -- default size (it can be resized; the scale makes it a bit smaller)
+local WIN_W, WIN_H = 940, 790   -- default size (it can be resized; the scale makes it a bit smaller)
 local WIN_SCALE = 0.85
 local NAV_W = 200
 local HEADER_H = 58
@@ -1534,8 +1534,6 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(para("|cffffd100BATTLEGROUNDS|r", 11), 1)
 	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
-	c:more(ptoggle("dohealer", "Top healer", "\"TOP HEALER!\" when you healed the most on your team"), 0.5)
-	c:more(ptoggle("dolifeline", "Saves and lifelines", "SAVED! and a streak for teammates you heal who stay alive"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
@@ -2498,6 +2496,52 @@ sections[#sections + 1] = { id = "radar", label = "Enemy radar", hint = "Enemy p
 	return cards
 end }
 
+-- Healers (Healer.lua): SAVED!, lifeline streaks and TOP HEALER, and your healing records
+sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, lifelines, top healer", dynamic = true, build = function()
+	local cards = {}
+	local H = ns.healer
+	local c = newCard(nil)
+	c:add(para("Callouts for keeping your team alive. WoW Forever hides your teammates' health from addons in battlegrounds, "
+		.. "but not who you heal or whether they die. So a heal counts when the teammate you healed is still alive a few seconds later.", 13), 1)
+	cards[#cards + 1] = c
+
+	c = newCard("Callouts")
+	c:add(ptoggle("dolifeline", "Saves and lifeline streaks", "In battlegrounds, arenas and groups in the open world"), 0.5)
+	c:add(ptoggle("dohealer", "Top healer", "At the end of a battleground, from the scoreboard"), 0.5)
+	c:add(para("|cffffd100SAVED!|r  A big defensive on a teammate (Blessing of Protection or Sacrifice, Lay on Hands, Pain Suppression, "
+		.. "Guardian Spirit, Ironbark), and they're alive 8 seconds later.", 12, COLORS.muted), 1)
+	c:add(para("|cffffd100Lifeline streak|r  Each teammate you heal or dispel who's alive 10 seconds later. A teammate you healed dying ends it. "
+		.. "LIFELINE! at 5, GUARDIAN ANGEL! at 10, MIRACLE WORKER! at 20, UNTOUCHABLE! at 30.", 12, COLORS.muted), 1)
+	c:add(para("|cffffd100Top healer|r  You healed the most on your team, and at least a fifth of its healing.", 12, COLORS.muted), 1)
+	c:add(para("Heals on yourself and on pets don't count. Spells go by name, so it needs an English game client for now.", 11, COLORS.muted), 1)
+	if H then
+		c:add(button("SAVED!", function() H.preview("save") end), 0.25)
+		c:add(button("LIFELINE!", function() H.preview(5) end), 0.25)
+		c:add(button("GUARDIAN ANGEL!", function() H.preview(10) end), 0.25)
+		c:add(button("TOP HEALER!", function() H.preview("top") end), 0.25)
+	end
+	cards[#cards + 1] = c
+
+	local r = ns.records and ns.records.mine()
+	if r then
+		local function v(key) return r[key] and r[key].v or 0 end
+		local function dash(n) return n > 0 and tostring(n) or "-" end
+		local healed = v("healMatch")
+		local fn = AbbreviateNumbers or AbbreviateLargeNumbers
+		local ok, short = false, nil
+		if fn and healed > 0 then ok, short = pcall(fn, healed) end
+		c = newCard("Your healing")
+		c:add(recordTile(dash(v("saves")), "Teammates saved", "", { 0.4, 1, 0.5 }), 0.25)
+		c:add(recordTile(dash(v("lifeline")), "Best lifeline streak", when(r.lifeline and r.lifeline.at), { 0.4, 1, 0.5 }, r.fresh and r.fresh.lifeline), 0.25)
+		c:add(recordTile(dash(v("topHealer")), "Top healer finishes", "battlegrounds", COLORS.gold), 0.25)
+		c:add(recordTile(healed > 0 and ((ok and short) or tostring(healed)) or "-", "Most healing in a match", when(r.healMatch and r.healMatch.at),
+			{ 0.37, 0.71, 1 }, r.fresh and r.fresh.healMatch), 0.25)
+		if H and H.streak > 0 then c.note = "Lifeline streak now: " .. H.streak end
+		cards[#cards + 1] = c
+	end
+	return cards
+end }
+
 sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true,
 	badge = function()
 		local r = ns.records and ns.records.mine()
@@ -3038,7 +3082,7 @@ local NAV_GROUPS = {
 	{ nil, { "home" } },
 	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
-	{ "PVP", { "kos", "war", "radar" } },
+	{ "PVP", { "kos", "war", "radar", "healers" } },
 	{ "MORE", { "challenges", "records", "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
@@ -3213,11 +3257,11 @@ end
 local function buildWindow()
 	local saved = db().global.window
 	win = CreateFrame("Frame", "SpicyKillStreaksWindow", UIParent, "BackdropTemplate")
-	win:SetSize(saved.width or WIN_W, math.max(720, saved.height or WIN_H)) -- (the menu needs 720; older versions allowed less)
+	win:SetSize(saved.width or WIN_W, math.max(750, saved.height or WIN_H)) -- (the menu needs 750; older versions allowed less)
 	win:SetScale(WIN_SCALE)
 	win:SetResizable(true)
-	if win.SetResizeBounds then win:SetResizeBounds(780, 720, 1600, 1200)
-	elseif win.SetMinResize then win:SetMinResize(780, 720) end
+	if win.SetResizeBounds then win:SetResizeBounds(780, 750, 1600, 1200)
+	elseif win.SetMinResize then win:SetMinResize(780, 750) end
 	if saved.point then win:SetPoint(saved.point, UIParent, saved.point, saved.x or 0, saved.y or 0) else win:SetPoint("CENTER") end
 	win:SetFrameStrata("HIGH")
 	win:SetToplevel(true)
