@@ -3821,6 +3821,12 @@ end
 
 function SPECIAL.checkAssist(lost)
 	if not lost or lost.claimed or not SPECIAL.assistsHere() then return end
+	-- (already an assist: a teammate we kept alive landed it, Healer.lua)
+	local healed = SPECIAL.ns.healer and SPECIAL.ns.healer.assistAt
+	if healed and healed >= lost.at - SPECIAL.ASSIST_WAIT then
+		debugPrint("assist: no -", lost.name, "- already counted (a teammate we healed got it)")
+		return
+	end
 	-- (world PvP: our own killing blows come through PARTY_KILL)
 	local own = SPECIAL.lastOwnKillAt
 	if own and own >= lost.at - SPECIAL.ASSIST_WAIT then
@@ -4100,6 +4106,7 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		SPECIAL.lastAttackerToken = not okTok and "error" or (tok == nil and "none") or "a unit"
 		if okTok and tok == nil then
 			debugPrint("hidden killing blow: a teammate's (no unit for the attacker)")
+			if SPECIAL.ns.healer then pcall(SPECIAL.ns.healer.teammateKill, nil) end
 			return
 		end
 		local us = nil -- (not "okTok and ... or nil": that would turn false into nil)
@@ -4112,6 +4119,7 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		end
 		if us == false then
 			debugPrint("hidden killing blow: a group member's (the game says the attacker isn't us)")
+			if SPECIAL.ns.healer then pcall(SPECIAL.ns.healer.teammateKill, nil) end
 			return
 		end
 		debugPrint("hidden killing blow:", us and "ours (the game says so)" or "ours?", SPECIAL.lastAttackerToken)
@@ -4128,7 +4136,11 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 		end
 	end
 	killedBy[targetGUID] = attackerGUID
-	if not isOurs(attackerGUID) then return end
+	if not isOurs(attackerGUID) then
+		-- a teammate we've been healing landed it: our assist too (Healer.lua)
+		if isPlayerGUID(targetGUID) and SPECIAL.ns.healer then pcall(SPECIAL.ns.healer.teammateKill, attackerGUID) end
+		return
+	end
 	if isPlayerGUID(targetGUID) then
 		-- In a battleground or arena the scoreboard counts player kills
 		if inBG or inArena then return end

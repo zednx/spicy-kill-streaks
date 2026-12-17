@@ -3942,7 +3942,7 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   core.showText = function(t) texts[#texts + 1] = t end
   core.chat = function(t) said[#said + 1] = t end
   P.dolifeline, P.doscreen = true, true
-  local names = { [1] = "Flash of Light", [2] = "Blessing of Protection", [3] = "Seal of Justice" }
+  local names = { [1] = "Flash of Light", [2] = "Blessing of Protection", [3] = "Seal of Justice", [4] = "Cleanse" }
   C_Spell = setmetatable({ GetSpellName = function(id) return names[id] end }, { __index = saved[5] })
   local target, dead = "raid3", false
   IsInRaid = function() return true end
@@ -3951,12 +3951,16 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   UnitIsDeadOrGhost = function() return dead end
   fire("ZONE_CHANGED_NEW_AREA")
   assert(H.targetMember() == "raid3")
-  -- five heals, each on a teammate who lived: LIFELINE!
-  for i = 1, 5 do H.onCast("player", "c", 1); runTimers() end
+  -- one heal, or dispels alone, on a teammate who lived: a top-up, not counted
+  H.onCast("player", "c", 1); runTimers()
+  H.onCast("player", "c", 4); H.onCast("player", "c", 4); runTimers()
+  assert(H.streak == 0, "counted a single heal or dispels: " .. H.streak)
+  -- five teammates who needed two heals each and lived: LIFELINE!
+  for i = 1, 5 do H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
   assert(H.streak == 5 and texts[#texts] == "LIFELINE!", "no LIFELINE: " .. H.streak .. " " .. tostring(texts[#texts]))
-  -- healing the same teammate again before the watch ends counts once
-  H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers()
-  assert(H.streak == 6, "two heals in one watch counted twice: " .. H.streak)
+  -- more heals on the same teammate before the watch ends count once
+  H.onCast("player", "c", 1); H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 6, "three heals in one watch counted more than once: " .. H.streak)
   -- not for a seal, ourselves, or someone outside the group
   H.onCast("player", "c", 3); runTimers()
   target = "player"; H.onCast("player", "c", 1); runTimers()
@@ -3974,8 +3978,32 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   dead = true
   runTimers()
   assert(H.streak == 0 and said[#said]:find("Lifeline streak over at 7"), "the streak didn't end: " .. tostring(said[#said]))
-  -- switched off: nothing
+  -- a teammate we healed twice lands a killing blow: our assist (by GUID, or a guess where it's hidden)
   dead = false
+  local savedGUID, savedInst, savedAssist, assists = UnitGUID, IsInInstance, core.special.assist, {}
+  UnitGUID = function(u) if u == "raid4" then return "Player-1-AAAA" end return savedGUID(u) end
+  IsInInstance = function() return false, "none" end
+  fire("ZONE_CHANGED_NEW_AREA")
+  P.doassistworld = true
+  core.special.assist = function(w) assists[#assists + 1] = w end
+  core.special.assistAt, H.assistAt = nil, nil
+  H.onCast("player", "c", 1)
+  H.teammateKill("Player-1-AAAA")
+  assert(#assists == 0, "an assist after only one heal")
+  H.onCast("player", "c", 1)
+  H.teammateKill("Player-1-BBBB")
+  assert(#assists == 0, "an assist for someone we didn't heal")
+  H.teammateKill("Player-1-AAAA")
+  assert(#assists == 1 and assists[1] == "raid4", "no assist for the teammate we healed")
+  H.teammateKill(nil)
+  assert(#assists == 2, "no assist for a hidden teammate's kill")
+  P.doassistworld = false
+  H.teammateKill(nil)
+  assert(#assists == 2, "an assist with world assists off")
+  runTimers()
+  fire("ZONE_CHANGED_NEW_AREA") -- (starts the streak over)
+  core.special.assist, UnitGUID, IsInInstance = savedAssist, savedGUID, savedInst
+  -- switched off: nothing
   P.dolifeline = false
   H.onCast("player", "c", 1); runTimers()
   assert(H.streak == 0, "counted while off")

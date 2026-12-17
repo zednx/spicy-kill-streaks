@@ -1539,7 +1539,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
 	c:more(para("|cffffd100ASSISTS|r", 11), 1)
 	c:more(ptoggle("doassist", "In battlegrounds and arenas",
-		"\"ASSIST!\" when an enemy you fought dies to a teammate or your pet"), 0.5)
+		"\"ASSIST!\" when an enemy you fought dies to a teammate or your pet, or a teammate you're healing gets a kill"), 0.5)
 	c:more(ptoggle("doassistworld", "In world PvP", "The same outside instances"), 0.5)
 	do
 		local list, order = ns.stingers.choices()
@@ -2505,7 +2505,7 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 	cards[#cards + 1] = c
 
 	c = newCard("Callouts")
-	c:add(ptoggle("dolifeline", "Saves and lifeline streaks", "Teammates you heal who stay alive"), 0.5)
+	c:add(ptoggle("dolifeline", "Saves and lifeline streaks", "Teammates you heal twice who stay alive"), 0.5)
 	c:add(ptoggle("dohealer", "Top healer", "Most healing on your team in a battleground"), 0.5)
 	if H then
 		c:add(button("SAVED!", function() H.preview("save") end), 0.25)

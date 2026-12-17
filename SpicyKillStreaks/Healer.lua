@@ -240,14 +240,17 @@ end
 -- Spells go by name (C_Spell.GetSpellName): English clients only, for now.
 -- ---------------------------------------------------------------------------------------------
 healer.WATCH, healer.SAVE_WATCH = 10, 8
+-- A teammate counts only if they needed this many heals from us in one watch (their health is hidden,
+-- so this is how we tell a fight from a top-up; dispels keep the watch going but aren't heals)
+healer.MIN_HEALS = 2
 healer.HEALS = {}
 for _, n in ipairs({ "Flash of Light", "Holy Light", "Holy Shock", "Word of Glory", "Heal", "Greater Heal", "Lesser Heal",
 	"Flash Heal", "Renew", "Power Word: Shield", "Penance", "Binding Heal", "Prayer of Mending", "Holy Word: Serenity",
 	"Healing Touch", "Regrowth", "Rejuvenation", "Swiftmend", "Lifebloom", "Nourish", "Healing Wave",
-	"Lesser Healing Wave", "Chain Heal", "Riptide", "Earth Shield", "Healing Surge",
-	-- (dispels keep people alive too)
-	"Cleanse", "Purify", "Dispel Magic", "Cure Poison", "Abolish Poison", "Remove Curse", "Cure Disease",
-	"Abolish Disease", "Purify Spirit", "Nature's Cure", "Remove Corruption" }) do healer.HEALS[n] = true end
+	"Lesser Healing Wave", "Chain Heal", "Riptide", "Earth Shield", "Healing Surge" }) do healer.HEALS[n] = true end
+healer.DISPELS = {}
+for _, n in ipairs({ "Cleanse", "Purify", "Dispel Magic", "Cure Poison", "Abolish Poison", "Remove Curse", "Cure Disease",
+	"Abolish Disease", "Purify Spirit", "Nature's Cure", "Remove Corruption" }) do healer.DISPELS[n] = true end
 healer.DEFENSIVES = {}
 for _, n in ipairs({ "Blessing of Protection", "Hand of Protection", "Blessing of Sacrifice", "Hand of Sacrifice",
 	"Lay on Hands", "Divine Intervention", "Pain Suppression", "Guardian Spirit", "Ironbark", "Life Cocoon",
@@ -290,15 +293,41 @@ end
 function healer.track(spell, unit)
 	if not (spell and unit and unit ~= "player") or not core().db().profile.dolifeline then return end
 	local save = healer.DEFENSIVES[spell]
-	if not (save or healer.HEALS[spell]) then return end
+	local heal = healer.HEALS[spell]
+	if not (save or heal or healer.DISPELS[spell]) then return end
 	if isDead(unit) ~= false then return end
 	local w = watching[unit] or {}
 	watching[unit] = w
 	w.id = (w.id or 0) + 1
 	w.save = w.save or save
+	if heal then w.heals = (w.heals or 0) + 1 end
 	local id = w.id
 	log("lifeline: watching", unit, "for", save and healer.SAVE_WATCH or healer.WATCH, "s (" .. spell .. (w.id > 1 and ", again" or "") .. ")")
 	C_Timer.After(save and healer.SAVE_WATCH or healer.WATCH, function() healer.resolve(unit, id) end)
+end
+
+-- A teammate's killing blow: if it was someone we're keeping alive (MIN_HEALS heals this watch), it's
+-- our assist too (ASSIST!, as SPECIAL.assist). attackerGUID: readable outside battlegrounds, so exact;
+-- nil where the game hides who it was (battlegrounds): then any teammate we're healing hard counts,
+-- a guess. The usual assist check (our target died) skips a kill this already counted.
+healer.ASSIST_GAP = 2
+function healer.teammateKill(attackerGUID)
+	local sp = S()
+	if not (sp.assistsHere and sp.assistsHere()) then return end
+	local who
+	for unit, w in pairs(watching) do
+		if (w.heals or 0) >= healer.MIN_HEALS and isDead(unit) == false then
+			if attackerGUID == nil then who = unit; break end
+			local ok, guid = pcall(UnitGUID, unit)
+			if ok and type(guid) == "string" and not isSecret(guid) and guid == attackerGUID then who = unit; break end
+		end
+	end
+	if not who then return end
+	local now = GetTime()
+	if sp.assistAt and now - sp.assistAt < healer.ASSIST_GAP then return end -- (already counted)
+	log("assist:", who, "got a killing blow while we kept them alive" .. (attackerGUID == nil and " (a guess: the game hides who)" or ""))
+	healer.assistAt = now
+	sp.assist(who)
 end
 
 -- The watch is over: alive, one more; dead, the streak ends
@@ -310,6 +339,10 @@ function healer.resolve(unit, id)
 	if not (okE and exists == true) then log("lifeline:", unit, "left the group: not counted"); return end
 	local dead = isDead(unit)
 	if dead == nil then log("lifeline:", unit, "- can't tell if they're alive: not counted"); return end
+	if not dead and not w.save and (w.heals or 0) < healer.MIN_HEALS then
+		log("lifeline:", unit, "still alive, but only", w.heals or 0, "heal(s) from us: not counted")
+		return
+	end
 	log("lifeline:", unit, dead and "died: streak over at " .. healer.streak or ("still alive" .. (w.save and " (a save)" or "") .. ": streak " .. (healer.streak + 1)))
 	if dead then healer.lost() else healer.kept(w.save) end
 end
