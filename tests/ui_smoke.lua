@@ -3925,6 +3925,7 @@ step("healer: top healer from the final scoreboard, records, the card's line, an
   assert(text:find("heal probe: world party1 health ok max ok"), "no health line")
   assert(text:find("would be a SAVE: party1 from 15%% to 70%%"), "no save")
   assert(text:find("heal probe: our casts 1"), "no tally")
+  assert(text:find("group member: none %(no match%)"), "no group member in the cast line")
   assert(text:find("heal probe: party1 died %- our last cast"), "no death line")
   assert(text:find("dead or alive readable in 3"), "no dead tally")
   SlashCmdList.SPICYKILLSTREAKS("healprobe")

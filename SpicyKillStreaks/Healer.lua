@@ -242,10 +242,23 @@ function healer.onCast(unit, _, spellID)
 	local okT, target = pcall(UnitName, "target")
 	local okF, friend = pcall(UnitIsFriend, "player", "target")
 	local tname = okT and target ~= nil and shown(target) or "none"
+	-- which group member the target is, without names (names can be hidden): UnitIsUnit on raidN / partyN
+	local member, how = "none", "no match"
+	local okR, raid = pcall(IsInRaid)
+	local prefix, count = (okR and raid) and "raid" or "party", (okR and raid) and 40 or 4
+	for i = 1, count do
+		local okU, same = pcall(UnitIsUnit, "target", prefix .. i)
+		if not okU then how = "error" break end
+		if isSecret(same) then how = "secret" break end
+		if same == true then member, how = prefix .. i, "ok" break end
+	end
+	local okS, self = pcall(UnitIsUnit, "target", "player")
+	if okS and not isSecret(self) and self == true then member, how = "player", "ok" end
 	probe.casts = (probe.casts or 0) + 1
 	probe.lastHeal = { at = GetTime(), spell = spell, target = tname }
 	if InCombatLockdown() then
-		log("heal probe: cast", spell, "(id " .. shown(spellID) .. ") on", tname, okF and friend == true and "(friendly)" or "")
+		log("heal probe: cast", spell, "(id " .. shown(spellID) .. ") on", tname, okF and friend == true and "(friendly)" or "",
+			"- group member:", member, "(" .. how .. ")")
 	end
 end
 
