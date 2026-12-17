@@ -306,7 +306,8 @@ function healer.track(spell, unit)
 	watching[unit] = w
 	w.id = (w.id or 0) + 1
 	w.save = w.save or save
-	if heal then w.heals = (w.heals or 0) + 1 end
+	if heal then w.heals = (w.heals or 0) + 1 elseif healer.DISPELS[spell] then w.dispels = (w.dispels or 0) + 1 end
+	w.first = w.first or GetTime()
 	local id = w.id
 	log("lifeline: watching", unit, "for", save and healer.SAVE_WATCH or healer.WATCH, "s (" .. spell .. (w.id > 1 and ", again" or "") .. ")")
 	C_Timer.After(save and healer.SAVE_WATCH or healer.WATCH, function() healer.resolve(unit, id) end)
@@ -333,6 +334,7 @@ function healer.teammateKill(attackerGUID)
 	if sp.assistAt and now - sp.assistAt < healer.ASSIST_GAP then return end -- (already counted)
 	log("assist:", who, "got a killing blow while we kept them alive" .. (attackerGUID == nil and " (a guess: the game hides who)" or ""))
 	healer.assistAt = now
+	healer.runOf(now).assists = healer.runOf(now).assists + 1
 	sp.assist(who)
 end
 
@@ -350,7 +352,7 @@ function healer.resolve(unit, id)
 		return
 	end
 	log("lifeline:", unit, dead and "died: streak over at " .. healer.streak or ("still alive" .. (w.save and " (a save)" or "") .. ": streak " .. (healer.streak + 1)))
-	if dead then healer.lost() else healer.kept(w.save) end
+	if dead then healer.lost() else healer.kept(w.save, w) end
 end
 
 local function shout(text, level)
@@ -360,9 +362,13 @@ local function shout(text, level)
 	core().celebrate("other")
 end
 
-function healer.kept(save)
+function healer.kept(save, w)
 	healer.streak = healer.streak + 1
 	local n = healer.streak
+	local run = healer.runOf(w and w.first)
+	run.heals = run.heals + (w and w.heals or 0)
+	run.dispels = run.dispels + (w and w.dispels or 0)
+	if save then run.saves = run.saves + 1 end
 	local m = S().match
 	if m then m.lifeline = math.max(m.lifeline or 0, n) end
 	S().feat("lifeline", { streak = n })
@@ -373,19 +379,135 @@ function healer.kept(save)
 		return
 	end
 	local text = healer.LIFELINES[n] or (n > 30 and n % 10 == 0 and ("UNTOUCHABLE x" .. n))
-	if text then shout(text, n >= 20 and 5 or (n >= 10 and 4 or 3)) end
+	if text then healer.lifelineCallout(text, n, run) end
+end
+
+-- The streak so far, for the lifeline card's lines: heals and dispels on the teammates who counted,
+-- saves, assists, and when it started (the first heal of its first teammate)
+function healer.runOf(started)
+	local run = healer.run
+	if not run then
+		run = { heals = 0, dispels = 0, saves = 0, assists = 0, started = started or GetTime() }
+		healer.run = run
+	end
+	return run
+end
+
+-- What the streak was, as the card's "+" lines
+function healer.runLines(n, run)
+	local lines = {}
+	local function add(text) lines[#lines + 1] = text end
+	local function count(k, one, many) return k .. " " .. (k == 1 and one or many) end
+	add(count(n, "teammate kept alive", "teammates kept alive"))
+	if run then
+		local parts = {}
+		if (run.heals or 0) > 0 then parts[#parts + 1] = count(run.heals, "heal", "heals") end
+		if (run.dispels or 0) > 0 then parts[#parts + 1] = count(run.dispels, "dispel", "dispels") end
+		if #parts > 0 then add(table.concat(parts, " and ")) end
+		if (run.saves or 0) > 0 then add(count(run.saves, "save", "saves")) end
+		if (run.assists or 0) > 0 then add(count(run.assists, "assist", "assists")) end
+		local secs = run.started and math.floor(GetTime() - run.started) or 0
+		if secs >= 30 then add(string.format("%d:%02d without losing anyone", math.floor(secs / 60), secs % 60)) end
+	end
+	return lines
+end
+
+-- The lifeline card: the callout in blue at the left or right of the screen (profile.healside),
+-- sliding in from that edge, with what the streak was under it in smaller "+" lines
+healer.CARD_COLOR = { 0.4, 0.75, 1 }
+healer.CARD_LIFE, healer.CARD_IN, healer.CARD_OUT = 5, 0.35, 0.8
+healer.CARD_SLIDE = 70
+healer.CARD_MAX = 5
+function healer.cardFrame()
+	if healer.card then return healer.card end
+	local f = CreateFrame("Frame", "SpicyKillStreaksLifeline", UIParent)
+	f:SetSize(380, 190)
+	f:SetFrameStrata("HIGH")
+	f:Hide()
+	f.title = f:CreateFontString(nil, "OVERLAY")
+	f.lines = {}
+	for i = 1, healer.CARD_MAX do f.lines[i] = f:CreateFontString(nil, "OVERLAY") end
+	f:SetScript("OnUpdate", function(self, dt) healer.cardStep(self, dt) end)
+	healer.card = f
+	return f
+end
+
+local function cardFont(fs, size)
+	fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "THICKOUTLINE")
+	local fx = core().db().profile.fx or {}
+	local path = S().fontPath and S().fontPath(fx.font)
+	if path then pcall(fs.SetFont, fs, path, size, "THICKOUTLINE") end
+end
+
+function healer.cardStep(f, dt)
+	f.t = (f.t or 0) + (dt or 0)
+	local t = f.t
+	if t >= healer.CARD_LIFE then f:Hide(); return end
+	local x = math.min(t / healer.CARD_IN, 1)
+	local ease = 1 - (1 - x) * (1 - x) * (1 - x)
+	local alpha = x
+	if t > healer.CARD_LIFE - healer.CARD_OUT then alpha = (healer.CARD_LIFE - t) / healer.CARD_OUT end
+	local right = f.side ~= "left"
+	local off = (1 - ease) * healer.CARD_SLIDE
+	f:ClearAllPoints()
+	if right then f:SetPoint("RIGHT", UIParent, "RIGHT", -40 + off, 60)
+	else f:SetPoint("LEFT", UIParent, "LEFT", 40 - off, 60) end
+	f:SetAlpha(math.max(alpha, 0))
+end
+
+function healer.lifelineCallout(text, n, run, preview)
+	local p = core().db().profile
+	if ns.stingers then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
+	if not p.doscreen and not preview then return end
+	if S().quietScreen and S().quietScreen() and not preview then return end
+	local f = healer.cardFrame()
+	local right = (p.healside or "right") ~= "left"
+	local scale = (p.fx and p.fx.scale) or 1
+	local c = healer.CARD_COLOR
+	local just, point = right and "RIGHT" or "LEFT", right and "TOPRIGHT" or "TOPLEFT"
+	cardFont(f.title, (n >= 10 and 40 or 34) * scale)
+	f.title:SetTextColor(c[1], c[2], c[3])
+	f.title:SetJustifyH(just)
+	f.title:ClearAllPoints()
+	f.title:SetPoint(point, f, point, 0, 0)
+	f.title:SetText(text)
+	local plus = string.format("|cff%02x%02x%02x+|r ", c[1] * 255, c[2] * 255, c[3] * 255)
+	local lines, prev = healer.runLines(n, run), f.title
+	for i, fs in ipairs(f.lines) do
+		local line = lines[i]
+		fs:ClearAllPoints()
+		if line then
+			cardFont(fs, 15 * scale)
+			fs:SetTextColor(0.85, 0.93, 1)
+			fs:SetJustifyH(just)
+			fs:SetPoint(point, prev, right and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, i == 1 and -6 or -3)
+			fs:SetText(plus .. line)
+			fs:Show()
+			prev = fs
+		else
+			fs:Hide()
+		end
+	end
+	f.side, f.t = right and "right" or "left", 0
+	healer.cardStep(f, 0)
+	f:Show()
 end
 
 -- The settings page's previews: the callout, nothing counted
 function healer.preview(what)
 	if what == "save" then shout("SAVED!", 4)
 	elseif what == "top" then shout("TOP HEALER!", 5)
-	else shout(healer.LIFELINES[what] or "LIFELINE!", what == 20 and 5 or (what == 10 and 4 or 3)) end
+	else
+		local n = tonumber(what) or 5
+		healer.lifelineCallout(healer.LIFELINES[n] or "LIFELINE!", n,
+			{ heals = n * 3 + 2, dispels = 4, saves = 1, assists = 2, started = GetTime() - n * 38 }, true)
+	end
 end
 
 function healer.lost()
 	local n = healer.streak
 	healer.streak = 0
+	healer.run = nil
 	if n >= 5 then core().chat("Lifeline streak over at " .. n .. ": a teammate you healed died.") end
 end
 
@@ -433,7 +555,7 @@ f:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		healer.stopProbe()
 	elseif event == "ZONE_CHANGED_NEW_AREA" then
-		healer.streak = 0
+		healer.streak, healer.run = 0, nil
 		wipe(watching)
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		pcall(healer.onCast, ...)

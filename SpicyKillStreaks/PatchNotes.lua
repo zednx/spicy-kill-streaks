@@ -11,6 +11,7 @@ ns.patchNotes = {
 			{ "Healers", "SAVED! when a big defensive (Blessing of Protection, Pain Suppression...) keeps a teammate alive" },
 			{ "Healers", "Lifeline streaks: teammates you heal (twice or more) who stay alive, from LIFELINE! to UNTOUCHABLE!" },
 			{ "Healers", "ASSIST! when a teammate you've been healing lands a killing blow" },
+			{ "Healers", "Lifeline callouts slide in at the side of the screen in blue, with what your streak was" },
 			{ "Battlegrounds", "TOP HEALER! when you healed the most on your team, and your share of its healing on the match card" },
 			{ "Records", "Most healing in a match, top healer finishes, teammates saved and your best lifeline streak" },
 			{ "Healers", "A Healers page in the menu: the switches, the callouts' sound, and your healing records" },

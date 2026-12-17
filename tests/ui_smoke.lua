@@ -3957,7 +3957,12 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   assert(H.streak == 0, "counted a single heal or dispels: " .. H.streak)
   -- five teammates who needed two heals each and lived: LIFELINE!
   for i = 1, 5 do H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
-  assert(H.streak == 5 and texts[#texts] == "LIFELINE!", "no LIFELINE: " .. H.streak .. " " .. tostring(texts[#texts]))
+  local card = rawget(_G, "SpicyKillStreaksLifeline")
+  local function cardText(fs) return fs.__text end
+  assert(H.streak == 5 and card and card:IsShown() and cardText(card.title) == "LIFELINE!",
+    "no LIFELINE card: " .. H.streak .. " " .. tostring(card and cardText(card.title)))
+  assert(tostring(cardText(card.lines[1])):find("5 teammates kept alive", 1, true)
+    and tostring(cardText(card.lines[2])):find("10 heals", 1, true), "the card's lines: " .. tostring(cardText(card.lines[1])) .. " / " .. tostring(cardText(card.lines[2])))
   -- more heals on the same teammate before the watch ends count once
   H.onCast("player", "c", 1); H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1); runTimers()
   assert(H.streak == 6, "three heals in one watch counted more than once: " .. H.streak)

@@ -2521,6 +2521,14 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 		end), 0.7)
 		c:add(button("Play", function() ns.stingers.ladder(P().healset or "stars") end), 0.3)
 	end
+	if H then
+		c:add(dropdown("Lifeline card", { right = "Right side", left = "Left side" }, { "right", "left" },
+			function() return P().healside or "right" end, function(v)
+				P().healside = v
+				H.preview(10)
+			end), 0.7)
+		c:add(button("Show", function() H.preview(10) end), 0.3)
+	end
 	cards[#cards + 1] = c
 
 	local r = ns.records and ns.records.mine()

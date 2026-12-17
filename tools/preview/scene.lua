@@ -193,6 +193,14 @@ function PREVIEW.run(env)
 			local row = R.listFrame().rows[3]
 			row:GetScript("OnMouseUp")(row, "RightButton")
 		end
+	elseif kind == "lifeline" then
+		-- (the lifeline card once slid in: lifeline:left for the left side, lifeline:5 for LIFELINE!)
+		if name == "left" then ns.core.db().profile.healside = "left" end
+		ns.healer.preview(tonumber(name) or 10)
+		local f = rawget(_G, "SpicyKillStreaksLifeline")
+		f.t = 1
+		ns.healer.cardStep(f, 0)
+		f:SetScript("OnUpdate", nil)
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.
