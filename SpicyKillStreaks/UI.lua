@@ -2390,7 +2390,8 @@ local function recordTile(value, label, sub, color, fresh)
 	local w = text(f, 10, { 0.49, 0.44, 0.40 })
 	w:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
 	w:SetText(sub or "")
-	return { frame = f, label = label, height = top + 80 }
+	-- (every tile is as tall as one with the NEW RECORD tag, so a row of them stays one height)
+	return { frame = f, label = label, height = 110 }
 end
 -- A row: what (and a line under it), the number, and who or when on the right
 local function recordRow(label, sub, value, right, color)
