@@ -3915,6 +3915,9 @@ step("healer: top healer from the final scoreboard, records, the card's line, an
   now, hp = 102, 70
   H.sample(false)
   fire("UNIT_HEALTH", "party1")
+  UnitIsDeadOrGhost = function() return true end
+  now = 103
+  H.sample(false)
   InCombatLockdown = function() return false end
   fire("PLAYER_REGEN_ENABLED")
   local text = core.debugLog.text()
@@ -3922,6 +3925,8 @@ step("healer: top healer from the final scoreboard, records, the card's line, an
   assert(text:find("heal probe: world party1 health ok max ok"), "no health line")
   assert(text:find("would be a SAVE: party1 from 15%% to 70%%"), "no save")
   assert(text:find("heal probe: our casts 1"), "no tally")
+  assert(text:find("heal probe: party1 died %- our last cast"), "no death line")
+  assert(text:find("dead or alive readable in 3"), "no dead tally")
   SlashCmdList.SPICYKILLSTREAKS("healprobe")
   assert(core.debugLog.text():find("heal probe: snapshot"), "no snapshot")
   core.debugLog.setEnabled(false)

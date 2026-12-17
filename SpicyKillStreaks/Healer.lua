@@ -146,6 +146,7 @@ function healer.read(unit)
 	r.max, r.maxState = get(UnitHealthMax, unit)
 	r.inc, r.incState = get(UnitGetIncomingHeals, unit)
 	r.abs, r.absState = get(UnitGetTotalAbsorbs, unit)
+	r.dead, r.deadState = get(UnitIsDeadOrGhost, unit)
 	if readable(r.hp) and readable(r.max) and r.max > 0 then r.pct = r.hp / r.max end
 	return r
 end
@@ -163,13 +164,22 @@ function healer.sample(force)
 	local now = GetTime()
 	for _, unit in ipairs(units) do
 		local r = healer.read(unit)
-		local state = r.hpState .. "/" .. r.maxState .. "/" .. r.incState .. "/" .. r.absState
+		local state = r.hpState .. "/" .. r.maxState .. "/" .. r.incState .. "/" .. r.absState .. "/" .. r.deadState
 		local u = probe.units[unit] or {}
 		probe.units[unit] = u
 		u.samples, u.readable = (u.samples or 0) + 1, (u.readable or 0) + (r.pct and 1 or 0)
+		u.deadReadable = (u.deadReadable or 0) + (r.deadState == "ok" and 1 or 0)
+		-- a teammate dying (when that can be read): with our last cast, to see if "kept alive" could work
+		if r.deadState == "ok" then
+			if r.dead == true and u.wasAlive then
+				local c = probe.lastHeal
+				log("heal probe:", unit, "died", c and string.format("- our last cast %.1f s before (%s on %s)", now - c.at, c.spell, c.target) or "")
+			end
+			u.wasAlive = r.dead ~= true
+		end
 		if force or u.state ~= state then
 			log("heal probe:", where(), unit, "health", r.hpState, "max", r.maxState, "incoming", r.incState,
-				"absorbs", r.absState, r.pct and string.format("(%.0f%%)", r.pct * 100) or "")
+				"absorbs", r.absState, "dead", r.deadState, r.pct and string.format("(%.0f%%)", r.pct * 100) or "")
 			u.state = state
 		end
 		-- A save, as it would be counted
@@ -214,7 +224,8 @@ function healer.stopProbe()
 	pcall(f.UnregisterEvent, f, "UNIT_HEALTH")
 	if not (core() and core().isDebugOn()) then return end
 	for unit, u in pairs(probe.units) do
-		log("heal probe: fight over:", unit, "readable in", u.readable or 0, "of", u.samples or 0, "samples")
+		log("heal probe: fight over:", unit, "health readable in", u.readable or 0, "of", u.samples or 0,
+			"samples - dead or alive readable in", u.deadReadable or 0)
 	end
 	log("heal probe: our casts", probe.casts, "- group UNIT_HEALTH events", probe.events or 0,
 		"(" .. (probe.secretEvents or 0) .. " with hidden health)")
