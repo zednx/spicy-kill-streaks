@@ -6,10 +6,12 @@ local _, ns = ...
 ns.patchNotes = {
 	{
 		version = "2.13.0", date = "2026-12-17",
-		summary = "Healers get their due: TOP HEALER at the end of a battleground.",
+		summary = "Healers get their due: SAVED!, lifeline streaks and TOP HEALER.",
 		new = {
+			{ "Healers", "SAVED! when a big defensive (Blessing of Protection, Pain Suppression...) keeps a teammate alive" },
+			{ "Healers", "Lifeline streaks: teammates you heal who stay alive, from LIFELINE! to UNTOUCHABLE!" },
 			{ "Battlegrounds", "TOP HEALER! when you healed the most on your team, and your share of its healing on the match card" },
-			{ "Records", "Most healing in a match, and how often you were top healer" },
+			{ "Records", "Most healing in a match, top healer finishes, teammates saved and your best lifeline streak" },
 		},
 	},
 	{

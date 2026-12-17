@@ -1,5 +1,5 @@
 -- Spicy Kill Streaks: rewards for healers.
--- The combat log is blocked, so the addon can't see heals land. For now:
+-- The combat log is blocked, so the addon can't see heals land. So:
 --  * At the end of a battleground, the final scoreboard's healing: our share of our team's, our
 --    place on the team, "TOP HEALER!" when we healed the most (profile.dohealer), and records.
 --  * A probe for the debug log (/sks debug): what the game lets us read for healing in combat
@@ -231,34 +231,131 @@ function healer.stopProbe()
 		"(" .. (probe.secretEvents or 0) .. " with hidden health)")
 end
 
--- Our casts: the spell, and whether its target can be read
-function healer.onCast(unit, _, spellID)
-	if unit ~= "player" or not core().isDebugOn() then return end
-	local spell = "?"
-	if readable(spellID) then
-		local ok, name = pcall(function() return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID) end)
-		spell = (ok and type(name) == "string" and not isSecret(name)) and name or tostring(spellID)
-	end
-	local okT, target = pcall(UnitName, "target")
-	local okF, friend = pcall(UnitIsFriend, "player", "target")
-	local tname = okT and target ~= nil and shown(target) or "none"
-	-- which group member the target is, without names (names can be hidden): UnitIsUnit on raidN / partyN
-	local member, how = "none", "no match"
+-- ---------------------------------------------------------------------------------------------
+-- In combat: SAVED! and the lifeline streak (profile.dolifeline)
+-- Health is hidden in battlegrounds, but who our target is (UnitIsUnit on raidN) and whether a
+-- teammate is dead (UnitIsDeadOrGhost) can be read. So: heal a teammate and they're still alive
+-- WATCH seconds later = one more for the lifeline streak; a big defensive on them and they live
+-- SAVE_WATCH seconds = SAVED!; a teammate we healed dying in that time ends the streak.
+-- Spells go by name (C_Spell.GetSpellName): English clients only, for now.
+-- ---------------------------------------------------------------------------------------------
+healer.WATCH, healer.SAVE_WATCH = 10, 8
+healer.HEALS = {}
+for _, n in ipairs({ "Flash of Light", "Holy Light", "Holy Shock", "Word of Glory", "Heal", "Greater Heal", "Lesser Heal",
+	"Flash Heal", "Renew", "Power Word: Shield", "Penance", "Binding Heal", "Prayer of Mending", "Holy Word: Serenity",
+	"Healing Touch", "Regrowth", "Rejuvenation", "Swiftmend", "Lifebloom", "Nourish", "Healing Wave",
+	"Lesser Healing Wave", "Chain Heal", "Riptide", "Earth Shield", "Healing Surge",
+	-- (dispels keep people alive too)
+	"Cleanse", "Purify", "Dispel Magic", "Cure Poison", "Abolish Poison", "Remove Curse", "Cure Disease",
+	"Abolish Disease", "Purify Spirit", "Nature's Cure", "Remove Corruption" }) do healer.HEALS[n] = true end
+healer.DEFENSIVES = {}
+for _, n in ipairs({ "Blessing of Protection", "Hand of Protection", "Blessing of Sacrifice", "Hand of Sacrifice",
+	"Lay on Hands", "Divine Intervention", "Pain Suppression", "Guardian Spirit", "Ironbark", "Life Cocoon",
+	"Spirit Link Totem" }) do healer.DEFENSIVES[n] = true end
+healer.LIFELINES = { [5] = "LIFELINE!", [10] = "GUARDIAN ANGEL!", [20] = "MIRACLE WORKER!", [30] = "UNTOUCHABLE!" }
+
+local watching = {} -- unit -> { id, save }
+healer.watching = watching
+healer.streak = 0
+
+function healer.spellName(spellID)
+	if not readable(spellID) then return nil end
+	local ok, name = pcall(function() return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID) end)
+	if ok and type(name) == "string" and not isSecret(name) then return name end
+	return nil
+end
+
+-- Which group member our target is, without names: "raid3" / "party2" / "player", or nil; and why
+function healer.targetMember()
+	local okS, self = pcall(UnitIsUnit, "target", "player")
+	if okS and not isSecret(self) and self == true then return "player", "ok" end
 	local okR, raid = pcall(IsInRaid)
 	local prefix, count = (okR and raid) and "raid" or "party", (okR and raid) and 40 or 4
 	for i = 1, count do
 		local okU, same = pcall(UnitIsUnit, "target", prefix .. i)
-		if not okU then how = "error" break end
-		if isSecret(same) then how = "secret" break end
-		if same == true then member, how = prefix .. i, "ok" break end
+		if not okU then return nil, "error" end
+		if isSecret(same) then return nil, "secret" end
+		if same == true then return prefix .. i, "ok" end
 	end
-	local okS, self = pcall(UnitIsUnit, "target", "player")
-	if okS and not isSecret(self) and self == true then member, how = "player", "ok" end
+	return nil, "no match"
+end
+
+local function isDead(unit)
+	local ok, dead = pcall(UnitIsDeadOrGhost, unit)
+	if not ok or isSecret(dead) then return nil end
+	return dead == true
+end
+
+-- A heal or defensive on a teammate: watch them
+function healer.track(spell, unit)
+	if not (spell and unit and unit ~= "player") or not core().db().profile.dolifeline then return end
+	local save = healer.DEFENSIVES[spell]
+	if not (save or healer.HEALS[spell]) then return end
+	if isDead(unit) ~= false then return end
+	local w = watching[unit] or {}
+	watching[unit] = w
+	w.id = (w.id or 0) + 1
+	w.save = w.save or save
+	local id = w.id
+	C_Timer.After(save and healer.SAVE_WATCH or healer.WATCH, function() healer.resolve(unit, id) end)
+end
+
+-- The watch is over: alive, one more; dead, the streak ends
+function healer.resolve(unit, id)
+	local w = watching[unit]
+	if not w or w.id ~= id then return end -- (healed again since: the later heal decides)
+	watching[unit] = nil
+	local okE, exists = pcall(UnitExists, unit)
+	if not (okE and exists == true) then return end
+	local dead = isDead(unit)
+	if dead == nil then return end
+	if dead then healer.lost() else healer.kept(w.save) end
+end
+
+local function shout(text, level)
+	local p = core().db().profile
+	if p.doscreen then core().showText(text, "rank", level) end
+	if ns.stingers then pcall(ns.stingers.play, p.assistset, math.min(level, 5)) end
+	core().celebrate("other")
+end
+
+function healer.kept(save)
+	healer.streak = healer.streak + 1
+	local n = healer.streak
+	local m = S().match
+	if m then m.lifeline = math.max(m.lifeline or 0, n) end
+	S().feat("lifeline", { streak = n })
+	if save then
+		if m then m.saves = (m.saves or 0) + 1 end
+		S().feat("save", {})
+		shout("SAVED!", 4)
+		return
+	end
+	local text = healer.LIFELINES[n] or (n > 30 and n % 10 == 0 and ("UNTOUCHABLE x" .. n))
+	if text then shout(text, n >= 20 and 5 or (n >= 10 and 4 or 3)) end
+end
+
+function healer.lost()
+	local n = healer.streak
+	healer.streak = 0
+	if n >= 5 then core().chat("Lifeline streak over at " .. n .. ": a teammate you healed died.") end
+end
+
+-- Our casts: track heals, and (with /sks debug) log what can be read
+function healer.onCast(unit, _, spellID)
+	if unit ~= "player" then return end
+	local spell = healer.spellName(spellID)
+	local member, how = healer.targetMember()
+	pcall(healer.track, spell, member)
+	if not core().isDebugOn() then return end
+	local okT, target = pcall(UnitName, "target")
+	local okF, friend = pcall(UnitIsFriend, "player", "target")
+	local tname = okT and target ~= nil and shown(target) or "none"
 	probe.casts = (probe.casts or 0) + 1
-	probe.lastHeal = { at = GetTime(), spell = spell, target = tname }
+	probe.lastHeal = { at = GetTime(), spell = spell or tostring(spellID), target = tname }
 	if InCombatLockdown() then
-		log("heal probe: cast", spell, "(id " .. shown(spellID) .. ") on", tname, okF and friend == true and "(friendly)" or "",
-			"- group member:", member, "(" .. how .. ")")
+		log("heal probe: cast", spell or "?", "(id " .. shown(spellID) .. ") on", tname, okF and friend == true and "(friendly)" or "",
+			"- group member:", member or "none", "(" .. how .. ")")
 	end
 end
 
@@ -279,6 +376,7 @@ end
 
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
+f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
 f:SetScript("OnEvent", function(_, event, ...)
 	if not (ns.core and ns.core.db and ns.core.db()) then return end
@@ -286,6 +384,9 @@ f:SetScript("OnEvent", function(_, event, ...)
 		healer.startProbe()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		healer.stopProbe()
+	elseif event == "ZONE_CHANGED_NEW_AREA" then
+		healer.streak = 0
+		wipe(watching)
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		pcall(healer.onCast, ...)
 	elseif event == "UNIT_HEALTH" then

@@ -3,8 +3,9 @@
 ## v2.13.0
 
 - **Top healer.** At the end of a battleground, the final scoreboard's healing is compared with your team's: heal the most (and at least a fifth of the team's healing, on a team of 3 or more) and you get a **TOP HEALER!** callout. The match card shows your share and place ("38% of your team's (1st of 10)"). Switch: Callouts > Battlegrounds > Top healer.
-- **Records:** most healing in a match, and how many matches you were top healer.
-- **For testing:** with `/sks debug` on, a healing probe writes to the debug log in every fight: whether your group's health, incoming heals and absorbs can be read, your casts, and the "saves" it would count (a teammate under 20% back over 50% within 6 seconds). `/sks healprobe` takes a snapshot.
+- **SAVED! and lifeline streaks.** WoW Forever hides your teammates' health in battlegrounds, but not who you're healing or whether they die. So: heal a teammate and if they're still alive 10 seconds later, your **lifeline streak** grows (callouts at 5, 10, 20 and 30: LIFELINE!, GUARDIAN ANGEL!, MIRACLE WORKER!, UNTOUCHABLE!). Put a big defensive on them (Blessing of Protection or Sacrifice, Lay on Hands, Pain Suppression, Guardian Spirit, Ironbark...) and they live 8 seconds: **SAVED!** A teammate you healed dying ends the streak. Dispels count as heals; heals on yourself and pets don't. Works in the open world too, in a group. Spells go by name, so English clients only for now. Switch: Callouts > Battlegrounds > Saves and lifelines. The match card shows your saves and best lifeline.
+- **Records:** most healing in a match, top healer finishes, teammates saved and your best lifeline streak.
+- **For testing (still there):** with `/sks debug` on, a healing probe writes to the debug log in every fight: whether your group's health, incoming heals and absorbs can be read, your casts, and the "saves" it would count (a teammate under 20% back over 50% within 6 seconds). `/sks healprobe` takes a snapshot.
 
 ## v2.12.0
 

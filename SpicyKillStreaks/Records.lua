@@ -113,6 +113,14 @@ function records.on(name, data)
 			end
 		end
 		if data.top then count(r, "topHealer") end
+	elseif name == "lifeline" then
+		local beat, before = best(r, "lifeline", data.streak or 0)
+		if beat and before >= 5 and data.streak == before + 1 then
+			r.fresh.lifeline = true
+			core().chat("New record: best lifeline streak.")
+		end
+	elseif name == "save" then
+		count(r, "saves")
 	elseif name == "kudosGot" then
 		best(r, "kudosOne", data.count or 0, { deed = data.deed })
 	end

@@ -90,6 +90,7 @@ local defaults = {
 		dogank = true,           -- shame instead of a callout for killing a grey-level player (SPECIAL.greyLevel)
 		doganked = true,         -- "got ganked by" when a player 10+ levels above you kills you
 		dopve = false,
+		dolifeline = true,       -- SAVED! and the lifeline streak: teammates we healed who stayed alive (Healer.lua)
 		dohealer = true,         -- "TOP HEALER!" when we healed the most on our team (from the final scoreboard)
 		dobgsummary = true,      -- at the end of a battleground or arena: our killing blows and best streak, to share or not
 		doflagcap = true,        -- "FLAG CAPTURED!" when the battleground says we captured a flag
@@ -4716,6 +4717,7 @@ function SPECIAL.sampleMatch()
 		victims = { Shadowstep = 3, Brightmane = 1 }, killers = { Grumbletusk = 2 }, longestLife = 250,
 		classes = { Shadowstep = "ROGUE", Grumbletusk = "WARRIOR" }, teams = { [0] = 10, [1] = 10 },
 		heal = { mine = 38120, team = 100316, share = 0.38, rank = 1, of = 10 },
+		saves = 2, lifeline = 12,
 		row = { damageDone = 412880, healingDone = 38120,
 			stats = { { name = "Flag Captures", pvpStatValue = 2 }, { name = "Flag Returns", pvpStatValue = 1 } } } }
 end

@@ -1088,7 +1088,7 @@ BUNDLES.callouts = {
 	-- which had nothing to do when clicked)
 	options = { { "classic", "The basics" }, { "all", "All the spice" } },
 	classic = { "doheadshot", "dofirstblood", "doretribution", "dopancake" },
-	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "dohealer" }, -- (not assists: off until turned on, with their own switches)
+	extra = { "dobiggame", "docomeback", "dosurprises", "dogank", "doganked", "doflagcap", "doflagsounds", "dobgsummary", "dohealer", "dolifeline" }, -- (not assists: off until turned on, with their own switches)
 	notes = {
 		classic = "Headshot, First Blood, Retribution and Pancake: the announcer basics.",
 		all = "Everything: also Big Game Hunter, ganks, comebacks, surprises, flag sounds and the match summary.",
@@ -1535,6 +1535,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("dobgguess", "Kills (best guess)", "The game hides killing blows; may count a party member's"), 0.5)
 	c:more(ptoggle("dobgsummary", "Match summary", "Your killing blows and best streak at the end"), 0.5)
 	c:more(ptoggle("dohealer", "Top healer", "\"TOP HEALER!\" when you healed the most on your team"), 0.5)
+	c:more(ptoggle("dolifeline", "Saves and lifelines", "SAVED! and a streak for teammates you heal who stay alive"), 0.5)
 	c:more(ptoggle("doflagcap", "Flag captures", "\"FLAG CAPTURED!\" when you capture one"), 0.5)
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
@@ -2547,6 +2548,11 @@ sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-
 		r.kudosOne and r.kudosOne.deed or "", COLORS.gold), 1)
 	c:add(recordRow("Friends avenged", nil, dash(v("avenged")), "Request help"), 1)
 	local healed = v("healMatch")
+	if v("saves") > 0 or v("lifeline") > 0 then
+		c:add(recordRow("Teammates saved", "a big defensive, and they lived", dash(v("saves")), "", { 0.4, 1, 0.5 }), 1)
+		c:add(recordRow("Best lifeline streak", "teammates you healed who stayed alive", dash(v("lifeline")),
+			place("lifeline"), { 0.4, 1, 0.5 }), 1)
+	end
 	if healed > 0 then
 		local fn = AbbreviateNumbers or AbbreviateLargeNumbers
 		local ok, short = false, nil
@@ -3046,7 +3052,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 28, 30, 22
 -- Classic switches the newer extras off; Modern puts them back to their defaults.
 local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
-	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" },
+	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" }, { nil, "dolifeline" },
 	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
@@ -5156,7 +5162,7 @@ local summary
 
 local SUMMARY_W = 640
 local SUMMARY_PAD = 18
-local SUMMARY_ROWS = 6
+local SUMMARY_ROWS = 8
 local SUMMARY_ROW_H = 26
 
 -- A stat tile: a coloured strip on top, a big number, a small label, and a line under it
@@ -5506,6 +5512,8 @@ function ui.matchSummary(match)
 	if heal and ns.healer then
 		moments[#moments + 1] = { healTop and "Top healer" or "Your healing", ns.healer.shareText(heal), healTop and COLORS.gold or nil }
 	end
+	if (match.saves or 0) > 0 then moments[#moments + 1] = { "Teammates saved", tostring(match.saves), { 0.4, 1, 0.5 } } end
+	if (match.lifeline or 0) >= 5 then moments[#moments + 1] = { "Best lifeline", tostring(match.lifeline), { 0.4, 1, 0.5 } } end
 	if (match.longestLife or 0) >= 60 then moments[#moments + 1] = { "Longest life", clockText(match.longestLife) } end
 	local teams = match.teams or {}
 	if match.faction and teams[0] and teams[1] then

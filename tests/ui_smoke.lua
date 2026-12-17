@@ -3933,6 +3933,57 @@ step("healer: top healer from the final scoreboard, records, the card's line, an
   core.debugLog.setEnabled(false)
   UnitExists, UnitHealth, UnitHealthMax, UnitIsDeadOrGhost, InCombatLockdown, GetTime = unpack(saved, 1, 6)
 end)
+step("healer: SAVED! and the lifeline streak, from who our target is and whether they died", function()
+  local H, core = ns.healer, ns.core
+  local P = core.db().profile
+  local saved = { UnitIsUnit, UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Spell }
+  local texts, said = {}, {}
+  local savedShow, savedChat = core.showText, core.chat
+  core.showText = function(t) texts[#texts + 1] = t end
+  core.chat = function(t) said[#said + 1] = t end
+  P.dolifeline, P.doscreen = true, true
+  local names = { [1] = "Flash of Light", [2] = "Blessing of Protection", [3] = "Seal of Justice" }
+  C_Spell = setmetatable({ GetSpellName = function(id) return names[id] end }, { __index = saved[5] })
+  local target, dead = "raid3", false
+  IsInRaid = function() return true end
+  UnitIsUnit = function(a, b) return a == "target" and b == target end
+  UnitExists = function(u) return u == "raid3" or u == "raid4" end
+  UnitIsDeadOrGhost = function() return dead end
+  fire("ZONE_CHANGED_NEW_AREA")
+  assert(H.targetMember() == "raid3")
+  -- five heals, each on a teammate who lived: LIFELINE!
+  for i = 1, 5 do H.onCast("player", "c", 1); runTimers() end
+  assert(H.streak == 5 and texts[#texts] == "LIFELINE!", "no LIFELINE: " .. H.streak .. " " .. tostring(texts[#texts]))
+  -- healing the same teammate again before the watch ends counts once
+  H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 6, "two heals in one watch counted twice: " .. H.streak)
+  -- not for a seal, ourselves, or someone outside the group
+  H.onCast("player", "c", 3); runTimers()
+  target = "player"; H.onCast("player", "c", 1); runTimers()
+  target = "nobody"; H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 6, "counted a seal, a self-heal or a stranger")
+  -- a big defensive and they lived: SAVED!, on the match and in the records
+  target = "raid4"
+  core.special.match = { kills = 0 }
+  H.onCast("player", "c", 2); runTimers()
+  assert(texts[#texts] == "SAVED!" and core.special.match.saves == 1 and core.special.match.lifeline == 7, "no SAVED!")
+  local r = ns.records.mine()
+  assert(r.saves and r.saves.v >= 1 and r.lifeline and r.lifeline.v >= 7, "not in the records")
+  -- a teammate we healed died: the streak ends
+  H.onCast("player", "c", 1)
+  dead = true
+  runTimers()
+  assert(H.streak == 0 and said[#said]:find("Lifeline streak over at 7"), "the streak didn't end: " .. tostring(said[#said]))
+  -- switched off: nothing
+  dead = false
+  P.dolifeline = false
+  H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 0, "counted while off")
+  P.dolifeline = true
+  core.special.match = nil
+  core.showText, core.chat = savedShow, savedChat
+  UnitIsUnit, UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Spell = unpack(saved, 1, 5)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)
