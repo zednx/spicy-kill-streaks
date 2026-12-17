@@ -297,6 +297,7 @@ function healer.track(spell, unit)
 	w.id = (w.id or 0) + 1
 	w.save = w.save or save
 	local id = w.id
+	log("lifeline: watching", unit, "for", save and healer.SAVE_WATCH or healer.WATCH, "s (" .. spell .. (w.id > 1 and ", again" or "") .. ")")
 	C_Timer.After(save and healer.SAVE_WATCH or healer.WATCH, function() healer.resolve(unit, id) end)
 end
 
@@ -306,9 +307,10 @@ function healer.resolve(unit, id)
 	if not w or w.id ~= id then return end -- (healed again since: the later heal decides)
 	watching[unit] = nil
 	local okE, exists = pcall(UnitExists, unit)
-	if not (okE and exists == true) then return end
+	if not (okE and exists == true) then log("lifeline:", unit, "left the group: not counted"); return end
 	local dead = isDead(unit)
-	if dead == nil then return end
+	if dead == nil then log("lifeline:", unit, "- can't tell if they're alive: not counted"); return end
+	log("lifeline:", unit, dead and "died: streak over at " .. healer.streak or ("still alive" .. (w.save and " (a save)" or "") .. ": streak " .. (healer.streak + 1)))
 	if dead then healer.lost() else healer.kept(w.save) end
 end
 
