@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.13.1", date = "2026-12-18",
+		summary = "War declarations reach the whole guild.",
+		fixed = {
+			{ "At War", "Guildmates take an officer's war declaration unless their roster shows for sure the sender isn't an officer" },
+		},
+	},
+	{
 		version = "2.13.0", date = "2026-12-17",
 		summary = "Healers get their due: SAVED!, lifeline streaks and TOP HEALER.",
 		new = {

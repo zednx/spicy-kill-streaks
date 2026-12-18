@@ -843,6 +843,7 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   W.forgetRoster()
   assert(W.isOfficer("Somebody Else-Realm", "Player-1-00000B05") == true, "the officer wasn't found by GUID")
   assert(W.isOfficer("Spicy Boss-Realm", "Player-1-00000BE0") == false, "the GUID didn't win over the name")
+  assert(W.isOfficer("Peon-Realm", "Player-1-0000FFFF") == nil, "a name match turned down a sender whose GUID isn't in the roster")
   GetNumGuildMembers, GetGuildRosterInfo = function() return 2 end, plainRoster
   W.forgetRoster()
   local sent, said = {}, {}
@@ -869,6 +870,14 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   fire("GUILD_ROSTER_UPDATE")
   assert(W.against("Evil Inc"), "the declaration wasn't taken once the roster came")
   W.store().active[W.guildKey("Evil Inc")] = nil
+  -- the roster never comes: trusted after the wait (the sender's addon checked its rank)
+  loaded = false
+  W.forgetRoster()
+  msg("Somebody New-Realm", "+", "Spice Guild", "Never Roster", "0", "0", tostring(time()))
+  assert(not W.against("Never Roster"), "not held for the roster")
+  W.flushPending()
+  assert(W.against("Never Roster"), "a declaration from someone not in the roster wasn't trusted")
+  W.store().active[W.guildKey("Never Roster")] = nil
   GetNumGuildMembers, C_GuildInfo = fullNum, oldCGI
   W.forgetRoster()
   -- we meet one: an alert; the tooltip says so

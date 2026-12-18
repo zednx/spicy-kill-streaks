@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.13.1
+
+- **Fixed: war declarations still not reaching some guildmates.** Your own addon already checks you're an officer before you can declare, so guildmates now trust a war message unless their guild roster shows for sure that the sender isn't an officer (found by their character ID, so name forms and shared first names don't matter). Messages from someone the roster can't place are taken after a short wait for the roster. Guildmates need 2.13.1.
+
 ## v2.13.0
 
 - **Top healer.** At the end of a battleground, the final scoreboard's healing is compared with your team's: heal the most (and at least a fifth of the team's healing, on a team of 3 or more) and you get a **TOP HEALER!** callout. The match card shows your share and place ("38% of your team's (1st of 10)"). 

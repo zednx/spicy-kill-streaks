@@ -9,8 +9,9 @@
 --   "L"  at login: the wars we know, "name:target:until:at:kills;..." (officers' are taken;
 --        anyone's raise the kill counts), answered once by officers with theirs ("R", same format)
 --   "K"  a guildmate killed a member of an enemy guild: enemy guild, victim GUID
--- "Officer": the Guild Master or the rank directly below (guild rank index 0 or 1), checked in
--- the guild roster for everyone who sends "+", "-", "L" or "R".
+-- "Officer": the Guild Master or the rank directly below (guild rank index 0 or 1). The sender's
+-- addon checks its own rank; receivers turn down "+", "-", "L" or "R" only from someone their
+-- guild roster shows below officer (by GUID, sent last from 2.13), and trust it when unsure.
 local _, ns = ...
 local war = {}
 ns.war = war
@@ -199,9 +200,12 @@ war.forgetRoster = function() roster = nil end
 function war.isOfficer(name, guid)
 	local r = rosterRanks()
 	local rank = isPlayerGUID(guid) and r.guid[guid] or nil
-	if rank == nil then rank = r.full[fullKey(name) or ""] end
+	if rank ~= nil then return rank <= OFFICER_RANK end
+	rank = r.full[fullKey(name) or ""]
 	if rank == nil then rank = r.first[playerKey(name) or ""] end
 	if rank == nil then return nil end
+	-- (a GUID we didn't find: a name can match someone else, so it can say yes but not no)
+	if rank > OFFICER_RANK and isPlayerGUID(guid) then return nil end
 	return rank <= OFFICER_RANK
 end
 
@@ -542,8 +546,10 @@ function war.receive(sender, channel, fields)
 		C_Timer.After(war.ROSTER_WAIT, war.flushPending)
 		return
 	end
-	if officer == nil and kind ~= "K" then log(sender, "isn't in our guild roster (" .. rosterRanks().count .. " members read)") end
-	officer = officer == true
+	-- The sender's addon only lets officers declare; we turn a message down only when our roster
+	-- says for sure they aren't one (someone sending war messages by hand). Can't tell: trust it.
+	if officer == nil and kind ~= "K" then log(sender, "isn't in our guild roster (" .. rosterRanks().count .. " members read): trusted") end
+	officer = officer ~= false
 	if (kind == "+" or kind == "-") and not officer then log("ignored", kind, "from", sender, ": not an officer") end
 	if kind == "+" then
 		if not officer then return end
