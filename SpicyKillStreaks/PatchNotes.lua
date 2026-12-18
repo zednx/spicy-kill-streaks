@@ -17,7 +17,7 @@ ns.patchNotes = {
 			{ "Healers", "A Healers page in the menu: the switches, the callouts' sound, and your healing records" },
 		},
 		fixed = {
-			{ "At War", "A war declared by an officer reaches the whole guild again, when other characters share the officer's first name" },
+			{ "At War", "A war declared by an officer reaches the whole guild again (officers are found by character, and the guild roster is loaded when needed)" },
 		},
 	},
 	{

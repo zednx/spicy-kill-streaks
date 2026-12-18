@@ -16,6 +16,13 @@ local war = {}
 ns.war = war
 
 local function core() return ns.core end
+local function log(...)
+	local c = ns.core
+	if not (c and c.isDebugOn and c.isDebugOn()) then return end
+	local parts = {}
+	for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+	c.debugLog.add("war: " .. table.concat(parts, " "))
+end
 local function cfg() return ns.core.db().profile.war end
 
 local OFFICER_RANK = 1     -- rank indexes 0 (Guild Master) and 1 count as officers
@@ -159,30 +166,43 @@ local roster, rosterAt
 -- first name (roster.first: the best rank among everyone with it, for a sender whose name comes
 -- without its family name). By whole name first: many characters can share a first name, and
 -- keying only by it let a low-ranked alt hide an officer.
+-- The game fills the roster only after something asks for it (the Guild window does): ask
+function war.requestRoster()
+	local ask = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
+	if type(ask) == "function" then pcall(ask) end
+end
+
 local function rosterRanks()
 	local now = GetTime()
 	if roster and rosterAt and now - rosterAt < 30 then return roster end
-	roster, rosterAt = { full = {}, first = {} }, now
+	roster, rosterAt = { full = {}, first = {}, guid = {}, count = 0 }, now
 	if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return roster end
 	pcall(function()
 		for i = 1, GetNumGuildMembers() or 0 do
-			local name, _, rankIndex = GetGuildRosterInfo(i)
+			local name, _, rankIndex, _, _, _, _, _, _, _, _, _, _, _, _, _, guid = GetGuildRosterInfo(i)
 			if type(rankIndex) == "number" then
+				if isPlayerGUID(guid) then roster.guid[guid] = rankIndex end
 				local full, first = fullKey(name), playerKey(name)
-				if full then roster.full[full] = rankIndex end
+				if full then roster.full[full] = rankIndex; roster.count = roster.count + 1 end
 				if first and (roster.first[first] == nil or rankIndex < roster.first[first]) then roster.first[first] = rankIndex end
 			end
 		end
 	end)
+	-- (not loaded yet: ask for it, and don't keep the empty one)
+	if roster.count == 0 then rosterAt = nil; war.requestRoster() end
 	return roster
 end
 war.forgetRoster = function() roster = nil end
 
-function war.isOfficer(name)
+-- true or false; nil when they aren't in the roster we have (it may not be loaded yet).
+-- By GUID when the message carries one (names come in several forms, see Levels.key)
+function war.isOfficer(name, guid)
 	local r = rosterRanks()
-	local rank = r.full[fullKey(name) or ""]
+	local rank = isPlayerGUID(guid) and r.guid[guid] or nil
+	if rank == nil then rank = r.full[fullKey(name) or ""] end
 	if rank == nil then rank = r.first[playerKey(name) or ""] end
-	return rank ~= nil and rank <= OFFICER_RANK
+	if rank == nil then return nil end
+	return rank <= OFFICER_RANK
 end
 
 function war.iAmOfficer()
@@ -202,15 +222,20 @@ local function send(kind, ...)
 	if not sharing() then return end
 	local fields = { "Z", core().VERSION, kind, cleanGuild(ourGuild()) or "" }
 	for i = 1, select("#", ...) do fields[#fields + 1] = tostring((select(i, ...))) end
+	-- (the sender's GUID last, from 2.13: matched in the roster by it)
+	local guid = core().playerGUID()
+	if isPlayerGUID(guid) then fields[#fields + 1] = guid end
 	core().sendAddonMessage(table.concat(fields, "\t"), "GUILD")
 end
 
 local function warList()
-	local items = {}
+	-- (as many as fit in one 255-byte message, next to the header and the GUID)
+	local items, size = {}, 0
 	for _, item in ipairs(war.sortedActive()) do
 		local w = item.war
-		items[#items + 1] = table.concat({ w.name, w.target or 0, w.untilTime or 0, w.at or 0, w.ours or 0 }, ":")
-		if #items >= 6 then break end -- (fits in one message)
+		local one = table.concat({ w.name, w.target or 0, w.untilTime or 0, w.at or 0, w.ours or 0 }, ":")
+		if size + #one + 1 > war.LIST_BYTES then break end
+		items[#items + 1], size = one, size + #one + 1
 	end
 	return table.concat(items, ";")
 end
@@ -498,11 +523,28 @@ local function readList(payload, fromOfficer)
 	end
 end
 
+-- Where the sender's GUID sits in each kind of message (after the fields older versions send)
+war.GUID_AT = { ["+"] = 9, ["-"] = 6, L = 6, R = 6, K = 7 }
+
 function war.receive(sender, channel, fields)
-	if channel ~= "GUILD" or not sharing() then return end
-	if fields[4] ~= cleanGuild(ourGuild()) then return end
+	if channel ~= "GUILD" then return end
+	if not sharing() then log("ignored from", sender, ": At War or guild sharing is off, or in PvP") return end
+	if fields[4] ~= cleanGuild(ourGuild()) then log("ignored from", sender, ": another guild") return end
 	local kind = fields[3]
-	local officer = war.isOfficer(sender)
+	local guid = fields[war.GUID_AT[kind] or 0]
+	local officer = war.isOfficer(sender, guid)
+	-- Not in our roster: it may not be loaded yet. Ask for it, and try once more when it comes
+	-- (or after ROSTER_WAIT seconds).
+	if officer == nil and kind ~= "K" and not fields.retry then
+		fields.retry = true
+		war.requestRoster()
+		war.pending[#war.pending + 1] = { sender = sender, channel = channel, fields = fields }
+		C_Timer.After(war.ROSTER_WAIT, war.flushPending)
+		return
+	end
+	if officer == nil and kind ~= "K" then log(sender, "isn't in our guild roster (" .. rosterRanks().count .. " members read)") end
+	officer = officer == true
+	if (kind == "+" or kind == "-") and not officer then log("ignored", kind, "from", sender, ": not an officer") end
 	if kind == "+" then
 		if not officer then return end
 		local name = cleanGuild(core().safeText(fields[5]))
@@ -540,6 +582,18 @@ function war.receive(sender, channel, fields)
 	if war.onChange then pcall(war.onChange) end
 end
 
+-- Messages waiting for the roster: try them again (each only once more)
+war.ROSTER_WAIT = 5
+war.LIST_BYTES = 160
+war.pending = {}
+function war.flushPending()
+	if #war.pending == 0 then return end
+	local list = war.pending
+	war.pending = {}
+	roster = nil
+	for _, m in ipairs(list) do pcall(war.receive, m.sender, m.channel, m.fields) end
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Events
 -- ---------------------------------------------------------------------------------------------
@@ -558,7 +612,9 @@ watch:SetScript("OnEvent", function(_, event, a, b)
 		if usable(a) then pcall(war.sight, a) end
 	elseif event == "GUILD_ROSTER_UPDATE" then
 		roster = nil
+		if #war.pending > 0 then war.flushPending() end
 	elseif event == "PLAYER_ENTERING_WORLD" and (a or b) then
+		war.requestRoster() -- (loaded by the time anyone's war messages arrive)
 		-- login or /reload: wars that ran out while we were away end; tell the guild what we know
 		C_Timer.After(20, function()
 			if not (ns.core and ns.core.db()) or not cfg().enabled then return end

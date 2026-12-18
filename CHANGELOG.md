@@ -9,7 +9,7 @@
 - **Healers page** in the menu (under PvP): the switches for all of this, a button to see each callout, the callouts' sound (any stinger set: Stars, Synth, Inferno, Blaster, Custom or None), and your healing records.
 - **Records:** most healing in a match, top healer finishes, teammates saved and your best lifeline streak.
 - The settings window is a little taller (at least 750) so the longer menu fits.
-- **Fixed: war declarations not reaching the guild.** Officers were looked up in the guild roster by first name only, so when several characters shared the officer's first name, a lower-ranked one could hide them and everyone else ignored the declaration. Now by whole name first. Guildmates on this version pick up wars already declared when they log in.
+- **Fixed: war declarations not reaching the guild.** Guildmates check that a declaration comes from an officer in their guild roster, and that check could miss: the roster wasn't loaded until someone opened the Guild window, and officers were looked up by first name only (another character with that first name could hide them). Now the sender is matched by their character ID (GUID), then by whole name, and the roster is loaded when needed. Guildmates need this version too; they pick up wars already declared when they log in. With `/sks debug` on, the log says why a war message was ignored.
 - **For testing (still there):** with `/sks debug` on, a healing probe writes to the debug log in every fight: whether your group's health, incoming heals and absorbs can be read, your casts, and the "saves" it would count (a teammate under 20% back over 50% within 6 seconds). `/sks healprobe` takes a snapshot.
 
 ## v2.12.0

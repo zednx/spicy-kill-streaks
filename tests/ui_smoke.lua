@@ -834,6 +834,15 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   assert(W.isOfficer("Spicy Boss-Realm") and W.isOfficer("Spicy Boss"), "the officer wasn't seen past an alt with their first name")
   assert(not W.isOfficer("Spicy Alt-Realm") and not W.isOfficer("Peon-Realm"), "a member counted as an officer")
   assert(W.isOfficer("Spicy-Realm"), "a sender without a family name wasn't matched by first name")
+  -- by GUID when the message has one, whatever form the sender's name comes in
+  GetGuildRosterInfo = function(i)
+    local row = ({ { "Spicy Boss-Realm", 0, "Player-1-00000B05" }, { "Peon-Realm", 4, "Player-1-00000BE0" } })[i] or {}
+    return row[1], "r", row[2], nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, row[3]
+  end
+  GetNumGuildMembers = function() return 2 end
+  W.forgetRoster()
+  assert(W.isOfficer("Somebody Else-Realm", "Player-1-00000B05") == true, "the officer wasn't found by GUID")
+  assert(W.isOfficer("Spicy Boss-Realm", "Player-1-00000BE0") == false, "the GUID didn't win over the name")
   GetNumGuildMembers, GetGuildRosterInfo = function() return 2 end, plainRoster
   W.forgetRoster()
   local sent, said = {}, {}
@@ -848,6 +857,20 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   assert(not W.against("Bad Company"), "a member's declaration was taken")
   msg("Boss Lady-Realm", "+", "Spice Guild", "Bad Company", "2", "0", tostring(time()))
   assert(W.against("Bad Company"), "the officer's declaration wasn't taken")
+  -- the roster not loaded yet (nobody opened the Guild window): asked for, the declaration taken once it comes
+  local asked, loaded, fullNum = 0, false, GetNumGuildMembers
+  local oldCGI = C_GuildInfo
+  C_GuildInfo = setmetatable({ GuildRoster = function() asked = asked + 1 end }, { __index = oldCGI })
+  GetNumGuildMembers = function() return loaded and 2 or 0 end
+  W.forgetRoster()
+  msg("Boss Lady-Realm", "+", "Spice Guild", "Evil Inc", "0", "0", tostring(time()))
+  assert(not W.against("Evil Inc") and asked > 0, "the roster wasn't asked for")
+  loaded = true
+  fire("GUILD_ROSTER_UPDATE")
+  assert(W.against("Evil Inc"), "the declaration wasn't taken once the roster came")
+  W.store().active[W.guildKey("Evil Inc")] = nil
+  GetNumGuildMembers, C_GuildInfo = fullNum, oldCGI
+  W.forgetRoster()
   -- we meet one: an alert; the tooltip says so
   IsInInstance = function() return false, "none" end
   fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
@@ -905,6 +928,8 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   sent = {}
   assert(W.declare("Rival Crew", 0, 7))
   assert(sent[1] and sent[1]:find("\t%+\tSpice Guild\tRival Crew\t0\t%d+"), tostring(sent[1]))
+  local f9 = select(9, strsplit("\t", sent[1]))
+  assert(f9 and f9:find("^Player%-") and W.GUID_AT["+"] == 9, "the declaration doesn't carry our GUID: " .. tostring(sent[1]))
   ns.ui.open(); ns.ui.show("war", true)
   assert(W.makePeace("Rival Crew") and not W.against("Rival Crew"))
   -- an officer gets a card to post the end in guild chat (a click: the game needs one)
