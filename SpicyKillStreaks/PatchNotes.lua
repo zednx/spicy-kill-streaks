@@ -16,6 +16,9 @@ ns.patchNotes = {
 			{ "Records", "Most healing in a match, top healer finishes, teammates saved and your best lifeline streak" },
 			{ "Healers", "A Healers page in the menu: the switches, the callouts' sound, and your healing records" },
 		},
+		fixed = {
+			{ "At War", "A war declared by an officer reaches the whole guild again, when other characters share the officer's first name" },
+		},
 	},
 	{
 		version = "2.12.0", date = "2026-12-17",

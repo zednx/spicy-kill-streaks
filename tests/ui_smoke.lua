@@ -823,6 +823,18 @@ step("At War: officers declare, kills earn Scoville, sightings alert, the kill g
   GetGuildInfo = function(u) if u == "player" then return "Spice Guild", "Rank", myRank end return "Bad Company" end
   GetNumGuildMembers = function() return 2 end
   GetGuildRosterInfo = function(i) if i == 1 then return "Boss Lady-Realm", "Officer", 1 end return "Peon-Realm", "Member", 4 end
+  -- characters sharing a first name: each by their whole name (an alt's rank doesn't hide the officer)
+  local plainRoster = GetGuildRosterInfo
+  GetNumGuildMembers = function() return 3 end
+  GetGuildRosterInfo = function(i)
+    return ({ { "Spicy Boss-Realm", "GM", 0 }, { "Spicy Alt-Realm", "Member", 4 }, { "Peon-Realm", "Member", 4 } })[i][1],
+      "r", ({ 0, 4, 4 })[i]
+  end
+  W.forgetRoster()
+  assert(W.isOfficer("Spicy Boss-Realm") and W.isOfficer("Spicy Boss"), "the officer wasn't seen past an alt with their first name")
+  assert(not W.isOfficer("Spicy Alt-Realm") and not W.isOfficer("Peon-Realm"), "a member counted as an officer")
+  assert(W.isOfficer("Spicy-Realm"), "a sender without a family name wasn't matched by first name")
+  GetNumGuildMembers, GetGuildRosterInfo = function() return 2 end, plainRoster
   W.forgetRoster()
   local sent, said = {}, {}
   local oldSend, oldPrint = C_ChatInfo.SendAddonMessage, print

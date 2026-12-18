@@ -146,18 +146,32 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Officers
 -- ---------------------------------------------------------------------------------------------
+-- A player's whole name, lower case, without the realm ("spicy bubbletea")
+local function fullKey(name)
+	if not usable(name) then return nil end
+	local full = strtrim((name:gsub("%-[^%s%-]+$", "")))
+	return full ~= "" and strlower(full) or nil
+end
+war.fullKey = fullKey
+
 local roster, rosterAt
--- Guild members' rank indexes by player key, read at most every 30 seconds
+-- Guild members' rank indexes, read at most every 30 seconds: by whole name (roster.full), and by
+-- first name (roster.first: the best rank among everyone with it, for a sender whose name comes
+-- without its family name). By whole name first: many characters can share a first name, and
+-- keying only by it let a low-ranked alt hide an officer.
 local function rosterRanks()
 	local now = GetTime()
 	if roster and rosterAt and now - rosterAt < 30 then return roster end
-	roster, rosterAt = {}, now
+	roster, rosterAt = { full = {}, first = {} }, now
 	if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return roster end
 	pcall(function()
 		for i = 1, GetNumGuildMembers() or 0 do
 			local name, _, rankIndex = GetGuildRosterInfo(i)
-			local key = playerKey(name)
-			if key and type(rankIndex) == "number" then roster[key] = rankIndex end
+			if type(rankIndex) == "number" then
+				local full, first = fullKey(name), playerKey(name)
+				if full then roster.full[full] = rankIndex end
+				if first and (roster.first[first] == nil or rankIndex < roster.first[first]) then roster.first[first] = rankIndex end
+			end
 		end
 	end)
 	return roster
@@ -165,7 +179,9 @@ end
 war.forgetRoster = function() roster = nil end
 
 function war.isOfficer(name)
-	local rank = rosterRanks()[playerKey(name) or ""]
+	local r = rosterRanks()
+	local rank = r.full[fullKey(name) or ""]
+	if rank == nil then rank = r.first[playerKey(name) or ""] end
 	return rank ~= nil and rank <= OFFICER_RANK
 end
 
