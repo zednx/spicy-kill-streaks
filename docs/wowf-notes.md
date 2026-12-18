@@ -84,6 +84,7 @@ When unsure, add a `/<addon> debug` log line and ask the user to try it in game.
 ## Names and identity
 
 - **Characters have a family name.** `UnitName("player")` gives "Xc", but kills, the Death Recap, the scoreboard and addon-message senders can say "Xc Bnm", "Xc-Realm" or "Xc".
+  - **Many characters can share a first name** (one player's alts often do). Never key anything that matters (guild ranks, officer checks) by first name alone: match the whole name first, and fall back to the first name only when the sender came without a family name. (Officers were missed this way: an alt with the same first name and a lower rank overwrote the officer's rank, so the guild ignored their war declarations.)
   - Key players by **GUID** whenever possible.
   - When only a name is available, use the **first word, lower-cased** (`strmatch(name, "^[^%s%-]+")`).
   - Sync messages carry the sender's GUID for this reason.
