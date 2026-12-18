@@ -9,6 +9,7 @@ ns.patchNotes = {
 		summary = "War declarations reach the whole guild.",
 		fixed = {
 			{ "At War", "Guildmates take an officer's war declaration unless their roster shows for sure the sender isn't an officer" },
+			{ "Friends", "Friends who are also in your guild show on the Friends page again" },
 		},
 	},
 	{

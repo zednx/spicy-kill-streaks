@@ -2477,6 +2477,17 @@ step("friends: who's online, sharing by whisper, receiving only from friends, mu
   local toCarl = false
   for _, m in ipairs(sent) do if m == "WHISPER:Carl:K" then toCarl = true end end
   assert(toCarl, "not sharing with the guild, a guildmate friend should be whispered")
+  -- but still asked whether they run it (or they'd drop off the Friends page once the roster loads)
+  P.sync.shareguild = true
+  F.status.carl, F.status.Carl = nil, nil
+  F.askedAt, F.cantReach = {}, {}
+  sent = {}; F.check()
+  for _ = 1, 10 do runTimers() end
+  local askedCarl = false
+  for _, m in ipairs(sent) do if m:find("^WHISPER:Carl:F") then askedCarl = true end end
+  assert(askedCarl, "a guildmate friend wasn't asked whether they run it: " .. table.concat(sent, " "))
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "F!", "1.8.0", "1", "Player-1-0045" }, "\t"), "WHISPER", "Carl")
+  P.sync.shareguild = false
   GetGuildRosterInfo, GetNumGuildMembers, IsInGuild = oldRoster, oldNum, oldInGuild
   -- finding friends by itself: asks only those who haven't said they run it, not again too soon
   sent = {}; F.askedAt = {}

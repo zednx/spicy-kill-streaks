@@ -3,6 +3,7 @@
 ## v2.13.1
 
 - **Fixed: war declarations still not reaching some guildmates.** Your own addon already checks you're an officer before you can declare, so guildmates now trust a war message unless their guild roster shows for sure that the sender isn't an officer (found by their character ID, so name forms and shared first names don't matter). Messages from someone the roster can't place are taken after a short wait for the roster. Guildmates need 2.13.1.
+- **Fixed: friends in your guild missing from the Friends page.** Friends who are also guildmates weren't asked whether they run the addon (the guild reaches them anyway), so once the guild roster loaded at login (new in this version, for At War) they dropped off the page. They're asked again; kills and deaths still go to them once, through the guild.
 
 ## v2.13.0
 

@@ -370,13 +370,14 @@ end
 friends.askQueue = askQueue
 
 -- Ask every online friend (it's an explicit question, so it goes out whatever the share setting),
--- except guildmates when we share with the guild (they answer the guild's question).
+-- guildmates too: the guild's question doesn't put them on the Friends page (only what we send
+-- them skips guildmates, friends.broadcast).
 -- announce: print each answer in chat (/sks who) while the questions go out
 function friends.check(announce)
 	if core().inPvP() then return 0 end
 	local asked = 0
 	for _, f in ipairs(friends.online()) do
-		if not friends.viaGuild(f.name) and not friends.cantReach[shortKey(f.name) or ""] then
+		if not friends.cantReach[shortKey(f.name) or ""] then
 			ask(f)
 			asked = asked + 1
 		end
@@ -412,7 +413,7 @@ function friends.askNew()
 	local now = GetTime()
 	for _, f in ipairs(friends.online()) do
 		local short = (strsplit("-", f.key))
-		if not friends.status[short] and not friends.viaGuild(f.name)
+		if not friends.status[short]
 			and (not friends.askedAt[f.key] or now - friends.askedAt[f.key] >= ASK_AGAIN) then
 			ask(f)
 		end
