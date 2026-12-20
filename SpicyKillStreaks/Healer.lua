@@ -456,14 +456,16 @@ function healer.pullLines(pull)
 	if pull.dispels > 0 then parts[#parts + 1] = count(pull.dispels, "dispel", "dispels") end
 	if #parts > 0 then lines[#lines + 1] = table.concat(parts, " and ") end
 	if pull.saves > 0 then lines[#lines + 1] = count(pull.saves, "save", "saves") end
+	-- (the streak, when it goes back further than this fight)
+	local n = healer.streak
+	if n > pull.kept then lines[#lines + 1] = n .. " in a row without losing anyone" end
 	return lines
 end
 function healer.pullSummary(preview)
 	local pull = healer.pull
 	healer.pull = nil
 	if not pull or pull.kept == 0 then return end
-	local n = healer.streak
-	healer.lifelineCallout(n > 0 and ("Lifeline " .. n) or "Good fight", math.max(n, 1), nil, preview, true, healer.pullLines(pull))
+	healer.lifelineCallout(pull.lost and "WELL HEALED" or "EVERYONE MADE IT", 1, nil, preview, true, healer.pullLines(pull))
 end
 
 -- The streak so far, for the lifeline card's lines: heals and dispels on the teammates who counted,
@@ -670,6 +672,7 @@ function healer.lost()
 	healer.streak = 0
 	healer.run = nil
 	healer.countedAt = {}
+	if healer.pull then healer.pull.lost = true end
 	if n >= 5 then core().chat("Lifeline streak over at " .. n .. ": a teammate you healed died.") end
 end
 

@@ -198,7 +198,7 @@ function PREVIEW.run(env)
 		-- (lifeline:pull: the small after-fight summary)
 		if name == "left" then ns.core.db().profile.healside = "left" end
 		if name == "pull" then
-			ns.healer.streak, ns.healer.pull = 3, { heals = 14, dispels = 2, kept = 3, saves = 0 }
+			ns.healer.streak, ns.healer.pull = 8, { heals = 14, dispels = 2, kept = 3, saves = 0 }
 			ns.healer.pullSummary(true)
 		else ns.healer.preview(tonumber(name) or 10) end
 		local f = rawget(_G, "SpicyKillStreaksLifeline")
