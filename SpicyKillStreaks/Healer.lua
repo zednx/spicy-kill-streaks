@@ -262,7 +262,7 @@ local watching = {} -- unit -> { id, save }
 healer.watching = watching
 healer.REPEAT = 20       -- seconds before the same teammate counts again
 healer.countedAt = {}    -- unit -> GetTime() they last counted
-healer.PROGRESS_GAP = 15 -- seconds between two "growing" toasts
+
 healer.streak = 0
 
 function healer.spellName(spellID)
@@ -325,6 +325,10 @@ function healer.track(spell, unit)
 	end
 	if usable(name) then w.name = (name:gsub("%-[^%s%-]+$", "")) end
 	if heal then w.heals = (w.heals or 0) + 1 elseif healer.DISPELS[spell] then w.dispels = (w.dispels or 0) + 1 end
+	local pull = healer.pull
+	if pull then
+		if heal then pull.heals = pull.heals + 1 elseif healer.DISPELS[spell] then pull.dispels = pull.dispels + 1 end
+	end
 	w.first = w.first or GetTime()
 	if not fresh then log("lifeline:", unit, "-", spell, "(" .. (w.heals or 0) .. " heals this watch)") return end
 	local id = w.id
@@ -403,6 +407,10 @@ end
 
 function healer.kept(save, w)
 	healer.streak = healer.streak + 1
+	if healer.pull then
+		healer.pull.kept = healer.pull.kept + 1
+		if save then healer.pull.saves = healer.pull.saves + 1 end
+	end
 	local n = healer.streak
 	local run = healer.runOf(w and w.first)
 	run.heals = run.heals + (w and w.heals or 0)
@@ -418,31 +426,44 @@ function healer.kept(save, w)
 		return
 	end
 	local text = healer.LIFELINES[n] or (n > 30 and n % 10 == 0 and ("UNTOUCHABLE x" .. n))
-	if text then
-		healer.progressAt = GetTime()
-		healer.lifelineCallout(text, n, run)
-	else
-		healer.progress(n)
-	end
+	if text then healer.lifelineCallout(text, n, run) end
 end
 
--- The next callout: its count and name
-function healer.nextMilestone(n)
-	for _, at in ipairs({ 5, 10, 20, 30 }) do
-		if n < at then return at, healer.LIFELINES[at] end
-	end
-	local at = (math.floor(n / 10) + 1) * 10
-	return at, "UNTOUCHABLE x" .. at
+-- After a fight (a pull, a skirmish): a small, quiet summary on the card, once the last watches
+-- have had their say. Only when someone was kept alive in it. The pull's numbers, from
+-- healer.track and healer.kept, while healer.pull is set (from PLAYER_REGEN_DISABLED).
+healer.PULL_WAIT = 11 -- seconds after the fight (WATCH, and a moment)
+function healer.pullStart()
+	if not healer.pull then healer.pull = { heals = 0, dispels = 0, kept = 0, saves = 0 } end
+	healer.pullToken = (healer.pullToken or 0) + 1 -- (a summary waiting from before is off)
 end
-
--- Between callouts: a small, quiet "Lifeline 3 / 2 more to LIFELINE!" now and then
-function healer.progress(n, preview)
-	if n < 2 then return end
-	local now = GetTime()
-	if not preview and healer.progressAt and now - healer.progressAt < healer.PROGRESS_GAP then return end
-	healer.progressAt = now
-	local at, name = healer.nextMilestone(n)
-	healer.lifelineCallout("Lifeline " .. n, n, nil, preview, true, { (at - n) .. " more to " .. name })
+function healer.pullEnd()
+	if not healer.pull then return end
+	local token = healer.pullToken
+	C_Timer.After(healer.PULL_WAIT, function()
+		if healer.pullToken ~= token then return end
+		local okC, fighting = pcall(InCombatLockdown)
+		if okC and fighting == true then return end
+		healer.pullSummary()
+	end)
+end
+function healer.pullLines(pull)
+	local lines = {}
+	local function count(k, one, many) return k .. " " .. (k == 1 and one or many) end
+	lines[1] = "Kept teammates alive " .. pull.kept .. (pull.kept == 1 and " time" or " times")
+	local parts = {}
+	if pull.heals > 0 then parts[#parts + 1] = count(pull.heals, "heal", "heals") end
+	if pull.dispels > 0 then parts[#parts + 1] = count(pull.dispels, "dispel", "dispels") end
+	if #parts > 0 then lines[#lines + 1] = table.concat(parts, " and ") end
+	if pull.saves > 0 then lines[#lines + 1] = count(pull.saves, "save", "saves") end
+	return lines
+end
+function healer.pullSummary(preview)
+	local pull = healer.pull
+	healer.pull = nil
+	if not pull or pull.kept == 0 then return end
+	local n = healer.streak
+	healer.lifelineCallout(n > 0 and ("Lifeline " .. n) or "Good fight", math.max(n, 1), nil, preview, true, healer.pullLines(pull))
 end
 
 -- The streak so far, for the lifeline card's lines: heals and dispels on the teammates who counted,
@@ -581,7 +602,7 @@ function healer.cardStep(f, dt)
 	f:SetAlpha(math.max(alpha, 0))
 end
 
--- small: a progress toast, smaller, with these lines instead of the run's
+-- small: the after-fight summary, smaller, with these lines instead of the run's
 function healer.lifelineCallout(text, n, run, preview, still, small)
 	local p = core().db().profile
 	if ns.stingers and not still then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
@@ -738,10 +759,12 @@ f:SetScript("OnEvent", function(_, event, ...)
 	if not (ns.core and ns.core.db and ns.core.db()) then return end
 	if event == "PLAYER_REGEN_DISABLED" then
 		healer.startProbe()
+		healer.pullStart()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		healer.stopProbe()
+		healer.pullEnd()
 	elseif event == "ZONE_CHANGED_NEW_AREA" then
-		healer.streak, healer.run = 0, nil
+		healer.streak, healer.run, healer.pull = 0, nil, nil
 		wipe(watching)
 		healer.countedAt = {}
 	elseif event == "UNIT_SPELLCAST_SENT" then

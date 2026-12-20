@@ -4012,15 +4012,10 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   H.onCast("player", "c", 1); runTimers()
   H.onCast("player", "c", 4); H.onCast("player", "c", 4); runTimers()
   assert(H.streak == 0, "counted a single heal or dispels: " .. H.streak)
-  -- five teammates who needed two heals each and lived: LIFELINE! (with a toast on the way)
+  -- five teammates who needed two heals each and lived: LIFELINE!
   local repeatGap = H.REPEAT
-  H.REPEAT, H.progressAt = 0, nil
-  for i = 1, 5 do
-    if i == 3 then
-      local card0 = rawget(_G, "SpicyKillStreaksLifeline")
-      assert(card0 and card0:IsShown() and card0.title.__text == "Lifeline 2" and card0.lines[1].__text:find("3 more to LIFELINE!", 1, true),
-        "no progress toast at 2: " .. tostring(card0 and card0.title.__text))
-    end H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
+  H.REPEAT = 0
+  for i = 1, 5 do H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
   local card = rawget(_G, "SpicyKillStreaksLifeline")
   local function cardText(fs) return fs.__text end
   assert(H.streak == 5 and card and card:IsShown() and cardText(card.title) == "LIFELINE!",
@@ -4049,6 +4044,20 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   for _, w in pairs(H.watching) do assert(w.id == pending, "a second heal restarted the watch") end
   runTimers()
   assert(H.streak == 7, "the watch didn't count: " .. H.streak)
+  -- after a fight, a small summary of it (once the watches are done; not if we're fighting again)
+  local savedICL = InCombatLockdown
+  InCombatLockdown = function() return false end
+  fire("PLAYER_REGEN_DISABLED")
+  H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1)
+  fire("PLAYER_REGEN_ENABLED")
+  runTimers(); runTimers()
+  assert(card:IsShown() and card.title.__text == "Lifeline 8" and card.lines[1].__text:find("Kept teammates alive 1 time", 1, true)
+    and card.lines[2].__text:find("2 heals and 1 dispel", 1, true), "no summary after the fight: " .. tostring(card.title.__text) .. " / " .. tostring(card.lines[2].__text))
+  card:Hide()
+  fire("PLAYER_REGEN_DISABLED"); fire("PLAYER_REGEN_ENABLED"); runTimers(); runTimers()
+  assert(not card:IsShown() and not H.pull, "a summary for a fight with nobody kept alive")
+  InCombatLockdown = savedICL
+  H.streak, H.countedAt = 7, {}
   -- the same teammate counts again only REPEAT seconds later
   H.REPEAT = repeatGap
   local savedTime, now = GetTime, 1000

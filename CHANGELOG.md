@@ -3,7 +3,7 @@
 ## v2.14.0
 
 - **Lifeline streaks grow in dungeons.** Healing a teammate again no longer pushes their 10-second watch back, so a tank you heal all pull long counts every 20 seconds or so instead of once a pull.
-- **Lifeline progress.** Between the big callouts, a small quiet "Lifeline 3 / 2 more to LIFELINE!" shows now and then as the streak grows.
+- **After each fight, a quick summary.** When a fight ends (a dungeon pull, a skirmish) and you kept someone alive in it, a small quiet card says so: your streak, teammates kept alive, heals and dispels in that fight.
 - **Mouseover and party-frame heals count.** The teammate is found by the name the heal was cast on, not only by your target.
 - The lifeline card's first line is now "Kept teammates alive N times".
 
