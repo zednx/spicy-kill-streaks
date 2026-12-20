@@ -195,9 +195,11 @@ function PREVIEW.run(env)
 		end
 	elseif kind == "lifeline" then
 		-- (the lifeline card once slid in: lifeline:left for the left side, lifeline:5 for LIFELINE!)
-		-- (lifeline:pull: the small after-fight summary)
+		-- (lifeline:pull: the small after-fight summary; lifeline:dungeon: EVERYONE MADE IT)
 		if name == "left" then ns.core.db().profile.healside = "left" end
-		if name == "pull" then
+		if name == "dungeon" then
+			ns.healer.dungeonDone("preview", true)
+		elseif name == "pull" then
 			ns.healer.streak, ns.healer.pull = 8, { heals = 14, dispels = 2, kept = 3, saves = 0 }
 			ns.healer.pullSummary(true)
 		else ns.healer.preview(tonumber(name) or 10) end

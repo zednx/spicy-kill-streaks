@@ -325,9 +325,10 @@ function healer.track(spell, unit)
 	end
 	if usable(name) then w.name = (name:gsub("%-[^%s%-]+$", "")) end
 	if heal then w.heals = (w.heals or 0) + 1 elseif healer.DISPELS[spell] then w.dispels = (w.dispels or 0) + 1 end
-	local pull = healer.pull
-	if pull then
-		if heal then pull.heals = pull.heals + 1 elseif healer.DISPELS[spell] then pull.dispels = pull.dispels + 1 end
+	for _, t in ipairs({ healer.pull or false, healer.dungeon or false }) do
+		if t then
+			if heal then t.heals = t.heals + 1 elseif healer.DISPELS[spell] then t.dispels = t.dispels + 1 end
+		end
 	end
 	w.first = w.first or GetTime()
 	if not fresh then log("lifeline:", unit, "-", spell, "(" .. (w.heals or 0) .. " heals this watch)") return end
@@ -407,9 +408,11 @@ end
 
 function healer.kept(save, w)
 	healer.streak = healer.streak + 1
-	if healer.pull then
-		healer.pull.kept = healer.pull.kept + 1
-		if save then healer.pull.saves = healer.pull.saves + 1 end
+	for _, t in ipairs({ healer.pull or false, healer.dungeon or false }) do
+		if t then
+			t.kept = t.kept + 1
+			if save then t.saves = t.saves + 1 end
+		end
 	end
 	local n = healer.streak
 	local run = healer.runOf(w and w.first)
@@ -461,11 +464,76 @@ function healer.pullLines(pull)
 	if n > pull.kept then lines[#lines + 1] = n .. " in a row without losing anyone" end
 	return lines
 end
+-- Its title: the next of these, in turn
+healer.PULL_TITLES = {
+	"WELL HEALED", "NICE JOB", "PATCHED UP", "TOP NOTCH TRIAGE", "STILL STANDING", "DOCTOR'S ORDERS",
+	"BANDAGED AND BACK", "STEADY HANDS", "CLEAN BILL OF HEALTH", "GOOD AS NEW", "MEDIC!", "NOT ON MY WATCH",
+}
+function healer.nextTitle()
+	healer.titleAt = (healer.titleAt or math.random(#healer.PULL_TITLES)) % #healer.PULL_TITLES + 1
+	return healer.PULL_TITLES[healer.titleAt]
+end
 function healer.pullSummary(preview)
 	local pull = healer.pull
 	healer.pull = nil
 	if not pull or pull.kept == 0 then return end
-	healer.lifelineCallout(pull.lost and "WELL HEALED" or "EVERYONE MADE IT", 1, nil, preview, true, healer.pullLines(pull))
+	healer.lifelineCallout(healer.nextTitle(), 1, nil, preview, true, healer.pullLines(pull))
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- A whole dungeon without a death: EVERYONE MADE IT, when the game says it's done (a dungeon
+-- finder run's reward, a scenario, a keystone). Deaths: the group checked every second inside.
+-- healer.dungeon: { id, heals, dispels, kept, saves, deaths, started }
+-- ---------------------------------------------------------------------------------------------
+healer.DUNGEON_EVENTS = { "LFG_COMPLETION_REWARD", "SCENARIO_COMPLETED", "CHALLENGE_MODE_COMPLETED" }
+local function instanceNow()
+	local okI, inside, kind = pcall(IsInInstance)
+	if not (okI and inside and kind == "party") then return nil end
+	local okG, _, _, _, _, _, _, _, id = pcall(GetInstanceInfo)
+	return okG and id or 0
+end
+local deadBefore = {}
+function healer.checkDeaths()
+	local d = healer.dungeon
+	if not d then return end
+	for _, unit in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
+		local dead = isDead(unit)
+		local okE, exists = pcall(UnitExists, unit)
+		if okE and exists == true and dead ~= nil then
+			if dead and not deadBefore[unit] then
+				d.deaths = d.deaths + 1
+				log("dungeon:", unit, "died (" .. d.deaths .. " deaths this run)")
+			end
+			deadBefore[unit] = dead
+		end
+	end
+end
+function healer.zoneCheck()
+	local id = instanceNow()
+	if healer.deathTicker then healer.deathTicker:Cancel(); healer.deathTicker = nil end
+	if not id then return end
+	if not healer.dungeon or healer.dungeon.id ~= id then
+		healer.dungeon = { id = id, heals = 0, dispels = 0, kept = 0, saves = 0, deaths = 0, started = GetTime() }
+		wipe(deadBefore)
+		log("dungeon: a new run (instance", tostring(id) .. ")")
+	end
+	healer.deathTicker = C_Timer.NewTicker(1, healer.checkDeaths)
+end
+function healer.dungeonDone(event, preview)
+	local d = healer.dungeon
+	if preview then d = { heals = 182, dispels = 9, kept = 41, saves = 2, deaths = 0, started = GetTime() - 1680 } end
+	if not d then return end
+	healer.checkDeaths()
+	log("dungeon: done (" .. tostring(event) .. "),", d.deaths, "deaths,", d.kept, "kept alive")
+	if not preview then healer.dungeon = nil end
+	if d.deaths > 0 or d.kept == 0 or not core().db().profile.dolifeline then return end
+	local lines = { "Not one death, start to finish" }
+	for _, line in ipairs(healer.pullLines({ kept = d.kept, heals = d.heals, dispels = d.dispels, saves = d.saves })) do
+		lines[#lines + 1] = line
+	end
+	local secs = GetTime() - (d.started or GetTime())
+	if secs >= 60 then lines[#lines + 1] = string.format("%d:%02d of dungeon", secs / 60, secs % 60) end
+	healer.lifelineCallout("EVERYONE MADE IT", 10, nil, preview, false, lines, true)
 end
 
 -- The streak so far, for the lifeline card's lines: heals and dispels on the teammates who counted,
@@ -604,8 +672,8 @@ function healer.cardStep(f, dt)
 	f:SetAlpha(math.max(alpha, 0))
 end
 
--- small: the after-fight summary, smaller, with these lines instead of the run's
-function healer.lifelineCallout(text, n, run, preview, still, small)
+-- small: these lines instead of the run's, smaller (the after-fight summary), unless big
+function healer.lifelineCallout(text, n, run, preview, still, small, big)
 	local p = core().db().profile
 	if ns.stingers and not still then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
 	if not p.doscreen and not preview then return end
@@ -615,7 +683,7 @@ function healer.lifelineCallout(text, n, run, preview, still, small)
 	local scale = (p.fx and p.fx.scale) or 1
 	local c = healer.CARD_COLOR
 	local just, point = right and "RIGHT" or "LEFT", right and "TOPRIGHT" or "TOPLEFT"
-	cardFont(f.title, (small and 22 or (n >= 10 and 40 or 34)) * scale)
+	cardFont(f.title, ((small and not big) and 22 or (n >= 10 and 40 or 34)) * scale)
 	f.title:SetTextColor(c[1], c[2], c[3])
 	f.title:SetJustifyH(just)
 	f.title:ClearAllPoints()
@@ -627,7 +695,7 @@ function healer.lifelineCallout(text, n, run, preview, still, small)
 		local line = lines[i]
 		fs:ClearAllPoints()
 		if line then
-			cardFont(fs, (small and 13 or 15) * scale)
+			cardFont(fs, ((small and not big) and 13 or 15) * scale)
 			fs:SetTextColor(0.85, 0.93, 1)
 			fs:SetJustifyH(just)
 			fs:SetPoint(point, prev, right and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, i == 1 and -6 or -3)
@@ -651,7 +719,7 @@ function healer.lifelineCallout(text, n, run, preview, still, small)
 	f:SetHeight(f.moving and 210 or 190)
 	f.side = right and "right" or "left"
 	if f.moving then healer.placeCard(f, 0); f:Show(); return end -- (being moved: stays put)
-	f.life = small and healer.SMALL_LIFE or healer.CARD_LIFE
+	f.life = (small and not big) and healer.SMALL_LIFE or healer.CARD_LIFE
 	f.t = 0
 	healer.cardStep(f, 0)
 	f:Show()
@@ -756,6 +824,8 @@ end
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+for _, event in ipairs(healer.DUNGEON_EVENTS) do pcall(f.RegisterEvent, f, event) end
 pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
 pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SENT", "player")
 f:SetScript("OnEvent", function(_, event, ...)
@@ -770,6 +840,10 @@ f:SetScript("OnEvent", function(_, event, ...)
 		healer.streak, healer.run, healer.pull = 0, nil, nil
 		wipe(watching)
 		healer.countedAt = {}
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		healer.zoneCheck()
+	elseif healer.DUNGEON_EVENTS[1] == event or healer.DUNGEON_EVENTS[2] == event or healer.DUNGEON_EVENTS[3] == event then
+		healer.dungeonDone(event)
 	elseif event == "UNIT_SPELLCAST_SENT" then
 		pcall(healer.onSent, ...)
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then

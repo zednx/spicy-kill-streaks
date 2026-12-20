@@ -3,7 +3,8 @@
 ## v2.14.0
 
 - **Lifeline streaks grow in dungeons.** Healing a teammate again no longer pushes their 10-second watch back, so a tank you heal all pull long counts every 20 seconds or so instead of once a pull.
-- **After each fight, a quick summary.** When a fight ends (a dungeon pull, a skirmish) and you kept someone alive in it, a small quiet card says so: EVERYONE MADE IT (or WELL HEALED if someone you healed died), with teammates kept alive, heals and dispels in that fight, and your run without losing anyone.
+- **After each fight, a quick summary.** When a fight ends (a dungeon pull, a skirmish) and you kept someone alive in it, a small quiet card says so, under a title that takes turns (WELL HEALED, NICE JOB, PATCHED UP, NOT ON MY WATCH...): teammates kept alive, heals and dispels in that fight, and your run without losing anyone.
+- **EVERYONE MADE IT.** Finish a dungeon without a single death in your group and you get the big blue card: not one death, how often you kept teammates alive, your heals, dispels and saves, and how long the run took. Comes when the game marks the dungeon done (a Dungeon Finder run's reward, a scenario or a keystone).
 - **Mouseover and party-frame heals count.** The teammate is found by the name the heal was cast on, not only by your target.
 - The lifeline card's first line is now "Kept teammates alive N times".
 

@@ -8,6 +8,7 @@ ns.patchNotes = {
 		version = "2.14.0", date = "2026-12-20",
 		summary = "Lifeline streaks that keep up with a dungeon.",
 		new = {
+			{ "Healers", "EVERYONE MADE IT: a whole dungeon without a death in your group" },
 			{ "Healers", "A small summary after each fight: teammates kept alive, heals and dispels" },
 			{ "Healers", "Heals on mouseover and party frames count, not only on your target" },
 		},

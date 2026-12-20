@@ -4051,13 +4051,43 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1)
   fire("PLAYER_REGEN_ENABLED")
   runTimers(); runTimers()
-  assert(card:IsShown() and card.title.__text == "EVERYONE MADE IT" and card.lines[1].__text:find("Kept teammates alive 1 time", 1, true)
+  assert(card:IsShown() and card.title.__text == H.PULL_TITLES[H.titleAt] and card.lines[1].__text:find("Kept teammates alive 1 time", 1, true)
     and card.lines[2].__text:find("2 heals and 1 dispel", 1, true) and card.lines[3].__text:find("8 in a row without losing anyone", 1, true), "no summary after the fight: " .. tostring(card.title.__text) .. " / " .. tostring(card.lines[2].__text))
   card:Hide()
   fire("PLAYER_REGEN_DISABLED"); fire("PLAYER_REGEN_ENABLED"); runTimers(); runTimers()
   assert(not card:IsShown() and not H.pull, "a summary for a fight with nobody kept alive")
+  -- the titles take turns
+  local t1 = H.nextTitle(); local t2 = H.nextTitle()
+  assert(t1 ~= t2, "the after-fight title didn't change")
   InCombatLockdown = savedICL
   H.streak, H.countedAt = 7, {}
+  -- a dungeon run: EVERYONE MADE IT at the end when nobody died, nothing when someone did
+  local savedInInst, savedInfo, savedRaid = IsInInstance, GetInstanceInfo, IsInRaid
+  IsInInstance = function() return true, "party" end
+  GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+  IsInRaid = function() return false end
+  fire("PLAYER_ENTERING_WORLD")
+  assert(H.dungeon and H.dungeon.id == 36, "no dungeon run")
+  H.dungeon.kept, H.dungeon.started = 12, GetTime() - 900
+  card:Hide()
+  fire("LFG_COMPLETION_REWARD")
+  assert(card:IsShown() and card.title.__text == "EVERYONE MADE IT" and card.lines[1].__text:find("Not one death", 1, true)
+    and card.lines[2].__text:find("Kept teammates alive 12 times", 1, true), "no EVERYONE MADE IT: " .. tostring(card.title.__text))
+  assert(not H.dungeon, "the run wasn't over")
+  card:Hide()
+  GetInstanceInfo = function() return "Wailing Caverns", "party", 1, "", 5, 0, false, 43 end
+  fire("PLAYER_ENTERING_WORLD")
+  H.dungeon.kept = 12
+  local savedExists = UnitExists
+  UnitExists = function(u) return u == "party1" end
+  H.checkDeaths()
+  dead = true; H.checkDeaths(); dead = false
+  UnitExists = savedExists
+  fire("LFG_COMPLETION_REWARD")
+  assert(not card:IsShown(), "EVERYONE MADE IT after a death")
+  IsInInstance, GetInstanceInfo, IsInRaid = savedInInst, savedInfo, savedRaid
+  fire("PLAYER_ENTERING_WORLD")
+  IsInRaid = function() return true end
   -- the same teammate counts again only REPEAT seconds later
   H.REPEAT = repeatGap
   local savedTime, now = GetTime, 1000
