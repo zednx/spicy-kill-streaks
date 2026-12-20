@@ -195,8 +195,9 @@ function PREVIEW.run(env)
 		end
 	elseif kind == "lifeline" then
 		-- (the lifeline card once slid in: lifeline:left for the left side, lifeline:5 for LIFELINE!)
+		-- (lifeline:progress: the small "growing" toast)
 		if name == "left" then ns.core.db().profile.healside = "left" end
-		ns.healer.preview(tonumber(name) or 10)
+		if name == "progress" then ns.healer.progress(3, true) else ns.healer.preview(tonumber(name) or 10) end
 		local f = rawget(_G, "SpicyKillStreaksLifeline")
 		f.t = 1
 		ns.healer.cardStep(f, 0)

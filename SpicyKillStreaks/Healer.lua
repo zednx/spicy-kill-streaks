@@ -14,6 +14,7 @@ ns.healer = healer
 local function core() return ns.core end
 local function S() return ns.core.special end
 local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
+local function usable(v) return type(v) == "string" and not isSecret(v) and v ~= "" end
 local function readable(v) return type(v) == "number" and not isSecret(v) end
 local function shown(v) return isSecret(v) and "<secret>" or tostring(v) end
 local function log(...)
@@ -259,6 +260,9 @@ healer.LIFELINES = { [5] = "LIFELINE!", [10] = "GUARDIAN ANGEL!", [20] = "MIRACL
 
 local watching = {} -- unit -> { id, save }
 healer.watching = watching
+healer.REPEAT = 20       -- seconds before the same teammate counts again
+healer.countedAt = {}    -- unit -> GetTime() they last counted
+healer.PROGRESS_GAP = 15 -- seconds between two "growing" toasts
 healer.streak = 0
 
 function healer.spellName(spellID)
@@ -302,18 +306,29 @@ function healer.track(spell, unit)
 		local ok, v = pcall(UnitIsDeadOrGhost, unit)
 		log("lifeline:", unit, "- dead or alive not readable now:", ok and (isSecret(v) and "<secret>" or tostring(v)) or "error")
 	end
-	local w = watching[unit] or {}
-	watching[unit] = w
-	w.id = (w.id or 0) + 1
+	-- One window per watch, from the first heal: healing them again doesn't push it back (a tank
+	-- healed all pull long would otherwise count once a pull). A defensive starts its own.
+	local w = watching[unit]
+	local fresh = not w or (save and not w.save)
+	if not w then
+		w = {}
+		watching[unit] = w
+	end
+	if fresh then w.id = (w.id or 0) + 1 end
 	w.save = w.save or save
 	if save then w.saveSpell = spell end
 	-- (their name, when the game shows it: in battlegrounds it sometimes hides it)
-	local okN, name = pcall(UnitName, "target")
-	if okN and type(name) == "string" and not isSecret(name) and name ~= "" then w.name = name end
+	local name = healer.castName
+	if not usable(name) then
+		local okN, tname = pcall(UnitName, "target")
+		name = okN and tname or nil
+	end
+	if usable(name) then w.name = (name:gsub("%-[^%s%-]+$", "")) end
 	if heal then w.heals = (w.heals or 0) + 1 elseif healer.DISPELS[spell] then w.dispels = (w.dispels or 0) + 1 end
 	w.first = w.first or GetTime()
+	if not fresh then log("lifeline:", unit, "-", spell, "(" .. (w.heals or 0) .. " heals this watch)") return end
 	local id = w.id
-	log("lifeline: watching", unit, "for", save and healer.SAVE_WATCH or healer.WATCH, "s (" .. spell .. (w.id > 1 and ", again" or "") .. ")")
+	log("lifeline: watching", unit, "for", save and healer.SAVE_WATCH or healer.WATCH, "s (" .. spell .. ")")
 	C_Timer.After(save and healer.SAVE_WATCH or healer.WATCH, function() healer.resolve(unit, id) end)
 end
 
@@ -355,6 +370,13 @@ function healer.resolve(unit, id)
 		log("lifeline:", unit, "still alive, but only", w.heals or 0, "heal(s) from us: not counted")
 		return
 	end
+	-- (the same teammate counts again only REPEAT seconds after they last counted)
+	local last = healer.countedAt[unit]
+	if not dead and not w.save and last and GetTime() - last < healer.REPEAT then
+		log("lifeline:", unit, "still alive, but counted", math.floor(GetTime() - last), "s ago: not again yet")
+		return
+	end
+	if not dead then healer.countedAt[unit] = GetTime() end
 	log("lifeline:", unit, dead and "died: streak over at " .. healer.streak or ("still alive" .. (w.save and " (a save)" or "") .. ": streak " .. (healer.streak + 1)))
 	if dead then healer.lost() else healer.kept(w.save, w) end
 end
@@ -396,7 +418,31 @@ function healer.kept(save, w)
 		return
 	end
 	local text = healer.LIFELINES[n] or (n > 30 and n % 10 == 0 and ("UNTOUCHABLE x" .. n))
-	if text then healer.lifelineCallout(text, n, run) end
+	if text then
+		healer.progressAt = GetTime()
+		healer.lifelineCallout(text, n, run)
+	else
+		healer.progress(n)
+	end
+end
+
+-- The next callout: its count and name
+function healer.nextMilestone(n)
+	for _, at in ipairs({ 5, 10, 20, 30 }) do
+		if n < at then return at, healer.LIFELINES[at] end
+	end
+	local at = (math.floor(n / 10) + 1) * 10
+	return at, "UNTOUCHABLE x" .. at
+end
+
+-- Between callouts: a small, quiet "Lifeline 3 / 2 more to LIFELINE!" now and then
+function healer.progress(n, preview)
+	if n < 2 then return end
+	local now = GetTime()
+	if not preview and healer.progressAt and now - healer.progressAt < healer.PROGRESS_GAP then return end
+	healer.progressAt = now
+	local at, name = healer.nextMilestone(n)
+	healer.lifelineCallout("Lifeline " .. n, n, nil, preview, true, { (at - n) .. " more to " .. name })
 end
 
 -- The streak so far, for the lifeline card's lines: heals and dispels on the teammates who counted,
@@ -415,7 +461,7 @@ function healer.runLines(n, run)
 	local lines = {}
 	local function add(text) lines[#lines + 1] = text end
 	local function count(k, one, many) return k .. " " .. (k == 1 and one or many) end
-	add(count(n, "teammate kept alive", "teammates kept alive"))
+	add("Kept teammates alive " .. n .. (n == 1 and " time" or " times"))
 	if run then
 		local parts = {}
 		if (run.heals or 0) > 0 then parts[#parts + 1] = count(run.heals, "heal", "heals") end
@@ -433,6 +479,7 @@ end
 -- sliding in from that edge, with what the streak was under it in smaller "+" lines
 healer.CARD_COLOR = { 0.4, 0.75, 1 }
 healer.CARD_LIFE, healer.CARD_IN, healer.CARD_OUT = 5, 0.35, 0.8
+healer.SMALL_LIFE = 3
 healer.CARD_SLIDE = 70
 healer.CARD_MAX = 5
 function healer.cardFrame()
@@ -524,16 +571,18 @@ function healer.cardStep(f, dt)
 	if f.moving then return end
 	f.t = (f.t or 0) + (dt or 0)
 	local t = f.t
-	if t >= healer.CARD_LIFE then f:Hide(); return end
+	local life = f.life or healer.CARD_LIFE
+	if t >= life then f:Hide(); return end
 	local x = math.min(t / healer.CARD_IN, 1)
 	local ease = 1 - (1 - x) * (1 - x) * (1 - x)
 	local alpha = x
-	if t > healer.CARD_LIFE - healer.CARD_OUT then alpha = (healer.CARD_LIFE - t) / healer.CARD_OUT end
+	if t > life - healer.CARD_OUT then alpha = (life - t) / healer.CARD_OUT end
 	healer.placeCard(f, (1 - ease) * healer.CARD_SLIDE)
 	f:SetAlpha(math.max(alpha, 0))
 end
 
-function healer.lifelineCallout(text, n, run, preview, still)
+-- small: a progress toast, smaller, with these lines instead of the run's
+function healer.lifelineCallout(text, n, run, preview, still, small)
 	local p = core().db().profile
 	if ns.stingers and not still then pcall(ns.stingers.play, p.healset or "stars", n >= 20 and 5 or (n >= 10 and 4 or 3), preview) end
 	if not p.doscreen and not preview then return end
@@ -543,19 +592,19 @@ function healer.lifelineCallout(text, n, run, preview, still)
 	local scale = (p.fx and p.fx.scale) or 1
 	local c = healer.CARD_COLOR
 	local just, point = right and "RIGHT" or "LEFT", right and "TOPRIGHT" or "TOPLEFT"
-	cardFont(f.title, (n >= 10 and 40 or 34) * scale)
+	cardFont(f.title, (small and 22 or (n >= 10 and 40 or 34)) * scale)
 	f.title:SetTextColor(c[1], c[2], c[3])
 	f.title:SetJustifyH(just)
 	f.title:ClearAllPoints()
 	f.title:SetPoint(point, f, point, 0, 0)
 	f.title:SetText(text)
 	local plus = string.format("|cff%02x%02x%02x+|r ", c[1] * 255, c[2] * 255, c[3] * 255)
-	local lines, prev = healer.runLines(n, run), f.title
+	local lines, prev = small or healer.runLines(n, run), f.title
 	for i, fs in ipairs(f.lines) do
 		local line = lines[i]
 		fs:ClearAllPoints()
 		if line then
-			cardFont(fs, 15 * scale)
+			cardFont(fs, (small and 13 or 15) * scale)
 			fs:SetTextColor(0.85, 0.93, 1)
 			fs:SetJustifyH(just)
 			fs:SetPoint(point, prev, right and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, i == 1 and -6 or -3)
@@ -579,6 +628,7 @@ function healer.lifelineCallout(text, n, run, preview, still)
 	f:SetHeight(f.moving and 210 or 190)
 	f.side = right and "right" or "left"
 	if f.moving then healer.placeCard(f, 0); f:Show(); return end -- (being moved: stays put)
+	f.life = small and healer.SMALL_LIFE or healer.CARD_LIFE
 	f.t = 0
 	healer.cardStep(f, 0)
 	f:Show()
@@ -598,15 +648,60 @@ function healer.lost()
 	local n = healer.streak
 	healer.streak = 0
 	healer.run = nil
+	healer.countedAt = {}
 	if n >= 5 then core().chat("Lifeline streak over at " .. n .. ": a teammate you healed died.") end
 end
 
 -- Our casts: track heals, and (with /sks debug) log what can be read
-function healer.onCast(unit, _, spellID)
+-- UNIT_SPELLCAST_SENT names who the spell goes to, also for mouseover and party-frame casts
+-- (when the game lets us read it): kept by cast for the SUCCEEDED that follows
+healer.sentTo = {}
+function healer.onSent(unit, target, castGUID)
+	if unit ~= "player" or not usable(target) or not usable(castGUID) then return end
+	local sent = healer.sentTo
+	sent[castGUID] = target
+	sent[#sent + 1] = castGUID
+	if #sent > 10 then sent[table.remove(sent, 1)] = nil end
+end
+
+-- The group member with this name (with or without the realm or family name), or nil
+function healer.memberByName(name)
+	if not usable(name) then return nil end
+	local want = strlower((name:gsub("%-.*$", "")))
+	local wantFirst = strmatch(want, "^(%S+)")
+	local okR, raid = pcall(IsInRaid)
+	local prefix, count = (okR and raid) and "raid" or "party", (okR and raid) and 40 or 4
+	local byFirst
+	for i = 1, count do
+		local unit = prefix .. i
+		local ok, n = pcall(UnitName, unit)
+		if ok and usable(n) then
+			local have = strlower((n:gsub("%-.*$", "")))
+			if have == want then return unit end
+			if strmatch(have, "^(%S+)") == wantFirst then byFirst = byFirst or unit end
+		end
+	end
+	return byFirst
+end
+
+function healer.onCast(unit, castGUID, spellID)
 	if unit ~= "player" then return end
 	local spell = healer.spellName(spellID)
-	local member, how = healer.targetMember()
+	local sentName = usable(castGUID) and healer.sentTo[castGUID] or nil
+	local member, how = nil, "no match"
+	if sentName then
+		local okS, me = pcall(UnitName, "player")
+		if okS and usable(me) and strlower(me) == strlower((sentName:gsub("%-.*$", ""))) then
+			member, how = "player", "ok (sent)"
+		else
+			member = healer.memberByName(sentName)
+			how = member and "ok (sent)" or "no match"
+		end
+	end
+	if not member then member, how = healer.targetMember() end
+	healer.castName = sentName
 	pcall(healer.track, spell, member)
+	healer.castName = nil
 	if not core().isDebugOn() then return end
 	local okT, target = pcall(UnitName, "target")
 	local okF, friend = pcall(UnitIsFriend, "player", "target")
@@ -638,6 +733,7 @@ f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SENT", "player")
 f:SetScript("OnEvent", function(_, event, ...)
 	if not (ns.core and ns.core.db and ns.core.db()) then return end
 	if event == "PLAYER_REGEN_DISABLED" then
@@ -647,6 +743,9 @@ f:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "ZONE_CHANGED_NEW_AREA" then
 		healer.streak, healer.run = 0, nil
 		wipe(watching)
+		healer.countedAt = {}
+	elseif event == "UNIT_SPELLCAST_SENT" then
+		pcall(healer.onSent, ...)
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		pcall(healer.onCast, ...)
 	elseif event == "UNIT_HEALTH" then

@@ -5,6 +5,17 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "2.14.0", date = "2026-12-20",
+		summary = "Lifeline streaks that keep up with a dungeon.",
+		new = {
+			{ "Healers", "A small \"Lifeline 3 - 2 more to LIFELINE!\" now and then as your streak grows" },
+			{ "Healers", "Heals on mouseover and party frames count, not only on your target" },
+		},
+		fixed = {
+			{ "Healers", "Lifeline streaks grow in dungeons: healing someone nonstop no longer holds their count back until the pull ends" },
+		},
+	},
+	{
 		version = "2.13.1", date = "2026-12-18",
 		summary = "War declarations reach the whole guild.",
 		fixed = {

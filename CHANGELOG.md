@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.14.0
+
+- **Lifeline streaks grow in dungeons.** Healing a teammate again no longer pushes their 10-second watch back, so a tank you heal all pull long counts every 20 seconds or so instead of once a pull.
+- **Lifeline progress.** Between the big callouts, a small quiet "Lifeline 3 / 2 more to LIFELINE!" shows now and then as the streak grows.
+- **Mouseover and party-frame heals count.** The teammate is found by the name the heal was cast on, not only by your target.
+- The lifeline card's first line is now "Kept teammates alive N times".
+
 ## v2.13.1
 
 - **Fixed: war declarations still not reaching some guildmates.** Your own addon already checks you're an officer before you can declare, so guildmates now trust a war message unless their guild roster shows for sure that the sender isn't an officer (found by their character ID, so name forms and shared first names don't matter). Messages from someone the roster can't place are taken after a short wait for the roster. Guildmates need 2.13.1.

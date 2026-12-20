@@ -4012,13 +4012,20 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   H.onCast("player", "c", 1); runTimers()
   H.onCast("player", "c", 4); H.onCast("player", "c", 4); runTimers()
   assert(H.streak == 0, "counted a single heal or dispels: " .. H.streak)
-  -- five teammates who needed two heals each and lived: LIFELINE!
-  for i = 1, 5 do H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
+  -- five teammates who needed two heals each and lived: LIFELINE! (with a toast on the way)
+  local repeatGap = H.REPEAT
+  H.REPEAT, H.progressAt = 0, nil
+  for i = 1, 5 do
+    if i == 3 then
+      local card0 = rawget(_G, "SpicyKillStreaksLifeline")
+      assert(card0 and card0:IsShown() and card0.title.__text == "Lifeline 2" and card0.lines[1].__text:find("3 more to LIFELINE!", 1, true),
+        "no progress toast at 2: " .. tostring(card0 and card0.title.__text))
+    end H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers() end
   local card = rawget(_G, "SpicyKillStreaksLifeline")
   local function cardText(fs) return fs.__text end
   assert(H.streak == 5 and card and card:IsShown() and cardText(card.title) == "LIFELINE!",
     "no LIFELINE card: " .. H.streak .. " " .. tostring(card and cardText(card.title)))
-  assert(tostring(cardText(card.lines[1])):find("5 teammates kept alive", 1, true)
+  assert(tostring(cardText(card.lines[1])):find("Kept teammates alive 5 times", 1, true)
     and tostring(cardText(card.lines[2])):find("10 heals", 1, true), "the card's lines: " .. tostring(cardText(card.lines[1])) .. " / " .. tostring(cardText(card.lines[2])))
   -- the card can be moved: shown still while moving, its spot saved, Reset puts it back
   H.unlock(true)
@@ -4032,9 +4039,40 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   H.resetCard()
   assert(P.healpoint == nil, "Reset didn't clear the spot")
   card.GetPoint = nil
-  -- more heals on the same teammate before the watch ends count once
+  -- more heals on the same teammate before the watch ends count once, and don't push the watch back
   H.onCast("player", "c", 1); H.onCast("player", "c", 1); H.onCast("player", "c", 4); H.onCast("player", "c", 1); runTimers()
   assert(H.streak == 6, "three heals in one watch counted more than once: " .. H.streak)
+  local pending = 0
+  H.onCast("player", "c", 1)
+  for _, w in pairs(H.watching) do pending = w.id end
+  H.onCast("player", "c", 1)
+  for _, w in pairs(H.watching) do assert(w.id == pending, "a second heal restarted the watch") end
+  runTimers()
+  assert(H.streak == 7, "the watch didn't count: " .. H.streak)
+  -- the same teammate counts again only REPEAT seconds later
+  H.REPEAT = repeatGap
+  local savedTime, now = GetTime, 1000
+  GetTime = function() return now end
+  H.countedAt = { raid3 = now }
+  H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 7, "counted the same teammate again too soon")
+  now = now + repeatGap + 1
+  H.onCast("player", "c", 1); H.onCast("player", "c", 1); runTimers()
+  assert(H.streak == 8, "didn't count them again after the gap")
+  GetTime = savedTime
+  H.REPEAT, H.streak = 0, 6
+  -- a mouseover heal (our target is someone else): the teammate is found by the name the cast was sent to
+  local savedUnitName0 = UnitName
+  UnitName = function(u) if u == "raid4" then return "Healme" end if u == "player" then return "Tester" end return "Other" end
+  target = "nobody"
+  H.onSent("player", "Healme", "cast-1", 1)
+  H.onCast("player", "cast-1", 1); H.onSent("player", "Healme-Realm", "cast-2", 1); H.onCast("player", "cast-2", 1)
+  local w4 = H.watching.raid4
+  assert(w4 and w4.heals == 2 and w4.name == "Healme", "a mouseover heal wasn't tracked: " .. tostring(w4 and w4.heals) .. " " .. tostring(w4 and w4.name) .. " " .. tostring(H.memberByName("Healme")))
+  runTimers()
+  assert(H.streak == 7, "the mouseover watch didn't count: " .. H.streak)
+  UnitName, target = savedUnitName0, "raid3"
+  H.streak, H.countedAt, H.REPEAT = 6, {}, repeatGap
   -- not for a seal, ourselves, or someone outside the group
   H.onCast("player", "c", 3); runTimers()
   target = "player"; H.onCast("player", "c", 1); runTimers()
