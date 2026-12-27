@@ -1,6 +1,8 @@
 -- Spicy Kill Streaks: Kudos. When a party or guild member running the addon gets a kill or dies,
--- a small popup offers a reaction: one of ten emoji (laughing, smiling, thumbs up, thumbs down, praying
--- hands, crying, clapping, skull, heart, party popper), the same for kills and deaths. The reaction travels as a hidden addon message on the channel the kill came
+-- a small popup offers a reaction: one of ten emoji (laughing, chilli, thumbs up, thumbs down, praying
+-- hands, crying, clapping, skull, heart, party popper), the same for kills and deaths. A chilli gets a
+-- bigger moment on the receiver's screen: chillies splash out (celebrate("chilli")).
+-- The reaction travels as a hidden addon message on the channel the kill came
 -- from, addressed to that player's GUID, so only they show it (on their own kudos popup).
 -- Optionally it is also posted as a normal chat line, which everyone sees.
 --
@@ -60,7 +62,8 @@ local ICONS = {
 local EMOJI_PATH = "Interface\\AddOns\\SpicyKillStreaks\\Media\\Emoji\\"
 local REACTIONS = {
 	laugh = { chat = "LOL!" },          -- face with tears of joy
-	smile = { chat = "Nice!" },         -- grinning face
+	chilli = { chat = "Spicy!" },       -- hot pepper (from 2.14: in the grinning face's place)
+	smile = { chat = "Nice!" },         -- grinning face (until 2.13: still shown when one arrives)
 	thumbsup = { chat = "Thumbs up!" },
 	thumbsdown = { chat = "Thumbs down!" },
 	pray = { chat = "Respect!" },       -- folded hands
@@ -71,7 +74,7 @@ local REACTIONS = {
 	heart = { chat = "<3" },
 	party = { chat = "GG!" },           -- party popper
 }
-local ORDER = { "laugh", "smile", "thumbsup", "thumbsdown", "clap", "pray", "cry", "skull", "heart", "party" }
+local ORDER = { "laugh", "chilli", "thumbsup", "thumbsdown", "clap", "pray", "cry", "skull", "heart", "party" }
 -- Text reactions from 1.1.x and 1.2.x, still shown when an older version sends one
 local LEGACY = { zug = "Zug zug!", hell = "Hell yeah!", thumbs = "Thumbs up!", rip = "RIP", f = "F" }
 local FACTION_TEXT = { H = "For the Horde!", A = "For the Alliance!" }
@@ -622,7 +625,8 @@ function kudos.receive(sender, channel, fields)
 	local race, sex = fields[7], tonumber(fields[8])
 	if #fields < 9 or not CHEERS[race] then race, sex = nil, nil end
 	kudos.showGot(who, words, ownDeedText(kind, event.what), event.count,
-		{ kind = kind, race = race, sex = sex, laugh = id == "laugh", class = core().special.classOf(fields[#fields]) })
+		{ kind = kind, race = race, sex = sex, laugh = id == "laugh", chilli = id == "chilli",
+			class = core().special.classOf(fields[#fields]) })
 end
 
 -- The sounds for a kudos we got: their cheer (kill) or Shadow Word: Pain (death), plus a loot toast
@@ -654,7 +658,7 @@ local function playKudosSound(sound, count, forced)
 end
 kudos.playKudosSound = playKudosSound
 
--- One kudos we got: "Bob <emoji> your Rampage +3". sound: { kind, race, sex } or nil
+-- One kudos we got: "Bob <emoji> your Rampage +3". sound: { kind, race, sex, laugh, chilli } or nil
 function kudos.showGot(who, words, deed, count, sound, forced)
 	playKudosSound(sound, count, forced)
 	-- (a real one: previews have no sound info, or are forced)
@@ -667,7 +671,8 @@ function kudos.showGot(who, words, deed, count, sound, forced)
 	-- after it for the same kill, with a small sparkle burst from the second
 	if core().db().profile.doscreen then
 		core().showText(who .. ": " .. words .. (count > 1 and ("  +" .. count) or ""), "kudos", count)
-		core().celebrate("kudos", count)
+		-- a chilli: chillies splash out, even for the first kudos
+		core().celebrate(sound and sound.chilli and "chilli" or "kudos", count)
 	end
 end
 
@@ -792,11 +797,11 @@ function kudos.previewGot()
 		{ "Panda", emoji("laugh"), "Pandaren", 3, true },
 		{ "Alice", emoji("heart"), "Human", 3 },
 		{ "Grug", emoji("party"), "Tauren", 2 },
-		{ "Mira", emoji("smile"), "Gnome", 3 },
+		{ "Mira", emoji("chilli"), "Gnome", 3, false, true },
 	}
 	for i, entry in ipairs(sample) do
 		C_Timer.After((i - 1) * 1.4, core().special.anyway(function()
-			kudos.showGot(entry[1], entry[2], "Rampage", i, { kind = "K", race = entry[3], sex = entry[4], laugh = entry[5] }, true)
+			kudos.showGot(entry[1], entry[2], "Rampage", i, { kind = "K", race = entry[3], sex = entry[4], laugh = entry[5], chilli = entry[6] }, true)
 		end))
 	end
 end

@@ -11,6 +11,7 @@ ns.patchNotes = {
 			{ "Healers", "EVERYONE MADE IT: a whole dungeon without a death in your group" },
 			{ "Healers", "A small summary after each fight: teammates kept alive, heals and dispels" },
 			{ "Healers", "Heals on mouseover and party frames count, not only on your target" },
+			{ "Kudos", "A chilli reaction in place of the grinning face: chillies splash across your friend's screen" },
 		},
 		fixed = {
 			{ "Healers", "Lifeline streaks grow in dungeons: healing someone nonstop no longer holds their count back until the pull ends" },

@@ -276,10 +276,11 @@ local function dress(tex, shape, color)
 end
 
 -- A sparkle burst from the callout (the player's sparkle style), with a flare for big moments
-function preview.sparkles(color, amount, flare)
+-- splash: chillies thrown up and falling back (a chilli kudos, as SpicyKillStreaks.lua's sparkleBurst)
+function preview.sparkles(color, amount, flare, splash)
 	local count = math.min(math.floor((amount or 20) + 0.5), 70)
 	if count < 1 then return end
-	local style = P().fx.sparklestyle or "mix"
+	local style = splash and "chilli" or P().fx.sparklestyle or "mix"
 	local sparks = {}
 	for i = 1, count do
 		local shape = style
@@ -299,6 +300,17 @@ function preview.sparkles(color, amount, flare)
 			gravity = (shape == "confetti" and -200 or -520) * MOTION, life = 0.8 + math.random() * 0.8,
 			size = size * 0.7, rot = math.random() * 6.28, spin = (math.random() - 0.5) * 12, delay = math.random() * 0.12,
 		}
+		if splash then
+			local s, up = sparks[i], math.pi / 2 + (math.random() - 0.5) * 1.9
+			local throw = (200 + math.random() * 140) * MOTION
+			s.x0, s.y0 = (math.random() - 0.5) * 24 * MOTION, -14
+			s.vx, s.vy = math.cos(up) * throw, math.sin(up) * throw
+			s.gravity = -600 * MOTION
+			s.size = (26 + math.random() * 16) * 0.7
+			s.life = 1.1 + math.random() * 0.6
+			s.spin = (math.random() - 0.5) * 8
+			s.delay = math.random() * 0.25
+		end
 	end
 	local big
 	if flare then
@@ -468,7 +480,8 @@ function preview.offerCard(who, deed, death)
 	return row
 end
 
--- Kudos we get: one card that counts up ("+n"), and a line of combat text for each
+-- Kudos we get: one card that counts up ("+n"), and a line of combat text for each.
+-- list: { who, emoji text, chilli } (chilli: the chilli's splash in place of the sparkles)
 function preview.gotSequence(list, deed)
 	local row
 	for i, entry in ipairs(list) do
@@ -484,7 +497,10 @@ function preview.gotSequence(list, deed)
 				row.setBadge(row, i)
 				if P().doscreen then
 					preview.float(entry[1] .. ": " .. entry[2] .. (i > 1 and ("  +" .. i) or ""), i)
-					if i >= 2 and P().fx.sparkles then
+					if entry[3] and P().fx.sparkles then
+						-- a chilli: chillies splash out
+						preview.sparkles({ 1, 0.3, 0.15 }, math.max((P().fx.sparklecount or 30) * math.min(0.45 + 0.05 * i, 0.7), 8), true, true)
+					elseif i >= 2 and P().fx.sparkles then
 						local _, c = S().kudosStyle(i)
 						preview.sparkles(c, (P().fx.sparklecount or 30) * math.min(0.08 * i, 0.6), false)
 					end
@@ -582,7 +598,7 @@ local DEMOS = {
 	got = function()
 		local e = ns.kudos and ns.kudos.emoji or function(id) return id end
 		preview.gotSequence({ { "Bob", e("thumbsup") }, { "Panda", e("laugh") }, { "Alice", e("heart") },
-			{ "Grug", e("party") }, { "Mira", e("smile") } }, "Rampage")
+			{ "Grug", e("party") }, { "Mira", e("chilli"), true } }, "Rampage")
 	end,
 	gotDeath = function()
 		local e = ns.kudos and ns.kudos.emoji or function(id) return id end

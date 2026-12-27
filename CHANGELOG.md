@@ -6,6 +6,7 @@
 - **After each fight, a quick summary.** When a fight ends (a dungeon pull, a skirmish) and you kept someone alive in it, a small quiet card says so, under a title that takes turns (WELL HEALED, NICE JOB, PATCHED UP, NOT ON MY WATCH...): teammates kept alive, heals and dispels in that fight, and your run without losing anyone.
 - **EVERYONE MADE IT.** Finish a dungeon without a single death in your group and you get the big blue card: not one death, how often you kept teammates alive, your heals, dispels and saves, and how long the run took. Comes when the game marks the dungeon done (a Dungeon Finder run's reward, a scenario or a keystone).
 - **Mouseover and party-frame heals count.** The teammate is found by the name the heal was cast on, not only by your target.
+- **Chilli kudos.** The grinning face reaction is now a chilli. When a friend sends you one, chillies splash up across your screen with a red flare, a few more for each kudos on the same kill. It follows your sparkles switch. A friend on an older version won't see a chilli you send, and their grinning faces still show for you.
 - The lifeline card's first line is now "Kept teammates alive N times".
 
 ## v2.13.1

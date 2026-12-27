@@ -1303,11 +1303,13 @@ local function dressSpark(texture, shape, color)
 	end
 end
 
-local function sparkleBurst(color, amount, withFlare)
+-- splash: a fountain of big chillies thrown up from below the middle (a chilli kudos), whatever the
+-- sparkle style
+local function sparkleBurst(color, amount, withFlare, splash)
 	local scale = fxConfig().scale
 	local count = math.min(math.floor(amount + 0.5), 120)
 	if count < 1 then return end
-	local style = fxConfig().sparklestyle
+	local style = splash and "chilli" or fxConfig().sparklestyle
 
 	local sparks = {}
 	for i = 1, count do
@@ -1334,6 +1336,18 @@ local function sparkleBurst(color, amount, withFlare)
 			spin = (math.random() - 0.5) * 12,
 			delay = math.random() * 0.12,
 		}
+		if splash then
+			-- up in a cone either side of straight up, then falling back down in an arc
+			local s, up = sparks[i], math.pi / 2 + (math.random() - 0.5) * 1.9
+			local throw = (300 + math.random() * 220) * scale
+			s.x0, s.y0 = (math.random() - 0.5) * 40 * scale, -40 * scale
+			s.vx, s.vy = math.cos(up) * throw, math.sin(up) * throw
+			s.gravity = -600 * scale
+			s.size = (26 + math.random() * 16) * scale
+			s.life = 1.1 + math.random() * 0.6
+			s.spin = (math.random() - 0.5) * 8
+			s.delay = math.random() * 0.25
+		end
 	end
 
 	-- One big star flaring out at the centre for the big moments
@@ -1434,7 +1448,8 @@ local function screenFlash(color)
 	startEffect(flashEffect)
 end
 
--- Sparkles and flash for a kill. kind: "kill" | "rank" | "multi" | "other"; level: rank or multikill number
+-- Sparkles and flash for a kill. kind: "kill" | "rank" | "multi" | "other" | "kudos" | "chilli" (a chilli
+-- kudos); level: rank or multikill number (kudos: how many for the same kill)
 local function celebrate(kind, level)
 	if SPECIAL.quietScreen() then return end
 	local cfg = fxConfig()
@@ -1445,6 +1460,13 @@ local function celebrate(kind, level)
 		-- A small burst from the 2nd kudos for the same kill, a little bigger with each (no flash)
 		local _, kudosColor, n = SPECIAL.kudosStyle(level)
 		if cfg.sparkles and n >= 2 then sparkleBurst(kudosColor, cfg.sparklecount * math.min(0.08 * n, 0.6), false) end
+		return
+	end
+	if kind == "chilli" then
+		-- A chilli kudos: chillies splash out with a red flare, a few more with each kudos (no flash)
+		if cfg.sparkles then
+			sparkleBurst({ 1, 0.3, 0.15 }, math.max(cfg.sparklecount * math.min(0.45 + 0.05 * level, 0.7), 8), true, true)
+		end
 		return
 	end
 	if cfg.sparkles then

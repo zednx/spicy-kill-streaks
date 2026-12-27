@@ -1444,6 +1444,29 @@ step("kudos: offer, send, chat post, receive", function()
   fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "1.13.3", "Player-1-0001", "laugh", "K", "H", "Orc", "2", "Player-1-0005" }, "\t"), "GUILD", "Eve-Realm")
   PlaySoundFile = oldPSF
   assert(played[1] == 541230, "expected an orc male laugh, got " .. tostring(played[1]))
+  -- the chilli: the second chip (in the grinning face's place, which still shows when an older version
+  -- sends one), and a chilli kudos splashes big chillies across the screen with a flare
+  assert(kudos.ORDER[2] == "chilli" and kudos.reactionText("smile"), "the chilli should take the grinning face's chip")
+  local savedFx = { P.doscreen, P.fx.sparkles, P.fx.scale }
+  P.doscreen, P.fx.sparkles, P.fx.scale = true, true, 1
+  local function chillies()
+    local n = 0
+    for _, o in ipairs(OBJECTS) do
+      if o.__shown and type(o.__tex) == "string" and o.__tex:sub(-12) == "Media\\Chilli" and (o.__w or 0) >= 24 then n = n + 1 end
+    end
+    return n
+  end
+  local celebrated, oldCelebrate, chilliBefore = nil, core.celebrate, chillies()
+  core.celebrate = function(kind, n) celebrated = kind .. ":" .. tostring(n) return oldCelebrate(kind, n) end
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "2.14.0", "Player-1-0001", "chilli", "K", "H", "Orc", "2", "Player-1-0006" }, "\t"), "GUILD", "Fay-Realm")
+  core.celebrate = oldCelebrate
+  assert(celebrated == "chilli:4", "a chilli kudos should splash chillies, got " .. tostring(celebrated))
+  assert(kudos.rows[#kudos.rows].label:GetText():find("Media\\Emoji\\chilli:0|t", 1, true), kudos.rows[#kudos.rows].label:GetText())
+  for _ = 1, 6 do for _, f in ipairs(ALLFRAMES) do if f.__shown and f.__scripts.OnUpdate and f.__parent == nil then f.__scripts.OnUpdate(f, 0.05) end end end
+  assert(chillies() - chilliBefore >= 8, "expected a splash of big chillies, got " .. (chillies() - chilliBefore))
+  for _ = 1, 60 do for _, f in ipairs(ALLFRAMES) do if f.__shown and f.__scripts.OnUpdate and f.__parent == nil then f.__scripts.OnUpdate(f, 0.05) end end end
+  assert(chillies() <= chilliBefore, "the chillies should be gone after the splash")
+  P.doscreen, P.fx.sparkles, P.fx.scale = savedFx[1], savedFx[2], savedFx[3]
   -- preview, move, lock
   kudos.previewGot(); for _ = 1, 5 do runTimers() end; kudos.previewDeath(); kudos.clear()
   SlashCmdList.SPICYKILLSTREAKS("kudos got"); runTimers()

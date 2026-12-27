@@ -1192,7 +1192,7 @@ local PREVIEW_SETS = {
 			color = { 1, 0.82, 0.3 }, demo = "offer",
 			show = function() if ns.kudos then ns.kudos.preview() end end },
 		-- (as the combat text says it: "Name: <emoji>  +count", warmer as kudos stack up)
-		{ label = "Kudos I get", big = function() return "Mira: " .. kudosRow("smile") .. "  +5" end,
+		{ label = "Kudos I get", big = function() return "Mira: " .. kudosRow("chilli") .. "  +5" end,
 			color = function() local _, c = S().kudosStyle(5) return c end, demo = "got",
 			show = function() if ns.kudos then ns.kudos.previewGot() end end },
 		{ label = "A death", big = function() return "Panda: " .. kudosRow("pray") end,
@@ -1886,7 +1886,7 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 
 	c = newCard("Kudos")
 	c:add(ktoggle("give", "Kudos popup for friends' kills and deaths",
-		"Ten emoji to pick from, for kills and deaths alike"), 1)
+		"Ten emoji to pick from, for kills and deaths alike. A chilli splashes chillies across their screen"), 1)
 	c:add(ktoggle("sound", "Kudos sounds", "Their /cheer (/laugh for 😂), and a sound as they stack"), 0.5)
 	do
 		local list, order = ns.stingers.choices({ { "toasts", "Loot toasts (3 and 5)" } })
