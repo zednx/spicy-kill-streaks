@@ -9,7 +9,7 @@ ns.patchNotes = {
 		summary = "The biggest update yet: a heat meter, team combos, guild bounties and new looks.",
 		new = {
 			{ "Look", "Six styles for the Modern theme (Theme, on Home): Original, Hot sauce label, Synthwave arcade, War room HUD, Forged in Azeroth and Veil" },
-			{ "Setup", "A Pick a style step in /sks setup when you pick Modern, each style shown in its own colours" },
+			{ "Setup", "Pick a look in /sks setup shows Classic WoW and every style, each in its own colours" },
 			{ "Look", "The big callouts on screen match the style you pick. Prefer your own font and colours? Turn off Callouts match my style (Look, Effects)" },
 			{ "Party", "TEAM COMBO: your party's kills a few seconds apart chain into one callout on everyone's screen, with the MVP at the end" },
 			{ "Records", "Your biggest team combo, and a weekly challenge for a TEAM COMBO x4" },

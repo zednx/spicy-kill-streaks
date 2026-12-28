@@ -6126,86 +6126,101 @@ local function fillLookCards(cards, after)
 	end
 end
 
+-- The look: Classic WoW (WoW's own) and the Modern theme's styles, side by side as one choice, a card
+-- each drawn in its own colours: its name in its heading font, a line about it and a callout as it
+-- shows it. A click switches at once (ui.setTheme / ui.setStyle build the setup again in it, on this step)
+ST.LOOKS = { "classic" }
+for _, key in ipairs(ST.ORDER) do ST.LOOKS[#ST.LOOKS + 1] = key end
+ST.CLASSIC_LOOK = {
+	label = "Classic WoW", blurb = "WoW's own look: settings in Options > AddOns, and Kudos cards like WoW's tooltips.",
+	head = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", headScale = 0.95,
+	colors = { panel = { 0.03, 0.03, 0.07 }, accent = CLASSIC_GOLD, gold = CLASSIC_GOLD, muted = { 0.75, 0.75, 0.75 } },
+}
+function ST.lookPicked(key)
+	if key == "classic" then return ui.theme() == "classic" end
+	return ui.theme() == "spicy" and ui.style() == key
+end
+function ST.pickLook(key)
+	if key == "classic" then ui.setTheme("classic") return end
+	if ui.theme() ~= "spicy" then ui.setTheme("spicy") end
+	ui.setStyle(key)
+end
 STEPS[9] = {
 	title = "Pick a look",
-	subtitle = "How Spicy Kill Streaks fits into your UI.",
+	subtitle = "WoW's own look, or one of our Modern styles, which dress your callouts to match.",
 	primary = "Next",
 	hint = "You can switch any time: Theme, on the Home page.",
 	build = function(page)
-		local cards = cardRow(page, 2, 0, 298, 410)
-		-- (a new look builds the setup again in it: ui.applyTheme)
-		return function() fillLookCards(cards, function() setup.refresh() end) end
-	end,
-}
-
--- Modern only: the styles, a card each drawn in its own colours, with its name in its heading font, a
--- line about it and a callout as that style shows it. A click switches at once (ui.setStyle builds the
--- setup again in it, on this step)
-STEPS[10] = {
-	title = "Pick a style",
-	subtitle = "The Modern theme in your colours. Your callouts on screen match it.",
-	primary = "Next",
-	hint = "You can switch any time: Theme, on the Home page. Callouts match my style (Look) keeps your own font.",
-	build = function(page)
-		local cols, gap, h = 3, 14, 142
-		local w = math.floor((PAGE_W - gap * (cols - 1)) / cols)
+		local perRow, gap, h = 4, 12, 140
+		local w = math.floor((PAGE_W - gap * (perRow - 1)) / perRow)
 		local cards = {}
-		ST.ink.off = true -- (each card in its own style's colours, whatever the setup is drawn in)
-		for i, key in ipairs(ST.ORDER) do
-			local st = ST.STYLES[key]
+		ST.ink.off = true -- (each card in its own colours, whatever the setup is drawn in)
+		for i, key in ipairs(ST.LOOKS) do
+			local st = key == "classic" and ST.CLASSIC_LOOK or ST.STYLES[key]
 			local c = st.colors
 			local b = CreateFrame("Button", nil, page, "BackdropTemplate")
 			b:SetSize(w, h)
-			b:SetPoint("TOPLEFT", page, "TOPLEFT", ((i - 1) % cols) * (w + gap), -math.floor((i - 1) / cols) * (h + gap))
+			-- (four on the first row, the rest centred under them)
+			local row, col = math.floor((i - 1) / perRow), (i - 1) % perRow
+			local inRow = math.min(perRow, #ST.LOOKS - row * perRow)
+			local x0 = (PAGE_W - (inRow * w + (inRow - 1) * gap)) / 2
+			b:SetPoint("TOPLEFT", page, "TOPLEFT", x0 + col * (w + gap), -row * (h + gap))
 			b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 2 })
 			b:SetBackdropColor(c.panel[1], c.panel[2], c.panel[3], st.veil and 0.55 or 1)
 			local top = b:CreateTexture(nil, "ARTWORK")
 			top:SetPoint("TOPLEFT", 2, -2)
 			top:SetPoint("TOPRIGHT", -2, -2)
-			top:SetHeight(4)
+			top:SetHeight(key == "classic" and 1 or 4)
 			top:SetColorTexture(c.accent[1], c.accent[2], c.accent[3], 1)
 			b.name = b:CreateFontString(nil, "OVERLAY")
 			local head = st.head:find("\\", 1, true) and st.head or (ST.FONTS .. st.head .. ".ttf")
-			b.name:SetFont(head, math.floor(20 * (st.headScale or 1) + 0.5), st.light and "" or "OUTLINE")
+			b.name:SetFont(head, math.floor(18 * (st.headScale or 1) + 0.5), (st.light or key == "classic") and "" or "OUTLINE")
 			local tc = st.light and c.text or c.gold
 			b.name:SetTextColor(tc[1], tc[2], tc[3])
-			b.name:SetPoint("TOPLEFT", 14, -16)
+			if key == "classic" then b.name:SetShadowOffset(1, -1) end
+			b.name:SetPoint("TOPLEFT", 12, -14)
+			b.name:SetWidth(w - 40)
 			b.name:SetJustifyH("LEFT")
+			b.name:SetWordWrap(false)
 			b.name:SetText(st.caps and ST.upper(st.label) or st.label)
 			b.blurb = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			b.blurb:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -8)
-			b.blurb:SetWidth(w - 28)
+			b.blurb:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -7)
+			b.blurb:SetWidth(w - 24)
 			b.blurb:SetJustifyH("LEFT")
 			b.blurb:SetTextColor(c.muted[1], c.muted[2], c.muted[3])
 			b.blurb:SetText(st.blurb or "")
-			-- a callout as the style shows it (the Original: Bangers, in the fire colours)
+			-- a callout as it shows (Classic WoW and the Original: Bangers, in the fire colours)
 			local co = st.callout
 			b.sample = b:CreateFontString(nil, "OVERLAY")
 			local sfontPath = co and co.font or fontInfo("bangers") or STANDARD_TEXT_FONT
-			pcall(b.sample.SetFont, b.sample, sfontPath, math.floor(20 * (co and co.scale or 1) + 0.5), co and co.flags or "OUTLINE")
+			pcall(b.sample.SetFont, b.sample, sfontPath, math.floor(18 * (co and co.scale or 1) + 0.5), co and co.flags or "OUTLINE")
 			local hc = co and co.head and (co.head.color or (co.head.ramp and co.head.ramp[4])) or { 1, 0.45, 0.12 }
 			b.sample:SetTextColor(hc[1], hc[2], hc[3])
-			b.sample:SetPoint("BOTTOMLEFT", 14, 12)
+			b.sample:SetPoint("BOTTOMLEFT", 12, 10)
 			b.sample:SetText((co and co.upper) and "KILLING SPREE!" or "Killing Spree!")
 			b.check = b:CreateTexture(nil, "OVERLAY")
 			b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
 			b.check:SetSize(22, 22)
 			b.check:SetVertexColor(c.accent[1], c.accent[2], c.accent[3])
-			b.check:SetPoint("TOPRIGHT", -8, -10)
+			b.check:SetPoint("TOPRIGHT", -6, -8)
 			local hl = b:CreateTexture(nil, "HIGHLIGHT")
 			hl:SetAllPoints()
 			hl:SetColorTexture(1, 1, 1, 0.06)
-			b:SetScript("OnClick", function() ui.setStyle(key) if setup and setup.refresh then setup.refresh() end end)
+			b:SetScript("OnClick", function()
+				ST.pickLook(key)
+				if setup and setup.refresh then setup.refresh() end
+			end)
 			b.key = key
 			cards[i] = b
 		end
 		ST.ink.off = false
-		page.styleCards = cards -- (for the smoke test)
+		page.lookCards = cards -- (for the smoke test)
 		return function()
 			for _, b in ipairs(cards) do
-				local on = b.key == ui.style()
-				local c = ST.STYLES[b.key].colors
-				local e = on and c.accent or { c.panel[1] + 0.12, c.panel[2] + 0.11, c.panel[3] + 0.12 }
+				local on = ST.lookPicked(b.key)
+				local c = b.key == "classic" and ST.CLASSIC_LOOK.colors or ST.STYLES[b.key].colors
+				local e = on and c.accent or (b.key == "classic" and CLASSIC_EDGE)
+					or { c.panel[1] + 0.12, c.panel[2] + 0.11, c.panel[3] + 0.12 }
 				b:SetBackdropBorderColor(e[1], e[2], e[3], 1)
 				b.check:SetShown(on)
 			end
@@ -6213,18 +6228,12 @@ STEPS[10] = {
 	end,
 }
 
--- The steps for each mode (numbers in STEPS); the style step (10) only with the Modern theme
+-- The steps for each mode (numbers in STEPS)
 local FLOWS = {
-	modern = { 1, 9, 10, 2, 3, 5, 8, 6 },  -- mode, theme, style, voice, flair, who sees my kills, kudos, ready
-	classic = { 1, 9, 10, 2, 3, 6 },    -- mode, theme, style, voice, flair, ready
+	modern = { 1, 9, 2, 3, 5, 8, 6 },  -- mode, look, voice, flair, who sees my kills, kudos, ready
+	classic = { 1, 9, 2, 3, 6 },    -- mode, look, voice, flair, ready
 }
-local function flow()
-	local steps = FLOWS[ui.mode()]
-	if ui.theme() == "spicy" then return steps end
-	local out = {}
-	for _, id in ipairs(steps) do if id ~= 10 then out[#out + 1] = id end end
-	return out
-end
+local function flow() return FLOWS[ui.mode()] end
 
 finish = function(skipped)
 	setup:Hide()
