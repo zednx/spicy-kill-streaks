@@ -5,14 +5,20 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.14.0", date = "2026-12-20",
-		summary = "Team combos, a heat meter that catches fire, and lifeline streaks that keep up with a dungeon.",
+		version = "2.15.0", date = "2026-12-28",
+		summary = "Team combos with your party, and a heat meter that catches fire.",
 		new = {
 			{ "Party", "TEAM COMBO: your party's kills a few seconds apart chain into one callout on everyone's screen, with the MVP at the end" },
 			{ "Records", "Your biggest team combo, and a weekly challenge for a TEAM COMBO x4" },
 			{ "Heat", "A chilli gauge that fills with every kill and cools when you stop: five quick kills and you're ON FIRE!" },
 			{ "Heat", "Friends see your heat on your tooltip and you see theirs, with a line when one catches fire" },
 			{ "Heat", "Who's hot (the Heat page, /sks heat) and records: times on fire, longest on fire" },
+		},
+	},
+	{
+		version = "2.14.0", date = "2026-12-20",
+		summary = "Lifeline streaks that keep up with a dungeon.",
+		new = {
 			{ "Healers", "EVERYONE MADE IT: a whole dungeon without a death in your group" },
 			{ "Healers", "A small summary after each fight: teammates kept alive, heals and dispels" },
 			{ "Healers", "Heals on mouseover and party frames count, not only on your target" },

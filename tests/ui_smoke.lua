@@ -4473,6 +4473,60 @@ step("heat: kills heat the gauge up to ON FIRE, it cools, a death douses it; fri
   UnitIsPlayer, UnitGUID = savedIsPlayer, savedGUID
   HT.now, core.chat, core.showText, PlaySoundFile = savedNow, savedChat, savedShow, savedPSF
 end)
+step("team combos: the party leader's seconds between kills count for everyone", function()
+  local CB, core = ns.combo, ns.core
+  local P = core.db().profile
+  local saved = { IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitIsGroupLeader, C_ChatInfo.SendAddonMessage, P.combo.window, P.sync.shareparty }
+  IsInGroup = function() return true end
+  IsInRaid = function() return false end
+  GetNumGroupMembers = function() return 3 end
+  local guids = { player = "Player-1-0001", party1 = "Player-1-B0B0", party2 = "Player-1-A770" }
+  UnitGUID = function(u) return guids[u] end
+  UnitName = function(u) return ({ party1 = "Bob", party2 = "Ann" })[u] or "Tester" end
+  local leader = "party1"
+  UnitIsGroupLeader = function(u) return u == leader end
+  CB.leader = nil
+  P.combo.window = nil
+  assert(CB.window() == 15, "the default isn't 15: " .. CB.window())
+  P.combo.window = 10
+  local function pmsg(guid, secs, from)
+    fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "P", "2.15.0", tostring(secs), guid }, "\t"), "PARTY", from)
+  end
+  -- Ann doesn't lead: her setting is ignored; Bob does: his counts
+  pmsg(guids.party2, 5, "Leadann-Realm")
+  assert(CB.window() == 10, "a member who doesn't lead set the window")
+  pmsg(guids.party1, 18, "Leadbob-Realm")
+  assert(CB.window() == 18 and CB.leaderSetting().name == "Bob", "the leader's setting didn't count: " .. CB.window())
+  -- out of range: kept within the slider's ends; through the guild: ignored
+  pmsg(guids.party1, 99, "Leadbob-Realm")
+  assert(CB.window() == CB.WINDOW_MAX, "not clamped: " .. CB.window())
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "P", "2.15.0", "6", guids.party1 }, "\t"), "GUILD", "Leadbob-Realm")
+  assert(CB.window() == CB.WINDOW_MAX, "took a setting through the guild")
+  -- the lead passes to Ann: Bob's setting stops counting until she sends hers
+  leader = "party2"
+  assert(CB.window() == 10, "an old leader's setting still counted")
+  -- we lead: our own counts, and the group hears it after the roster changes
+  leader = "player"
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(prefix, msg, channel) sent[#sent + 1] = channel .. ": " .. msg return 0 end
+  P.sync.shareparty = true
+  CB.announcePending = nil
+  fire("GROUP_ROSTER_UPDATE")
+  for _ = 1, 3 do runTimers() end
+  assert(CB.window() == 10, "our own setting didn't count while we lead")
+  local found = false
+  for _, m in ipairs(sent) do if m:find("^%u+_?%u*: P\t") and m:find("\t10\tPlayer%-1%-0001$") then found = true end end
+  assert(found, "the group didn't hear our setting: " .. table.concat(sent, " | "))
+  -- not with party sharing off
+  sent = {}
+  P.sync.shareparty = false
+  CB.announcePending = nil
+  fire("GROUP_ROSTER_UPDATE")
+  for _ = 1, 3 do runTimers() end
+  for _, m in ipairs(sent) do assert(not m:find("P\t", 1, true), "sent with party sharing off") end
+  CB.leader = nil
+  IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitIsGroupLeader, C_ChatInfo.SendAddonMessage, P.combo.window, P.sync.shareparty = unpack(saved, 1, 9)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

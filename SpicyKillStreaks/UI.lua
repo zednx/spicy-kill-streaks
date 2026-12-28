@@ -1792,8 +1792,18 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 			12, COLORS.muted), 1)
 		c:add(toggle("Team combos", "Two or more of you, kills a few seconds apart",
 			function() return C().enabled ~= false end, function(v) C().enabled = v end), 0.5)
-		c:add(slider("Seconds between kills", CB.WINDOW_MIN, CB.WINDOW_MAX, 1, function() return CB.window() end,
-			function(v) C().window = v end), 0.5)
+		c:add(slider("Seconds between kills", CB.WINDOW_MIN, CB.WINDOW_MAX, 1, function() return CB.ownWindow() end,
+			function(v)
+				C().window = v
+				if CB.weLead() then CB.announceSoon() end
+			end), 0.5)
+		do
+			local lead = CB.leaderSetting()
+			c:add(para(lead and ("In this group " .. (lead.name or "the leader") .. " leads, so their " .. lead.window
+				.. " seconds count for everyone.")
+				or "In a group, the party leader's setting counts for everyone, so every screen shows the same combo.",
+				12, COLORS.muted), 1)
+		end
 		do
 			local list, order = ns.stingers.choices()
 			c:add(dropdown("Sound", list, order, function() return C().sound or "inferno" end, function(v)

@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.14.0"
+local VERSION = "2.15.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -229,7 +229,7 @@ local defaults = {
 		-- Team combos (Combo.lua): kills by anyone in the party within a few seconds chain into one TEAM COMBO
 		combo = {
 			enabled = true,
-			window = 8,         -- seconds from one kill to the next that keep the chain going
+			window = 15,        -- seconds from one kill to the next that keep the chain going (the party leader's counts: Combo.lua)
 			sound = "inferno",  -- a stinger set (Stingers.lua), a level up a kill; or "none"
 			chat = true,        -- a line in chat when a combo ends
 			-- point: where the card was moved to; nil: high up in the middle
@@ -2157,6 +2157,7 @@ end
 --   Y  <version> <count> <levels, comma separated>      a bundle of ganks (the lowbie spam limit)
 --   V? <version>                                        who is running the addon?
 --   V! <version>                                        the answer (whispered back)
+--   P  <version> <seconds> <GUID>                       the party leader's team combo setting (Combo.lua)
 -- Sending is on by default and can be switched off separately for party and guild. What arrives is shown by the receiver's
 -- own settings for party members and guild members. Received kills never touch our own stats.
 -- ---------------------------------------------------------------------------------------------
@@ -3338,7 +3339,7 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 	if (kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "C" or kind == "A" or kind == "Y")
 		and not SPECIAL.scopeAllowsChannel(channel) then return end
 	-- Every message carries the sender's version second
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" or kind == "Y" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" or kind == "Y" or kind == "P" then
 		noticeVersion(sender, fields[2])
 	end
 	-- At War: declarations, the war's kills and deaths (War.lua)
@@ -3385,6 +3386,11 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 		if SPECIAL.instanceQuiet() then source = { feed = source.feed } end
 		local who = safeText(shortName(sender))
 		if who and type(fields[3]) == "string" then SPECIAL.ns.challenges.receive(who:gsub("%-.*$", ""), fields[3], source) end
+		return
+	end
+	-- The party leader's team combo setting (Combo.lua)
+	if kind == "P" then
+		if SPECIAL.ns.combo then SPECIAL.ns.combo.receive(sender, channel, fields) end
 		return
 	end
 	-- A kudos reaction (Kudos.lua checks it was meant for us and for something we just did)

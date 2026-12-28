@@ -14,6 +14,9 @@
 --                but the combo is no record
 -- Battlegrounds: none. 40 players and hidden killing blows would make every fight one long combo.
 -- A chain needs two different people in it before it shows: one player's kills are a multikill.
+-- How many seconds keep a chain going is the party leader's setting, so every screen agrees: the
+-- leader's addon sends it to the group (the "P" message) when the group changes or they change it.
+-- Without one (a leader on an older version, or not sharing with the party), our own setting.
 -- Talks to SpicyKillStreaks.lua through ns.core.
 local _, ns = ...
 local combo = {}
@@ -33,8 +36,8 @@ local function log(...)
 	c.debugLog.add(table.concat(parts, " "))
 end
 
-combo.WINDOW = 8          -- seconds from one kill to the next that keep the chain going (profile.combo.window)
-combo.WINDOW_MIN, combo.WINDOW_MAX = 4, 15
+combo.WINDOW = 15         -- seconds from one kill to the next that keep the chain going (profile.combo.window)
+combo.WINDOW_MIN, combo.WINDOW_MAX = 4, 20
 combo.SAME_KILL = 4       -- seconds: one kill through PARTY_KILL and their message counts once
 combo.MAX_CHILLIES = 10
 combo.MAX_NAMES = 5
@@ -71,10 +74,75 @@ function combo.cfg()
 	p.combo = p.combo or {}
 	return p.combo
 end
-function combo.window()
-	local w = tonumber(combo.cfg().window) or combo.WINDOW
+function combo.clampWindow(w)
+	w = math.floor(tonumber(w) or combo.WINDOW)
 	if w < combo.WINDOW_MIN then return combo.WINDOW_MIN elseif w > combo.WINDOW_MAX then return combo.WINDOW_MAX end
 	return w
+end
+-- Our own setting (what we send when we lead)
+function combo.ownWindow() return combo.clampWindow(combo.cfg().window) end
+
+-- The seconds in force: the party leader's, once their addon has told us, else our own
+combo.leader = nil -- { guid, window, name }: the last "P" from the group's leader
+function combo.window()
+	local lead = combo.leaderSetting()
+	return lead and lead.window or combo.ownWindow()
+end
+
+-- The leader's setting while they're still our leader (nil when we lead, or haven't heard)
+function combo.leaderSetting()
+	local lead = combo.leader
+	if not lead or not combo.grouped() then return nil end
+	local unit = combo.memberUnit(lead.guid)
+	if not unit then return nil end
+	local ok, yes = pcall(UnitIsGroupLeader, unit)
+	if not ok or not yes or isSecret(yes) then return nil end
+	return lead
+end
+
+function combo.weLead()
+	if not combo.grouped() then return false end
+	local ok, yes = pcall(UnitIsGroupLeader, "player")
+	return ok and yes and not isSecret(yes) and true or false
+end
+
+-- We lead: tell the group our setting ("P", version, seconds, our GUID). Party sharing must be on.
+function combo.announce()
+	if not combo.weLead() or combo.where() ~= "none" or combo.cfg().enabled == false then return false end
+	local c, sp = core(), S()
+	local sync = P().sync or {}
+	if not sync.shareparty or (sp.scopeAllows and not sp.scopeAllows("party")) then return false end
+	local channel = c.groupChannel and c.groupChannel()
+	if not channel then return false end
+	log("combo: we lead; telling the group our", combo.ownWindow(), "seconds")
+	return c.sendAddonMessage(table.concat({ "P", c.VERSION, tostring(combo.ownWindow()), c.playerGUID() or "" }, "\t"), channel)
+end
+-- A moment after the group changes (joins come in bursts), or our setting does
+function combo.announceSoon()
+	if combo.announcePending then return end
+	combo.announcePending = true
+	C_Timer.After(2, function()
+		combo.announcePending = false
+		pcall(combo.announce)
+	end)
+end
+
+-- The leader's "P": taken only from the group, from whoever leads it right now
+function combo.receive(sender, channel, fields)
+	if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return end
+	if type(fields) ~= "table" or #fields < 4 then return end
+	local w, guid = tonumber(fields[3]), fields[#fields]
+	if not w or not usable(guid) or #guid > 60 then return end
+	local unit = combo.memberUnit(guid)
+	if not unit then return end
+	local ok, yes = pcall(UnitIsGroupLeader, unit)
+	if not ok or not yes or isSecret(yes) then
+		log("combo: a window setting from", sender, "who doesn't lead the group - ignored")
+		return
+	end
+	local okN, name = pcall(UnitName, unit)
+	combo.leader = { guid = guid, window = combo.clampWindow(w), name = okN and usable(name) and (strmatch(name, "^[^%s%-]+") or name) or nil }
+	log("combo: the leader's setting:", combo.leader.window, "seconds")
 end
 function combo.on()
 	if combo.cfg().enabled == false then return false end
@@ -652,8 +720,12 @@ if ns.preview and ns.preview.DEMOS then ns.preview.DEMOS.teamCombo = combo.previ
 -- Leaving the group or going into a battleground ends a chain
 do
 	local ev = CreateFrame("Frame")
-	for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
-	ev:SetScript("OnEvent", function()
-		if ns.core and ns.core.db and ns.core.db() then pcall(combo.groupCheck) end
+	for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "PLAYER_ENTERING_WORLD", "PARTY_LEADER_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+	ev:SetScript("OnEvent", function(_, event)
+		if not (ns.core and ns.core.db and ns.core.db()) then return end
+		pcall(combo.groupCheck)
+		if event == "GROUP_LEFT" then combo.leader = nil end
+		-- (we lead: newcomers, and a new leader's group, hear our setting)
+		if combo.weLead() then combo.announceSoon() end
 	end)
 end
