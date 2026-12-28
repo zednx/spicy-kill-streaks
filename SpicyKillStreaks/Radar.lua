@@ -196,11 +196,14 @@ local function paintBox(f, look)
 		f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
 		if f.emberDepth then f.emberDepth.sheen:Hide() f.emberDepth.top:Hide() end
 	else
+		local kit = ns.ui and ns.ui.kit
+		-- (another Modern style: its own card)
+		if kit and kit.worldCard and not f.styled and kit.worldCard(f) then return end
+		if f.styled then return end
 		f:SetBackdrop(FLAT_BACKDROP)
 		f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.93)
 		f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
 		-- (Ember glass: lifted a little, as the settings window's cards)
-		local kit = ns.ui and ns.ui.kit
 		if kit and kit.depth then kit.depth(f) end
 	end
 end

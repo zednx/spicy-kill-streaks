@@ -515,9 +515,12 @@ function heat.buildGauge(parent, look, name)
 			f:SetBackdrop(FLAT_BACKDROP)
 			f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.92)
 			f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
-			-- (Ember glass: lifted like the window's cards, warm from the chilli's end)
+			-- (Ember glass: lifted like the window's cards, warm from the chilli's end; another
+			-- Modern style draws its own card)
 			local kit = ns.ui and ns.ui.kit
-			if kit and kit.depth then
+			if kit and kit.worldCard and kit.worldCard(f) then
+				-- (drawn)
+			elseif kit and kit.depth then
 				kit.depth(f)
 				local wash = f:CreateTexture(nil, "BORDER")
 				wash:SetPoint("TOPLEFT", 1, -1)

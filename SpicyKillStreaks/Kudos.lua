@@ -352,7 +352,7 @@ local function setTone(row, tone)
 		k.fade(row.bar, "HORIZONTAL", { c[1], c[2], c[3], 0.95 }, { 1, 0.85, 0.7, 0.95 })
 		if row.wash then k.fade(row.wash, "HORIZONTAL", { c[1], c[2], c[3], 0.16 }, { c[1], c[2], c[3], 0 }) end
 		if row.aura then row.aura:SetVertexColor(c[1], c[2], c[3], 0.55) end
-		row:SetBackdropBorderColor(c[1] * 0.35 + 0.08, c[2] * 0.35 + 0.07, c[3] * 0.35 + 0.07, 1)
+		if not row.styled then row:SetBackdropBorderColor(c[1] * 0.35 + 0.08, c[2] * 0.35 + 0.07, c[3] * 0.35 + 0.07, 1) end
 	else
 		row.stripe:SetColorTexture(c[1], c[2], c[3], 1)
 		row.bar:SetColorTexture(c[1], c[2], c[3], 0.75)
@@ -374,7 +374,12 @@ local function buildCard(parent, w, height, tone, classic)
 	row:SetBackdropColor(0.06, 0.05, 0.045, 0.90)
 	row:SetBackdropBorderColor(0.24, 0.20, 0.17, 1)
 	local k = kit()
-	if k and k.depth then
+	if k and k.worldCard and k.worldCard(row) then
+		-- (another Modern style: its own card, the stripe in the tone's colour)
+		row.aura = k.glow(row, { 1, 1, 1 }, 0.55, "BACKGROUND", 3)
+		row.aura:SetPoint("CENTER", row, "LEFT", 2, 0)
+		row.aura:SetSize(46, math.max(40, height * 1.4))
+	elseif k and k.depth then
 		-- Ember glass: lifted, washed in the tone from the left, a glow behind the stripe
 		row:SetBackdropColor(0.045, 0.038, 0.038, 0.93)
 		k.depth(row)
