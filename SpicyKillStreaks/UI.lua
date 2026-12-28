@@ -37,7 +37,7 @@ local COLORS = {
 local NAV_TINT = {
 	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
-	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
+	kos = { 1, 0.29, 0.29 }, bounty = { 1, 0.82, 0.2 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
 	aid = { 1, 0.4, 0.3 }, healers = { 0.4, 1, 0.5 }, heat = { 1, 0.42, 0.12 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
 }
@@ -2358,6 +2358,252 @@ sections[#sections + 1] = { id = "kos", label = "KOS list", hint = "Grudges and 
 	return cards
 end, dynamic = true }
 
+-- Guild bounties (Bounty.lua): post one, the guild's WANTED posters, what's owed, your hunting
+ui.bountyForm = ui.bountyForm or { gold = "50", typed = "", note = "" }
+sections[#sections + 1] = { id = "bounty", label = "Bounties", hint = "Prices on enemy heads", dynamic = true, build = function()
+	local cards = {}
+	local B = ns.bounty
+	local form = ui.bountyForm
+	local c = newCard(nil)
+	c:add(para("Put a price on an enemy player's head. Guildmates with Spicy Kill Streaks see |cffffd100WANTED|r on their "
+		.. "tooltip and the radar, and get an alert when they're near. Whoever lands the killing blow claims it: "
+		.. "|cffffd100BOUNTY CLAIMED!|r", 14), 1)
+	if B and S().guildName() and not P().sync.shareguild then
+		c:add(toggle("Share with my guild", "Bounties need this on", function() return P().sync.shareguild end,
+			function(v) P().sync.shareguild = v C_Timer.After(0, function() ui.show("bounty", true, true) end) end), 1)
+	end
+	if B then
+		c:add(button("Claimed", function() B.sample("claimed") end), 0.25)
+		c:add(button("Guild claim", function() B.sample("guildclaim") end), 0.25)
+		c:add(button("New bounty", function() B.sample("new") end), 0.25)
+		c:add(button("Sighting", function() B.sampleSighting() end), 0.25)
+	end
+	cards[#cards + 1] = c
+	if not B then return cards end
+	if not S().guildName() then
+		c:add(para("Join a guild to post and claim bounties.", 12, COLORS.muted), 1)
+	end
+
+	-- Post one: the targeted enemy, the player picked on the radar, or anyone on the KOS list
+	if S().guildName() then
+		c = newCard("Post a bounty")
+		local choices, order = {}, {}
+		local info = {}
+		local function offer(guid, name, class, tag)
+			if not guid or choices[guid] then return end
+			choices[guid] = name .. (tag and ("  |cff9a8f86" .. tag .. "|r") or "")
+			info[guid] = { name = name, class = class }
+			order[#order + 1] = guid
+		end
+		local tg, tn, tc = B.targetEnemy()
+		offer(tg, tn, tc, "(target)")
+		if B.picked then offer(B.picked.guid, B.picked.name, B.picked.class, "(from the radar)") end
+		if ns.kos then
+			for _, item in ipairs(ns.kos.sorted()) do
+				if not item.entry.unconfirmed and item.key:match("^Player%-") then
+					offer(item.key, item.entry.name or "?", nil, item.entry.nemesis and "nemesis" or "KOS")
+				end
+			end
+		end
+		if not form.target or not choices[form.target] then form.target = (B.picked and choices[B.picked.guid] and B.picked.guid) or order[1] end
+		if #order == 0 then
+			c:add(para("Target an enemy player, or add some to your KOS list, to put a bounty on them.", 12, COLORS.muted), 1)
+		else
+			c:add(dropdown("Wanted", choices, order, function() return form.target end, function(v) form.target = v end), 0.5)
+			local prices, porder = {}, {}
+			for _, g in ipairs(B.PRICES) do
+				local key = tostring(g)
+				prices[key] = g == 0 and "Glory (no gold)" or B.goldText(g)
+				porder[#porder + 1] = key
+			end
+			c:add(dropdown("Reward", prices, porder, function() return form.gold end, function(v) form.gold = v form.typed = "" end), 0.25)
+			c:add(edit("Or type it (gold)", function() return form.typed end, function(v) form.typed = v or "" end), 0.25)
+			c:add(edit("Why? (shown on the poster)", function() return form.note end, function(v) form.note = v or "" end), 0.75)
+			local days, dorder = {}, {}
+			for _, d in ipairs(B.DAYS) do days[tostring(d)] = d == 1 and "1 day" or (d .. " days") dorder[#dorder + 1] = tostring(d) end
+			c:add(dropdown("Up for", days, dorder, function() return tostring(P().bounty.days or 7) end,
+				function(v) P().bounty.days = tonumber(v) end), 0.25)
+			c:add(button("Post bounty", function()
+				local pick = info[form.target]
+				if not pick then return end
+				local gold = tonumber(form.typed) or tonumber(form.gold) or 0
+				local ok, why = B.post(form.target, pick.name, gold, form.note ~= "" and form.note or nil, P().bounty.days, pick.class)
+				core().chat(ok and ("Bounty posted: " .. pick.name .. ", " .. B.goldText(gold) .. ". Your guild can see it.")
+					or ("No bounty: " .. tostring(why) .. "."))
+				if ok then
+					form.note, form.typed, B.picked = "", "", nil
+					B.toast({ name = pick.name, class = pick.class, gold = B.forTarget(form.target) or gold, note = why.note, by = B.myName() }, "new")
+					C_Timer.After(0, function() ui.show("bounty", true, true) end)
+				end
+			end, "primary"), 0.5)
+			c:add(para("The gold is a promise: you pay whoever claims it, by mail. At a mailbox, |cffffd100Pay bounty|r "
+				.. "fills the mail in for you. Posting a bounty adds them to your KOS list.", 12, COLORS.muted), 0.5)
+		end
+		cards[#cards + 1] = c
+	end
+
+	-- The guild's posters
+	local board = B.board()
+	c = newCard("Wanted")
+	c.note = #board > 0 and (#board .. (#board == 1 and " player" or " players")) or nil
+	if #board == 0 then
+		c:add(para(B.on() and "Nobody's wanted right now." or "Bounties are off (switched off, no guild, or guild sharing off).", 12, COLORS.muted), 1)
+	end
+	for i = 1, math.min(#board, 6) do
+		local t = board[i]
+		local item = B.posterItem({ name = t.name, class = t.class, gold = t.total, note = t.note, by = B.posters(t.list) }, false, 0.78)
+		local left = math.max(0, (t.ends or 0) - time())
+		local cap = item.frame:CreateFontString(nil, "OVERLAY")
+		cap:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
+		cap:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+		cap:SetPoint("TOP", item.poster, "BOTTOM", 0, -4)
+		cap:SetText(left > 86400 and ("up " .. math.floor(left / 86400 + 0.5) .. " more days") or "ends today")
+		item.height = item.height + 16
+		c:add(item, 1 / 3)
+	end
+	cards[#cards + 1] = c
+
+	-- Every open bounty, in a line each
+	if #board > 0 then
+		c = newCard("Open bounties")
+		for _, t in ipairs(board) do
+			local who = {}
+			for i, b in ipairs(t.list) do
+				if i > 3 then who[#who + 1] = "+" .. (#t.list - 3) break end
+				who[#who + 1] = (b.by or "?") .. (tonumber(b.gold) and b.gold > 0 and (" " .. B.goldText(b.gold)) or "")
+			end
+			local left = math.max(0, (t.ends or 0) - time())
+			c:add(para("|cffffffff" .. (t.name or "?") .. "|r  " .. B.goldText(t.total, true) .. "\n|cff9a8f86from "
+				.. table.concat(who, ", ") .. "  ·  " .. (left > 86400 and (math.floor(left / 86400 + 0.5) .. " days left") or "ends today")
+				.. "|r", 12), 1)
+		end
+		cards[#cards + 1] = c
+	end
+
+	-- The leaderboard: who's claimed the most
+	local leaders = B.on() and B.leaders(10) or {}
+	if #leaders > 0 then
+		c = newCard("Top hunters")
+		c.note = "last " .. B.HISTORY_DAYS .. " days"
+		for i, e in ipairs(leaders) do
+			local medal = i == 1 and "|cffffd100" or (i == 2 and "|cffd8d8e0" or (i == 3 and "|cffe0915a" or "|cff9a8f86"))
+			c:add(para(medal .. i .. ".|r  |cffffffff" .. e.who .. "|r", 13), 0.4)
+			c:add(para(e.claims .. (e.claims == 1 and " bounty" or " bounties"), 12, COLORS.muted), 0.25)
+			c:add(para(B.goldText(e.gold, true) .. (e.bestName and ("\n|cff9a8f86best: " .. e.bestName .. "|r") or ""), 12), 0.35)
+		end
+		c:add(button("Post the top 3 to guild chat", function()
+			local line = B.leadersLine()
+			if line then B.sayInGuild(line) end
+		end), 0.5)
+		cards[#cards + 1] = c
+	end
+
+	-- Claims: who took whom down, and whether the posters have paid
+	local s = B.on() and B.store()
+	local history = s and s.history or {}
+	if #history > 0 then
+		c = newCard("Claimed bounties")
+		local STATE = { paid = "|cff66dd77Paid|r", part = "|cffffd100Part paid|r", unpaid = "|cffff6655Unpaid|r",
+			glory = "|cff9a8f86For glory|r", unknown = "|cff9a8f86Not known|r" }
+		for i = 1, math.min(#history, 12) do
+			local h = history[i]
+			local state, posters = B.claimState(h)
+			local who = {}
+			for j, p in ipairs(posters) do
+				if j > 4 then who[#who + 1] = "+" .. (#posters - 4) break end
+				if p.gold > 0 then
+					who[#who + 1] = p.by .. " " .. B.goldText(p.gold) .. (p.paid and " |cff66dd77paid|r|cff9a8f86" or " |cffff6655unpaid|r|cff9a8f86")
+				end
+			end
+			c:add(para("|cffffffff" .. (h.name or "?") .. "|r, claimed by |cffffd100" .. (h.hunter or "?") .. "|r  "
+				.. B.goldText(h.gold or 0, true) .. "\n|cff9a8f86" .. date("%b %d", h.t or time())
+				.. (#who > 0 and ("  ·  " .. table.concat(who, ", ")) or "") .. "|r", 12), 0.75)
+			c:add(para(STATE[state] or "", 13), 0.25)
+		end
+		cards[#cards + 1] = c
+	end
+
+	-- Ours
+	local mine = B.on() and B.mine() or {}
+	if #mine > 0 then
+		c = newCard("Your bounties")
+		for _, b in ipairs(mine) do
+			local left = math.max(0, (b.ends or 0) - time())
+			c:add(para((b.name or "?") .. "  " .. B.goldText(b.gold, true) .. "\n|cff9a8f86" .. (b.note and ("\"" .. b.note .. "\"  ") or "")
+				.. (left > 86400 and (math.floor(left / 86400 + 0.5) .. " days left") or "ends today") .. "|r", 12), 0.5)
+			c:add(button("Tell the guild", function() B.sayInGuild(B.wantedLine(b)) end), 0.25)
+			c:add(button("Take down", function()
+				B.withdraw(b.target)
+				core().chat("Your bounty on " .. (b.name or "?") .. " is down.")
+				ui.show("bounty", true, true)
+			end), 0.25)
+		end
+		cards[#cards + 1] = c
+	end
+
+	-- Gold promised: ours to pay, theirs to pay us
+	local ledger = B.ledger()
+	local owe, owed = {}, {}
+	for _, e in ipairs(ledger.owe) do if not e.paid then owe[#owe + 1] = e end end
+	for _, e in ipairs(ledger.owed) do if not e.paid then owed[#owed + 1] = e end end
+	if #owe + #owed > 0 then
+		c = newCard("Gold owed")
+		for i = 1, math.min(#owe, 6) do
+			local e = owe[i]
+			c:add(para("You owe |cffffffff" .. (e.to or "?") .. "|r " .. B.goldText(e.gold, true) .. "\n|cff9a8f86for "
+				.. (e.target or "?") .. ", " .. date("%b %d", e.t or time()) .. "|r", 12), 0.7)
+			c:add(button("Paid", function() B.markPaid(e) ui.show("bounty", true, true) end), 0.3)
+		end
+		for i = 1, math.min(#owed, 6) do
+			local e = owed[i]
+			c:add(para("|cffffffff" .. (e.from or "?") .. "|r owes you " .. B.goldText(e.gold, true) .. "\n|cff9a8f86for "
+				.. (e.target or "?") .. ", " .. date("%b %d", e.t or time()) .. "|r", 12), 0.7)
+			c:add(button("Got it", function() B.markPaid(e) ui.show("bounty", true, true) end), 0.3)
+		end
+		cards[#cards + 1] = c
+	end
+
+	-- This character's hunting
+	local st = B.stats()
+	if (st.claimed or 0) > 0 then
+		c = newCard("Your hunting")
+		for _, tile in ipairs({ { tostring(st.claimed), st.claimed == 1 and "bounty claimed" or "bounties claimed" },
+			{ B.goldText(st.gold or 0), "gold earned" }, { B.goldText(st.best or 0), "biggest" .. (st.bestName and (": " .. st.bestName) or "") } }) do
+			local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+			paint(f, COLORS.field, 1)
+			local big = text(f, 20, COLORS.gold)
+			big:SetPoint("TOP", 0, -10)
+			big:SetJustifyH("CENTER")
+			big:SetText(tile[1])
+			local small = text(f, 12, COLORS.muted)
+			small:SetPoint("BOTTOM", 0, 9)
+			small:SetJustifyH("CENTER")
+			small:SetText(tile[2])
+			c:add({ frame = f, height = 64, fit = function(w) small:SetWidth(w - 6) return 64 end }, 1 / 3)
+		end
+		cards[#cards + 1] = c
+	end
+
+	local function bt(key, label, desc)
+		return toggle(label, desc, function() return P().bounty[key] end, function(v) P().bounty[key] = v end)
+	end
+	c = newCard("Settings")
+	c:add(bt("enabled", "Bounties", "Post, see and claim the guild's bounties"), 0.5)
+	c:add(bt("sightings", "Sighting alerts", "When a wanted player is your target, mouseover or nameplate"), 0.5)
+	c:more(bt("posters", "New bounty posters", "When a guildmate puts one up"), 0.5)
+	c:more(bt("claims", "Guild claims", "A poster when a guildmate claims one"), 0.5)
+	c:more(bt("sound", "Bounty sounds", "The ka-ching and the wanted sting"), 0.5)
+	c:more(bt("chat", "Lines in chat", "New bounties and claims"), 0.5)
+	c:more(button("Move the poster", function()
+		form.moving = not form.moving
+		B.unlock(form.moving)
+		core().chat(form.moving and "Drag the poster where you want it, then click Move the poster again." or "Poster placed.")
+	end), 0.5)
+	c:more(button("Reset its place", function() B.resetPlace() end), 0.5)
+	cards[#cards + 1] = c
+	return cards
+end }
+
 -- At War (War.lua): guild wars declared by officers, Scoville reputation, sighting alerts
 local warDays = 0
 sections[#sections + 1] = { id = "war", label = "At War", hint = "Guild wars and Scoville", dynamic = true, build = function()
@@ -3511,7 +3757,7 @@ local NAV_GROUPS = {
 	{ nil, { "home" } },
 	{ "KILL STREAKS", { "sound", "announcer", "screen", "heat" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
-	{ "PVP", { "kos", "war", "radar", "healers" } },
+	{ "PVP", { "kos", "bounty", "war", "radar", "healers" } },
 	{ "MORE", { "challenges", "records", "stats", "extras", "soundboard", "about" } },
 }
 -- Classic mode: the announcer's settings on one page
@@ -3526,7 +3772,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 26, 27, 21
 local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" }, { nil, "dolifeline" },
-	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "heat", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
+	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "heat", "enabled" }, { "bounty", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" }, { "combo", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
 }
@@ -3656,6 +3902,9 @@ end
 -- The At War page, again, when a war changes while it's open (War.lua)
 function ui.refreshWar()
 	if ui.current == "war" and ui.visible() then ui.show("war", true, true) end
+end
+function ui.refreshBounty()
+	if ui.current == "bounty" and ui.visible() then ui.show("bounty", true, true) end
 end
 
 function ui.show(id, rebuild, keepScroll)
@@ -3923,7 +4172,8 @@ end
 local SEARCH_WORDS = {
 	loud = { "sound", "voice", "channel", "humiliation" }, volume = { "sound", "channel" },
 	quiet = { "mute", "snooze", "in combat" }, silence = { "mute", "snooze" },
-	friends = { "friend", "party", "guild", "share", "kudos" }, pvp = { "kos", "war", "gank", "battleground", "radar" },
+	friends = { "friend", "party", "guild", "share", "kudos" }, pvp = { "kos", "war", "gank", "battleground", "radar", "bounty" },
+	wanted = { "bounty" }, reward = { "bounty" }, gold = { "bounty" }, hunt = { "bounty" }, price = { "bounty" },
 	spy = { "radar", "nearby", "enemy" }, enemy = { "radar", "nearby", "kos" }, nearby = { "radar" },
 	look = { "font", "text", "sparkle", "flash", "size" }, effects = { "sparkle", "flash", "animated" },
 	move = { "unlock", "position" }, annoying = { "mute", "snooze", "chat", "hide" },

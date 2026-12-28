@@ -22,6 +22,7 @@ Aid.lua
 Friends.lua
 Kos.lua
 War.lua
+Bounty.lua
 Radar.lua
 Emotes.lua
 Healer.lua

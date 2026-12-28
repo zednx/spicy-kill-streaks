@@ -30,6 +30,7 @@ A rewrite of **dG KillShot** for WoW Forever, which does not give addons the com
 - **Kudos**: when a friend running the addon gets a kill, or dies, send them an emoji: 😂 🌶️ 👍 👎 👏 🙏 😭 💀 ❤️ 🎉 (a chilli splashes chillies across their screen). It pops up on their screen only, or, if you choose, in party or guild chat too.
 - **Heat meter**: a chilli gauge that fills with every kill and cools when you stop, from Mild through Jalapeño, Habanero and Ghost Pepper to **ON FIRE!** after five quick kills. Friends who run the addon see your heat on your tooltip, and you see theirs, worked out from the kills you already share (nothing new is sent).
 - **At War**: guild officers declare war on another guild, with an optional kill goal or time limit. Kills earn you **Scoville** reputation, from Bell Pepper to **Carolina Reaper**, and count towards your guild's total. You're notified when a member of that guild is nearby.
+- **Bounties**: put a price on an enemy player's head. Guildmates see **WANTED** on their tooltip and the radar, and whoever lands the killing blow gets **BOUNTY CLAIMED!**: the poster stamped, a shower of coins and a ka-ching. The gold is a promise, paid by mail (a button at the mailbox fills it in).
 - **KOS list**: players who keep killing you, with nemeses ("IS NOW YOUR NEMESIS!"), payback callouts (**GRUDGE SETTLED!**, **NEMESIS SLAIN!**) and sighting alerts when one is nearby. `/sks kos <name>` adds anyone.
 - **Share with friends** (opt-in): your friends list and Battle.net friends on your realm and faction, with a per-friend list (share with them, show their kills) and a mute list.
 - **Request help** (world PvP): when a player kills you, one click asks your party and guild for help, with who killed you and where. Friends get a card with **On my way** and a waypoint, and killing your killer earns them an **AVENGED!**
@@ -62,6 +63,7 @@ Install from CurseForge, or download `SpicyKillStreaks-vX.Y.Z.zip` from [Release
 | `/sks combo` | A sample team combo on screen |
 | `/sks kos <name>` | Add a player to your KOS list (`/sks kos` opens the page) |
 | `/sks heat` | Your heat, and who's hot among your friends |
+| `/sks bounty <gold> [why]` | Put a bounty on the enemy player you've targeted (or `/sks bounty <name> <gold>` for someone on your KOS list; `/sks bounty off <name>` takes yours down; `/sks bounties` opens the page) |
 | `/sks friends` | Which friends the addon can see, and why any is left out |
 | `/sks mute <name>` | Hide a player's shared kills and deaths (`/sks unmute <name>` to undo) |
 | `/sks summary` | A sample of the end-of-match battleground summary |

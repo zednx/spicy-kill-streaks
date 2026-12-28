@@ -631,7 +631,17 @@ local function onTooltip(tooltip)
 	local warLine, wr, wg, wb
 	if ns.war then warLine, wr, wg, wb = ns.war.tooltipLine(unit) end
 	if warLine then tooltip:AddLine(warLine, wr, wg, wb) end
-	if line or warLine then pcall(tooltip.Show, tooltip) end
+	-- A guild bounty on them (Bounty.lua): "WANTED: 150g bounty", and who posted it
+	local wanted, posted
+	if ns.bounty then
+		local okB, a, b = pcall(ns.bounty.tooltipLines, unit)
+		if okB then wanted, posted = a, b end
+	end
+	if wanted then
+		tooltip:AddLine(wanted, 1, 0.82, 0)
+		if posted then tooltip:AddLine(posted, 0.78, 0.72, 0.6, true) end
+	end
+	if line or warLine or wanted then pcall(tooltip.Show, tooltip) end
 end
 kos.onTooltip = onTooltip
 -- (newer clients: TooltipDataProcessor; older: OnTooltipSetUnit. Either may be missing.)

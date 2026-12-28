@@ -5,6 +5,7 @@
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
 -- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"; radar:menu a row's right-click menu),
 -- heat (the heat meter's gauge at four heats and a friend's tooltip; heat:classic in the Classic WoW look),
+-- bounty (a claimed bounty's poster, stamped, coins flying; bounty:new a new bounty; bounty:guildclaim a guildmate's claim),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
@@ -92,6 +93,32 @@ function PREVIEW.run(env)
 			local cv = { nameplateShowEnemies = "1", nameplateShowAll = "0", nameplateMaxDistance = "41" }
 			GetCVar = function(k) return cv[k] end
 			GetCVarBool = function(k) return cv[k] == "1" end
+		end
+		if name == "bounty" then -- (a guild with bounties up: three wanted players, one of ours, gold owed both ways)
+			local B, now = ns.bounty, time()
+			ns.core.db().profile.sync.shareguild = true
+			local list = B.store().list
+			local function up(by, byGUID, target, n, class, gold, note, days)
+				list[byGUID .. ">" .. target] = { target = target, name = n, class = class, gold = gold, note = note, by = by,
+					byGUID = byGUID, at = now - 3600, ends = now + days * 86400, own = byGUID == ns.core.playerGUID() or nil }
+			end
+			up("Bob", "Player-1-0B0B", "Player-1-0C01", "Thrallson", "SHAMAN", 400, "camped our questers for an hour", 6)
+			up("Alice", "Player-1-0A0A", "Player-1-0C01", "Thrallson", "SHAMAN", 100, nil, 3)
+			up("Tester", ns.core.playerGUID(), "Player-1-0C02", "Grim", "ROGUE", 150, "ganked me at the flight master. Twice.", 7)
+			up("Grug", "Player-1-0606", "Player-1-0C03", "Zul'mara", "PRIEST", 0, "mind controlled me off the pier", 1)
+			local l = B.ledger()
+			l.owe[1] = { to = "Grug", gold = 50, target = "Gorrak", t = now - 86400 }
+			l.owed[1] = { from = "Bob", gold = 250, target = "Shadowfen", t = now - 7200 }
+			local st = B.stats()
+			st.claimed, st.gold, st.best, st.bestName = 3, 425, 250, "Shadowfen"
+			-- (claims: paid, part paid, unpaid, for glory)
+			B.record("Player-1-0D01", "Shadowfen", now - 7200, "Tester", 250, { { by = "Bob", gold = 250 } }, true)
+			B.record("Player-1-0D02", "Gorrak", now - 86400, "Grug", 150, { { by = "Tester", gold = 50 }, { by = "Alice", gold = 100, paid = true } })
+			B.record("Player-1-0D03", "Vexx", now - 2 * 86400, "Alice", 300, { { by = "Bob", gold = 200, paid = true }, { by = "Grug", gold = 100, paid = true } })
+			B.record("Player-1-0D04", "Mordak", now - 3 * 86400, "Tester", 175, { { by = "Alice", gold = 175, paid = true } }, true)
+			B.record("Player-1-0D05", "Lilwiz", now - 4 * 86400, "Bob", 0, { { by = "Grug", gold = 0 } })
+			ns.kos.store()["Player-1-0C04"] = { name = "Gorrak", killedMe = 4, iKilled = 1, added = now, nemesis = true }
+			ns.kos.store()["Player-1-0C02"] = { name = "Grim", killedMe = 2, iKilled = 0, added = now }
 		end
 		ui.open(name ~= "" and name or "home")
 		local win = rawget(_G, "SpicyKillStreaksWindow")
@@ -194,6 +221,15 @@ function PREVIEW.run(env)
 			local row = R.listFrame().rows[3]
 			row:GetScript("OnMouseUp")(row, "RightButton")
 		end
+	elseif kind == "bounty" then
+		-- (a bounty poster as it looks once in: bounty = our claim, stamped, with the coins flying;
+		-- bounty:new a guildmate's new bounty; bounty:guildclaim a guildmate's claim)
+		local B = ns.bounty
+		local which = (name == "new" or name == "guildclaim") and name or "claimed"
+		local f = B.sample(which)
+		f:SetScript("OnUpdate", nil)
+		for _ = 1, which == "claimed" and 20 or 9 do B.step(f, 0.05) end
+		if which ~= "claimed" then f.poster.stamp:SetShown(which == "guildclaim") end
 	elseif kind == "lifeline" then
 		-- (the lifeline card once slid in: lifeline:left for the left side, lifeline:5 for LIFELINE!)
 		-- (lifeline:pull: the small after-fight summary; lifeline:dungeon: EVERYONE MADE IT)

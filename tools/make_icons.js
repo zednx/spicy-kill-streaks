@@ -24,6 +24,7 @@ hostile:'<path d="M12 3a8 8 0 0 0-8 8c0 2.6 1.2 4.4 3 5.5V20h10v-3.5c1.8-1.1 3-2
 peaceful:'<path d="M5 20C9 16 13 12 19 4"/><path d="M9.5 15.5c-3-.3-4.8-2.2-5-5 3 .2 4.8 2 5 5z"/><path d="M12.8 11.8c.3-3 2.2-4.8 5-5-.2 3-2 4.8-5 5z"/><path d="M14.5 9.5c-2.6-.8-3.6-2.9-3.2-5.6 2.6.8 3.6 2.9 3.2 5.6z"/>',
 healers:'<path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z"/>',
 heat:'<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.3 3.6-8.3.6 1.9 1.6 3 2.7 3.4-.1-2.7 1-5 3.2-6.9-.3 3.2 1.1 5.1 2.6 7.1 1.1 1.5 1.9 3 1.9 4.9 0 3.5-2.6 6-6.5 6z"/><path d="M12 20.5c-1.6 0-2.7-1-2.7-2.6 0-1.5 1.1-2.4 2.7-4.4 1.6 2 2.7 2.9 2.7 4.4 0 1.6-1.1 2.6-2.7 2.6z"/>',
+bounty:'<path d="M14 20H4.5V3.5h12V12"/><path d="M7.5 7h6"/><circle cx="10.5" cy="11.5" r="2"/><path d="M7.5 16h3.5"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.6v3.8"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
