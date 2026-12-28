@@ -970,6 +970,7 @@ function heat.buildDemo(holder, look)
 		heat.demoStep(self, dt)
 	end
 	heat.startDemo(g, true)
+	heat.pageDemo = g -- (tools/preview runs it a few seconds in)
 	return g
 end
 

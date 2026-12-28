@@ -453,7 +453,12 @@ function layout() {
       } else if (o.tex != null) {
         const p = String(o.tex).replace(/\\/g, '/').toLowerCase();
         const url = mediaUrl(o.tex);
-        if (url && o.vc && !/chilli/.test(p)) {
+        if (url && o.vc && /heat\/flame/.test(p)) {
+          // a coloured texture, tinted: its colours times the tint (WoW's vertex colour), its own alpha
+          el.style.backgroundImage = `url("${url}")`; el.style.backgroundSize = '100% 100%';
+          el.style.backgroundColor = css(o.vc); el.style.backgroundBlendMode = 'multiply';
+          el.style.webkitMaskImage = `url("${url}")`; el.style.webkitMaskSize = '100% 100%';
+        } else if (url && o.vc && !/chilli/.test(p)) {
           // a white icon, tinted
           el.style.background = css(o.vc);
           el.style.webkitMaskImage = `url("${url}")`; el.style.webkitMaskSize = '100% 100%';

@@ -4,6 +4,7 @@
 -- Screens: page:<id> (a settings page: home, sound, friends...), setup:<step 1-6>, whatsnew (the New in 2.8 popup: the Enemy radar), assists (2.7's look screen; assists:2 the Assists screen),
 -- recap, match (the end-of-battleground card, with sample data), kudos (the Kudos cards on screen),
 -- radar (the Enemy radar's alert and Nearby list; radar:2 with "+1 more"; radar:menu a row's right-click menu),
+-- heat (the heat meter's gauge at four heats and a friend's tooltip; heat:classic in the Classic WoW look),
 -- settings:<id> (a page in WoW's Settings > AddOns; the panel around it is a stand-in). "tall": a taller screen, so a long page shows whole.
 -- clicks: object ids to click, in turn, after the screen opens ("12,340"): the preview's
 -- interactivity (the same run replayed, then those clicks: ids come out the same every time)
@@ -227,6 +228,59 @@ function PREVIEW.run(env)
 		f.pop, f.t = 1, 1
 		CB.step(f, 0)
 		f:SetScript("OnUpdate", nil)
+	elseif kind == "heat" then
+		-- (the heat meter's gauge at four heats, bigger, as each looks a moment in; heat:classic in
+		-- the Classic WoW look; and a friend's tooltip with their heat line)
+		local HT = ns.heat
+		local look = name == "classic" and "classic" or "spicy"
+		RAID_CLASS_COLORS = { PALADIN = { colorStr = "fff48cba" } }
+		local states = {
+			{ v = 40, kills = 2 }, { v = 62, kills = 3 }, { v = 84, kills = 4 }, { v = 100, fire = true, kills = 6 },
+		}
+		for i, st in ipairs(states) do
+			local g = HT.buildGauge(UIParent, look)
+			g:SetScale(1.7)
+			g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", (90 + ((i - 1) % 2) * 300), -(70 + math.floor((i - 1) / 2) * 115))
+			HT.setGauge(g, st.v, st.fire)
+			g.shown = st.v
+			math.randomseed(i * 7)
+			for _ = 1, 30 do HT.step(g, 0.05) end
+			g:SetScript("OnUpdate", nil)
+			local cap = UIParent:CreateFontString(nil, "OVERLAY")
+			cap:SetFont("Fonts\\FRIZQT__.TTF", 13, "")
+			cap:SetTextColor(0.85, 0.8, 0.75)
+			cap:SetPoint("TOP", g, "BOTTOM", 0, -6)
+			cap:SetText(st.kills .. " kills in a few minutes")
+		end
+		-- a friend's tooltip, with the line the addon adds
+		local bob = "Player-1-0002"
+		HT.allies[bob] = { v = 100, at = HT.now(), fire = true, fireAt = HT.now() - 40, kills = { HT.now(), HT.now(), HT.now(), HT.now(), HT.now(), HT.now() }, name = "Bob", class = "PALADIN" }
+		local savedP, savedG = UnitIsPlayer, UnitGUID
+		UnitIsPlayer, UnitGUID = function() return true end, function() return bob end
+		local line, r, g, b = HT.tooltipLine("mouseover")
+		UnitIsPlayer, UnitGUID = savedP, savedG
+		local tip = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+		tip:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
+			insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+		tip:SetBackdropColor(0, 0, 0, 0.85)
+		tip:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+		tip:SetSize(330, 96)
+		tip:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 153, -455)
+		local rows = { { "Bob", 0.96, 0.55, 0.73, 15 }, { "Level 60 Human Paladin (Player)", 1, 1, 1, 12 }, { "<Spice Guild>", 0.25, 1, 0.25, 12 }, { line or "?", r or 1, g or 1, b or 1, 12 } }
+		local prev
+		for i, rw in ipairs(rows) do
+			local fs = tip:CreateFontString(nil, "OVERLAY")
+			fs:SetFont("Fonts\\FRIZQT__.TTF", rw[5], "")
+			fs:SetTextColor(rw[2], rw[3], rw[4])
+			fs:SetText(rw[1])
+			if prev then fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -4) else fs:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -10) end
+			prev = fs
+		end
+		local cap = UIParent:CreateFontString(nil, "OVERLAY")
+		cap:SetFont("Fonts\\FRIZQT__.TTF", 13, "")
+		cap:SetTextColor(0.85, 0.8, 0.75)
+		cap:SetPoint("TOP", tip, "BOTTOM", 0, -6)
+		cap:SetText("A friend's tooltip")
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.
@@ -300,6 +354,9 @@ function PREVIEW.run(env)
 		end
 	end
 	if ns.preview and ns.preview.step then for _ = 1, 20 do ns.preview.step(0.05) end end -- (animations a second in)
+	-- (the Heat page's sample gauge: at its first ON FIRE)
+	local hd = ns.heat and ns.heat.pageDemo
+	if hd and hd.demo then math.randomseed(3) for _ = 1, 112 do ns.heat.step(hd, 0.05) end end
 	dump(out)
 end
 

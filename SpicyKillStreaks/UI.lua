@@ -2603,7 +2603,7 @@ sections[#sections + 1] = { id = "heat", label = "Heat", hint = "Your heat, and 
 		.. "Friends with Spicy Kill Streaks see your heat on your tooltip, and you see theirs.", 13), 1)
 	do
 		local holder = CreateFrame("Frame", nil, UIParent)
-		HT.buildDemo(holder, skin.native and "classic" or ui.theme())
+		HT.buildDemo(holder, skin.native and "classic" or ui.theme()):SetScale(1.25)
 		c:add({ frame = holder, height = 92 }, 1)
 	end
 	cards[#cards + 1] = c
@@ -2635,14 +2635,12 @@ sections[#sections + 1] = { id = "heat", label = "Heat", hint = "Your heat, and 
 	-- the peppers, a kill apart
 	c = newCard("The peppers")
 	c.half = true
-	local lines = {}
 	for i = 2, #HT.TIERS do
 		local t = HT.TIERS[i]
 		local kills = i - 1
-		lines[#lines + 1] = HT.hex(t.color) .. t.name .. "|r  " .. "|cffa89c90" .. (i == #HT.TIERS and "5 quick kills (a Carolina Reaper)"
-			or (kills .. (kills == 1 and " kill" or " kills"))) .. "|r"
+		c:add(para(HT.hex(t.color) .. t.name .. "|r  " .. "|cffa89c90" .. (i == #HT.TIERS and "5 quick kills (a Carolina Reaper)"
+			or (kills .. (kills == 1 and " kill" or " kills"))) .. "|r", 13), 1)
 	end
-	c:add(para(table.concat(lines, "\n"), 13), 1)
 	c:add(para("It holds for " .. HT.GRACE .. " seconds after a kill, then cools a pepper every two minutes. Multikills, big game and paybacks heat you up more, ganks less. Dying douses half of it.", 11, COLORS.muted), 1)
 	cards[#cards + 1] = c
 
@@ -2653,9 +2651,7 @@ sections[#sections + 1] = { id = "heat", label = "Heat", hint = "Your heat, and 
 	if #hot == 0 then
 		c:add(para("Nobody's hot right now. Heat shows here when you or friends in your party, guild or friends list get kills.", 12, COLORS.muted), 1)
 	else
-		local rows = {}
-		for i = 1, math.min(#hot, 8) do rows[i] = HT.hotLine(hot[i]) end
-		c:add(para(table.concat(rows, "\n"), 13), 1)
+		for i = 1, math.min(#hot, 8) do c:add(para(HT.hotLine(hot[i]), 13), 1) end
 	end
 	c:add(button("Refresh", function() ui.show("heat") end), 0.4)
 	cards[#cards + 1] = c
