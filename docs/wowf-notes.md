@@ -161,5 +161,6 @@ When unsure, add a `/<addon> debug` log line and ask the user to try it in game.
 ## Still untested
 
 - Addon messages inside **raid and dungeon instances** (RAID, PARTY, GUILD; in and out of combat).
+- How far away a **party member's** killing blow still fires `PARTY_KILL` for us (SKS team combos use it, with the member's own K message as the fallback), and whether a party member's **pet** shows as its own GUID there.
 - Loot: which rules the server uses (personal, group or master), and which events and APIs work: `LOOT_OPENED`, `START_LOOT_ROLL`, `ENCOUNTER_LOOT_RECEIVED`, `C_LootHistory`, trade events.
 - Whether secret values cover more in raids (unit health, GUIDs, encounter events).

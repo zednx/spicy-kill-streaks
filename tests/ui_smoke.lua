@@ -1348,6 +1348,7 @@ step("Assists: picking another sound starts Play from level 1 again", function()
     if picked then break end
   end
   assert(picked and P.assistset == "synth", "couldn't pick Synth: " .. tostring(P.assistset))
+  runTimers(); played = {} -- (sounds still queued by earlier steps' Play buttons)
   sp.assistPreview(); runTimers()
   assert(played[#played]:find("synth\\1%.ogg$"), "after a new sound Play didn't start at 1: " .. tostring(played[#played]))
   PlaySoundFile, P.theme, P.assistset = savedPSF, savedTheme, savedSet
@@ -4213,6 +4214,127 @@ step("healer: SAVED! and the lifeline streak, from who our target is and whether
   core.special.match = nil
   core.showText, core.chat = savedShow, savedChat
   UnitIsUnit, UnitExists, UnitIsDeadOrGhost, IsInRaid, C_Spell = unpack(saved, 1, 5)
+end)
+step("team combos: the party's kills chain into one TEAM COMBO, once each, with the MVP and a record", function()
+  local CB, core = ns.combo, ns.core
+  local P = core.db().profile
+  local saved = { IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitClass, GetTime, IsInInstance, PlaySoundFile, GetPlayerInfoByGUID }
+  local savedChat = core.chat
+  local said, files = {}, {}
+  core.chat = function(t) said[#said + 1] = t end
+  local now = 5000
+  GetTime = function() return now end
+  IsInGroup = function() return true end
+  IsInRaid = function() return false end
+  GetNumGroupMembers = function() return 3 end
+  local guids = { player = "Player-1-0001", party1 = "Player-1-B0B0", partypet1 = "Pet-0-1-B0B0", party2 = "Player-1-A770" }
+  local names = { player = "Tester", party1 = "Bob", party2 = "Ann" }
+  local classes = { player = "WARRIOR", party1 = "ROGUE", party2 = "MAGE" }
+  UnitGUID = function(u) return guids[u] end
+  UnitName = function(u) return names[u] or "Tester" end
+  UnitClass = function(u) return "x", classes[u] or "WARRIOR" end
+  GetPlayerInfoByGUID = function() return nil end
+  PlaySoundFile = function(f) files[#files + 1] = f; return true end
+  local savedDochat = P.dochat
+  P.doscreen, P.dochat, P.combo.enabled, P.combo.sound, P.combo.window, P.combo.chat = true, true, true, "inferno", 8, true
+  CB.chain, CB.recent = nil, {}
+  local card = function() return rawget(_G, "SpicyKillStreaksTeamCombo") end
+  if card() then CB.unlock(false) end -- (the Sharing page's Show and Move buttons, from the page tests)
+  local function kmsg(from, victim, guid, kind)
+    fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ kind or "K", "2.14.0", victim, "1", "0", "0", "60", "60", "-", "ROGUE:PRIEST", guid }, "\t"), "PARTY", from)
+  end
+  -- our kill alone: a chain of one, nothing on screen yet (one player's kills are a multikill)
+  core.registerKill("Zorkon", false)
+  assert(CB.chain and CB.chain.kills == 1 and not (card() and card():IsShown()), "a team combo of one")
+  -- Bob's killing blow (PARTY_KILL): TEAM COMBO x2
+  now = now + 3
+  fire("PARTY_KILL", guids.party1, "Player-1-DEAD1")
+  local f = card()
+  assert(f and f:IsShown() and f.title.__text:find("TEAM COMBO", 1, true) and f.title.__text:find("x2", 1, true), "no TEAM COMBO x2: " .. tostring(f and f.title.__text))
+  assert(f.tag.__text == "Tag team!", "tag: " .. tostring(f.tag.__text))
+  assert(f.chillies[2]:IsShown() and not f.chillies[3]:IsShown(), "a chilli a kill")
+  -- the same kill again through Bob's own message: once
+  now = now + 0.5
+  kmsg("Bob-Realm", "Priestly", guids.party1)
+  assert(CB.chain.kills == 2, "the same kill counted twice: " .. CB.chain.kills)
+  -- Ann out of PARTY_KILL's range: her message counts
+  now = now + 4
+  kmsg("Ann-Realm", "Healbot", guids.party2)
+  assert(CB.chain.kills == 3 and f.tag.__text == "Hat trick!", "Ann's kill: " .. CB.chain.kills)
+  -- Bob's pet gets one: Bob's
+  now = now + 2
+  files = {}
+  fire("PARTY_KILL", guids.partypet1, "Player-1-DEAD2")
+  assert(CB.chain.kills == 4 and CB.chain.members[guids.party1].n == 2, "a pet's kill isn't its owner's")
+  assert(f.names.__text:find("Bob", 1, true) and f.names.__text:find("x2", 1, true), "names line: " .. tostring(f.names.__text))
+  local climbed = false
+  for _, file in ipairs(files) do if file:find("Stingers\\inferno\\3.ogg", 1, true) then climbed = true end end
+  assert(climbed, "the stinger didn't climb: " .. table.concat(files, ", "))
+  -- a guildmate outside the group: not part of it
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "K", "2.14.0", "Somebody", "1", "0", "0", "60", "60", "-", "ROGUE:PRIEST", "Player-1-0FFF" }, "\t"), "GUILD", "Stranger-Realm")
+  assert(CB.chain.kills == 4, "a guildmate outside the group joined the combo")
+  -- the bar drains, and flickers near the end
+  now = now + 7
+  CB.step(f, 0.1)
+  assert(f.bar.__w < CB.BAR_W * 0.2, "the bar didn't drain: " .. tostring(f.bar.__w))
+  -- time's up: the summary, the MVP, chat, a record and challenge progress
+  now = now + 2
+  runTimers()
+  assert(CB.chain == nil and f.final, "the chain didn't end")
+  assert(f.title.__text:find("COMBO", 1, true) and f.title.__text:find("x4", 1, true) and f.tag.__text:find("4 kills in", 1, true), "summary: " .. tostring(f.title.__text) .. " / " .. tostring(f.tag.__text))
+  assert(f.mvp.__text:find("MVP", 1, true) and f.mvp.__text:find("Bob", 1, true), "no MVP: " .. tostring(f.mvp.__text))
+  local line = said[#said] or ""
+  assert(line:find("Team combo x4", 1, true) and line:find("Bob 2", 1, true) and line:find("MVP: Bob", 1, true), "chat: " .. line)
+  local r = ns.records.mine()
+  assert(r.teamCombo and r.teamCombo.v == 4, "no record")
+  for i = 1, 60 do CB.step(f, 0.1) end
+  assert(not f:IsShown(), "the summary stayed up")
+  -- a kill after the chain broke starts a new one
+  now = now + 1
+  fire("PARTY_KILL", guids.party1, "Player-1-DEAD3")
+  assert(CB.chain and CB.chain.kills == 1, "the old chain carried on")
+  -- a test kill chains, but it's no record
+  now = now + 1
+  kmsg("Ann-Realm", "Dummy", guids.party2, "T")
+  assert(CB.isTeam(CB.chain) and CB.chain.test, "a test kill didn't chain")
+  now = now + 20
+  runTimers()
+  assert(r.teamCombo.v == 4 and (said[#said] or ""):find("(test)", 1, true), "a test combo counted as a record")
+  -- off, in a battleground, or solo: nothing
+  P.combo.enabled = false
+  core.registerKill("Zorkon", false); now = now + 1; fire("PARTY_KILL", guids.party1, "Player-1-DEAD4")
+  assert(CB.chain == nil, "chained while off")
+  P.combo.enabled = true
+  IsInInstance = function() return true, "pvp" end
+  fire("PARTY_KILL", guids.party1, "Player-1-DEAD5")
+  kmsg("Ann-Realm", "Healbot2", guids.party2)
+  assert(CB.chain == nil, "chained in a battleground")
+  IsInInstance = saved[8]
+  IsInGroup = function() return false end
+  CB.ownKill("Zorkon")
+  assert(CB.chain == nil, "a chain while solo")
+  IsInGroup = function() return true end
+  -- Show, Move and Reset, the settings preview and the slash command
+  CB.demo()
+  for i = 1, 12 do runTimers() end
+  assert(f:IsShown(), "Show didn't show the card")
+  CB.unlock(true)
+  assert(f.moving and f:IsShown(), "Move didn't show the card")
+  f.GetPoint = function() return "TOP", UIParent, "TOP", 40, -300 end
+  f:GetScript("OnDragStop")(f)
+  assert(P.combo.point and P.combo.point[3] == 40, "the moved spot wasn't saved")
+  f:GetScript("OnMouseUp")(f, "RightButton")
+  assert(not f.moving, "right-click didn't finish moving")
+  CB.resetCard()
+  assert(P.combo.point == nil, "Reset didn't clear the spot")
+  f.GetPoint = nil
+  assert(ns.preview.DEMOS.teamCombo, "no preview demo")
+  CB.chain = nil
+  SlashCmdList.SPICYKILLSTREAKS("combo")
+  for i = 1, 12 do runTimers() end
+  CB.chain, CB.recent = nil, {}
+  core.chat, P.dochat = savedChat, savedDochat
+  IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitClass, GetTime, IsInInstance, PlaySoundFile, GetPlayerInfoByGUID = unpack(saved, 1, 10)
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

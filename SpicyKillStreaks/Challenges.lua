@@ -53,6 +53,8 @@ challenges.POOL = {
 			on = { kill = function(d) return d.bigGame and 1 or 0 end } },
 		{ id = "w_duel5", text = "Win 5 duels", n = 5, on = { duel = kill } },
 		{ id = "w_war15", text = "15 kills in a guild war", n = 15, needs = atWar, on = { warKill = kill } },
+		{ id = "w_combo4", text = "Land a TEAM COMBO x4 with your party", n = 4, max = true, needs = on("combo", "enabled"),
+			on = { teamCombo = function(d) return d.n end } },
 	},
 }
 local byId = {}

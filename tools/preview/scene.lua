@@ -207,6 +207,26 @@ function PREVIEW.run(env)
 		f.t = 1
 		ns.healer.cardStep(f, 0)
 		f:SetScript("OnUpdate", nil)
+	elseif kind == "combo" then
+		-- (a team combo at x5, as it looks just after the kill; combo:end for the summary, combo:8 for the top)
+		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, MAGE = { colorStr = "ff3fc7eb" },
+			WARRIOR = { colorStr = "ffc69b6d" }, PRIEST = { colorStr = "ffffffff" } }
+		local CB = ns.combo
+		local n = tonumber(name) or 5
+		local chain = { kills = n, people = 4, members = {}, order = {}, started = GetTime() - 11, last = GetTime() - 2,
+			latest = "Ann", secs = 11 }
+		local who = { { "Bob", "ROGUE" }, { "You", "WARRIOR", true }, { "Ann", "MAGE" }, { "Grug", "PRIEST" } }
+		for i, w in ipairs(who) do
+			chain.members[w[1]] = { name = w[1], class = w[2], you = w[3], n = 1 }
+			chain.order[i] = w[1]
+		end
+		chain.members.Bob.n = n - 3
+		if name == "end" then chain.mvp = { name = "Bob", class = "ROGUE", n = n - 3 } end
+		CB.draw(chain, name == "end")
+		local f = rawget(_G, "SpicyKillStreaksTeamCombo")
+		f.pop, f.t = 1, 1
+		CB.step(f, 0)
+		f:SetScript("OnUpdate", nil)
 	elseif kind == "settings" then
 		-- WoW's Settings > AddOns with our entries. The panel around them is a stand-in drawn here
 		-- (its size and list as in the retail client); the page inside is the addon's own.

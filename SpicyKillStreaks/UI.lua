@@ -1295,6 +1295,7 @@ local DEMO_FOR = {
 	friends = {
 		["Combat text"] = "partyKill", ["Chat feed"] = "partyKill", ["Sounds"] = "partyKill", ["Their deaths"] = "guildDeath",
 		["My party"] = "partyKill", ["My guild"] = "partyKill", ["My friends"] = "partyKill",
+		["Team combos"] = "teamCombo", ["Seconds between kills"] = "teamCombo",
 	},
 	aid = {
 		["Show friends' help requests"] = "aid", ["Raid warning sound for requests"] = "aid",
@@ -1780,6 +1781,36 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 		c:more(synctoggle({ who[1], "deaths" }, "Their deaths", nil), 0.25)
 	end
 	cards[#cards + 1] = c
+
+	-- Team combos (Combo.lua): the party's kills chained into one TEAM COMBO
+	local CB = ns.combo
+	if CB then
+		local function C() return CB.cfg() end
+		c = newCard("Team combos")
+		c:add(para("Kills by anyone in your party within a few seconds chain into one TEAM COMBO on everyone's screen: "
+			.. "who got them, a chilli a kill, and a bar that drains until the chain breaks. Party members need Spicy Kill Streaks to see it.",
+			12, COLORS.muted), 1)
+		c:add(toggle("Team combos", "Two or more of you, kills a few seconds apart",
+			function() return C().enabled ~= false end, function(v) C().enabled = v end), 0.5)
+		c:add(slider("Seconds between kills", CB.WINDOW_MIN, CB.WINDOW_MAX, 1, function() return CB.window() end,
+			function(v) C().window = v end), 0.5)
+		do
+			local list, order = ns.stingers.choices()
+			c:add(dropdown("Sound", list, order, function() return C().sound or "inferno" end, function(v)
+				C().sound = v
+				ns.stingers.play(v, 3, true)
+			end), 0.7)
+			c:add(button("Play", function() ns.stingers.ladder(C().sound or "inferno") end), 0.3)
+		end
+		c:add(toggle("Summary in chat", "When a combo ends: who got how many, and the MVP",
+			function() return C().chat ~= false end, function(v) C().chat = v end), 1)
+		c:add(button("Show", function() CB.demo() end), 0.34)
+		c:add(button("Move", function() CB.unlock(not (CB.card and CB.card.moving)) end), 0.33)
+		c:add(button("Reset", function() CB.resetCard() end), 0.33)
+		local r = ns.records and ns.records.mine()
+		if r and r.teamCombo and (r.teamCombo.v or 0) > 0 then c.note = "Your biggest team combo: x" .. r.teamCombo.v end
+		cards[#cards + 1] = c
+	end
 
 	-- Instances: allies' kills and deaths on screen in dungeons and raids (battlegrounds can't share)
 	c = newCard("Instances")
@@ -2604,6 +2635,9 @@ sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-
 	c:add(recordRow("Most kudos on one kill", nil, v("kudosOne") > 0 and ("+" .. v("kudosOne")) or "-",
 		r.kudosOne and r.kudosOne.deed or "", COLORS.gold), 1)
 	c:add(recordRow("Friends avenged", nil, dash(v("avenged")), "Request help"), 1)
+	if v("teamCombo") > 0 then
+		c:add(recordRow("Biggest team combo", "kills chained with your party", "x" .. v("teamCombo"), place("teamCombo"), { 1, 0.45, 0.12 }), 1)
+	end
 	local healed = v("healMatch")
 	if v("saves") > 0 or v("lifeline") > 0 then
 		c:add(recordRow("Teammates saved", "a big defensive, and they lived", dash(v("saves")), "", { 0.4, 1, 0.5 }), 1)
@@ -3111,7 +3145,7 @@ local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" }, { nil, "dolifeline" },
 	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
-	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" },
+	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" }, { "combo", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
 }
 function ui.mode() return P().mode == "classic" and "classic" or "modern" end

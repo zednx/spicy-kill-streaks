@@ -214,6 +214,14 @@ local defaults = {
 			resting = false,     -- alerts in cities and inns too
 			sounds = true,       -- war declared, the sizzle on a war kill, a horn for a new tier, the end
 		},
+		-- Team combos (Combo.lua): kills by anyone in the party within a few seconds chain into one TEAM COMBO
+		combo = {
+			enabled = true,
+			window = 8,         -- seconds from one kill to the next that keep the chain going
+			sound = "inferno",  -- a stinger set (Stingers.lua), a level up a kill; or "none"
+			chat = true,        -- a line in chat when a combo ends
+			-- point: where the card was moved to; nil: high up in the middle
+		},
 		-- Daily and weekly challenges (Challenges.lua)
 		challenges = {
 			enabled = true,
@@ -1449,7 +1457,8 @@ local function screenFlash(color)
 end
 
 -- Sparkles and flash for a kill. kind: "kill" | "rank" | "multi" | "other" | "kudos" | "chilli" (a chilli
--- kudos); level: rank or multikill number (kudos: how many for the same kill)
+-- kudos) | "combo" (a team combo); level: rank or multikill number (kudos: how many for the same kill;
+-- combo: its kills)
 local function celebrate(kind, level)
 	if SPECIAL.quietScreen() then return end
 	local cfg = fxConfig()
@@ -1460,6 +1469,14 @@ local function celebrate(kind, level)
 		-- A small burst from the 2nd kudos for the same kill, a little bigger with each (no flash)
 		local _, kudosColor, n = SPECIAL.kudosStyle(level)
 		if cfg.sparkles and n >= 2 then sparkleBurst(kudosColor, cfg.sparklecount * math.min(0.08 * n, 0.6), false) end
+		return
+	end
+	if kind == "combo" then
+		-- A team combo (Combo.lua): a burst in the combo's colour, bigger as it climbs; the edges flash from x4
+		local combo = SPECIAL.ns.combo
+		local c = combo and combo.tier(level).color or MULTI_COLOR
+		if cfg.sparkles then sparkleBurst(c, cfg.sparklecount * math.min(0.3 + 0.12 * level, 1.3), level >= 3) end
+		if cfg.flash and level >= 4 then screenFlash(c) end
 		return
 	end
 	if kind == "chilli" then
@@ -1989,6 +2006,8 @@ local function registerKill(victim, isDuel, notGank)
 
 	-- A member of a guild we're at war with: reputation and the war's kill count (War.lua)
 	if not isDuel and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onKill, victim, SPECIAL.lastVictimGUID) end
+	-- Our part of a team combo with the party (Combo.lua)
+	if not isDuel and SPECIAL.ns.combo then pcall(SPECIAL.ns.combo.ownKill, victim) end
 
 	-- Tell other Spicy Kill Streaks users in the group and guild
 	syncSendKill(isDuel and "U" or "K", victim, streak, multi, rank, bigGame and "B" or false)
@@ -2322,6 +2341,8 @@ end
 function SPECIAL.allyEvent(info)
 	local kudos = SPECIAL.ns.kudos
 	if kudos then kudos.allyEvent(info) end
+	-- a party member's kill chains into a team combo (Combo.lua)
+	if SPECIAL.ns.combo then pcall(SPECIAL.ns.combo.allyKill, info) end
 end
 
 -- Every kill and death message ends with the sender's GUID, so our own broadcast coming back is
@@ -4163,6 +4184,10 @@ function events.PARTY_KILL(attackerGUID, targetGUID)
 	if not isOurs(attackerGUID) then
 		-- a teammate we've been healing landed it: our assist too (Healer.lua)
 		if isPlayerGUID(targetGUID) and SPECIAL.ns.healer then pcall(SPECIAL.ns.healer.teammateKill, attackerGUID) end
+		-- a group member's killing blow on a player chains into a team combo (Combo.lua)
+		if isPlayerGUID(targetGUID) and SPECIAL.ns.combo and not inBG then
+			pcall(SPECIAL.ns.combo.memberKill, attackerGUID, targetGUID, nameFromGUID(targetGUID))
+		end
 		return
 	end
 	if isPlayerGUID(targetGUID) then
@@ -5670,6 +5695,9 @@ local function initialize()
 		elseif command == "aid" then
 			-- Previews: our "Need help!" card and a friend's request
 			if SPECIAL.ns.aid then SPECIAL.ns.aid.previewOffer(); SPECIAL.ns.aid.previewRequest() end
+		elseif command == "combo" then
+			-- A sample team combo on screen, with its sound (Combo.lua); nothing is counted
+			if SPECIAL.ns.combo and SPECIAL.ns.combo.demo() == false then chat("A team combo is going right now.") end
 		elseif command == "healprobe" then
 			-- What the game lets us read for healing right now (Healer.lua), in the debug log
 			if not debugOn then chat("Turn on /sks debug first: the probe writes to the debug log.")

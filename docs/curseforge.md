@@ -66,6 +66,7 @@ Pick how you want to play in the quick setup, and switch any time.
 
 ### With friends
 * **Share your kills** with your party, guild and friends who run the addon, and see theirs.
+* **Team combos**: kills by your party a few seconds apart chain into one **TEAM COMBO** on everyone's screen, with a chilli for each kill, who got them, and the MVP at the end.
 * **Kudos**: react to a friend's kill or death with one click, and see their reactions to yours.
 * **Request help**: killed out in the world? Your guild can come and avenge you.
 * **Guild board**: this month's top kill streaks (and most deaths) in your guild.

@@ -6,8 +6,10 @@ local _, ns = ...
 ns.patchNotes = {
 	{
 		version = "2.14.0", date = "2026-12-20",
-		summary = "Lifeline streaks that keep up with a dungeon.",
+		summary = "Team combos, and lifeline streaks that keep up with a dungeon.",
 		new = {
+			{ "Party", "TEAM COMBO: your party's kills a few seconds apart chain into one callout on everyone's screen, with the MVP at the end" },
+			{ "Records", "Your biggest team combo, and a weekly challenge for a TEAM COMBO x4" },
 			{ "Healers", "EVERYONE MADE IT: a whole dungeon without a death in your group" },
 			{ "Healers", "A small summary after each fight: teammates kept alive, heals and dispels" },
 			{ "Healers", "Heals on mouseover and party frames count, not only on your target" },

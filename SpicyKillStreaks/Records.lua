@@ -121,6 +121,13 @@ function records.on(name, data)
 		end
 	elseif name == "save" then
 		count(r, "saves")
+	elseif name == "teamCombo" then
+		-- (a team combo with the party: Combo.lua)
+		local beat, before = best(r, "teamCombo", data.n or 0)
+		if beat and before >= 2 then
+			r.fresh.teamCombo = true
+			core().chat("New record: biggest team combo.")
+		end
 	elseif name == "kudosGot" then
 		best(r, "kudosOne", data.count or 0, { deed = data.deed })
 	end
