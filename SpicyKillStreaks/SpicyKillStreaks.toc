@@ -25,6 +25,7 @@ War.lua
 Radar.lua
 Emotes.lua
 Healer.lua
+Heat.lua
 Preview.lua
 Combo.lua
 Records.lua

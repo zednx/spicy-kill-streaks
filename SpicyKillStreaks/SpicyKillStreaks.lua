@@ -205,6 +205,18 @@ local defaults = {
 			mood = true,        -- Hostile / Peaceful tags, from how they've behaved around us (db.global.radarMood)
 			-- ax, ay / lx, ly: where the alert and the list sit once moved
 		},
+		-- Heat (Heat.lua): a chilli gauge that fills with kills and cools over time; ON FIRE when full.
+		-- Friends' heat comes from the kills they already share (nothing new is sent).
+		heat = {
+			enabled = true,
+			gauge = true,     -- the gauge on screen, while there's heat
+			callout = true,   -- "ON FIRE!" and chillies when ours catches fire
+			sound = "ignite", -- its sound: our Ignite, a stinger set (Stingers.lua) or "none"
+			allies = true,    -- a line (and a quieter sound) when a friend catches fire
+			tooltip = true,   -- heat on players' tooltips (ours, and friends')
+			scale = 1,
+			-- point: where the gauge sits once moved
+		},
 		-- At War (War.lua): guild wars, Scoville reputation and sighting alerts
 		war = {
 			enabled = true,
@@ -2337,6 +2349,11 @@ function SPECIAL.feat(name, data)
 			if not ok then debugPrint("feat:", key, name, tostring(err)) end
 		end
 	end
+	-- the heat meter (Heat.lua): kills heat it up, a death douses it
+	if SPECIAL.ns.heat then
+		local ok, err = pcall(SPECIAL.ns.heat.onFeat, name, data or {})
+		if not ok then debugPrint("feat: heat", name, tostring(err)) end
+	end
 end
 function SPECIAL.allyEvent(info)
 	local kudos = SPECIAL.ns.kudos
@@ -2688,6 +2705,11 @@ local function onFeedMessage(kind, sender, channel, fields)
 	local quietHere = SPECIAL.instanceQuiet()
 	if quietHere then source = { feed = source.feed, deaths = source.deaths } end
 	local who = safeText(shortName(sender))
+	-- Their heat (Heat.lua), worked out from the kills and deaths they share
+	if SPECIAL.ns.heat then
+		local okHeat, errHeat = pcall(SPECIAL.ns.heat.ally, kind, sender, fields, source, who)
+		if not okHeat then debugPrint("heat:", tostring(errHeat)) end
+	end
 	-- A gank bundle (SPECIAL.shareGank): just the levels
 	if kind == "Y" then
 		local n = tonumber(fields[3])
@@ -5686,6 +5708,9 @@ local function initialize()
 			end
 		elseif command == "news" or command == "notes" then
 			openOptions("news")
+		elseif command == "heat" then
+			-- Our heat and who's hot (Heat.lua)
+			if SPECIAL.ns.heat then SPECIAL.ns.heat.slash() end
 		elseif command == "friends" then
 			-- Every friend the addon can see, and why any is left out (Friends.lua)
 			if SPECIAL.ns.friends then

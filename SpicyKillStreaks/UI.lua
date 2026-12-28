@@ -35,7 +35,7 @@ local NAV_TINT = {
 	screen = { 0.91, 0.33, 0.16 }, friends = { 0.37, 0.71, 1 }, kudos = { 1, 0.44, 0.68 }, board = { 0.95, 0.76, 0.31 },
 	kos = { 1, 0.29, 0.29 }, war = { 1, 0.29, 0.29 }, extras = { 0.73, 0.55, 1 }, soundboard = { 0.73, 0.55, 1 },
 	about = { 0.66, 0.61, 0.56 }, news = { 0.66, 0.61, 0.56 }, classic = { 0.91, 0.33, 0.16 },
-	aid = { 1, 0.4, 0.3 }, healers = { 0.4, 1, 0.5 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
+	aid = { 1, 0.4, 0.3 }, healers = { 0.4, 1, 0.5 }, heat = { 1, 0.42, 0.12 }, radar = { 1, 0.55, 0.3 }, stats = { 1, 0.82, 0.3 }, records = { 1, 0.82, 0.3 }, challenges = { 0.91, 0.33, 0.16 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -2586,6 +2586,97 @@ sections[#sections + 1] = { id = "healers", label = "Healers", hint = "Saves, li
 	return cards
 end }
 
+sections[#sections + 1] = { id = "heat", label = "Heat", hint = "Your heat, and who's on fire", dynamic = true, build = function()
+	local cards = {}
+	local HT = ns.heat
+	if not HT then return cards end
+	local function H() return P().heat end
+	local function htoggle(key, label, desc)
+		return toggle(label, desc, function() return H()[key] end, function(v)
+			H()[key] = v
+			HT.refresh()
+		end)
+	end
+	-- the intro, with a gauge running a sample: five kills, ON FIRE, a death, cooling off
+	local c = newCard(nil)
+	c:add(para("A chilli gauge that fills with every kill and cools when you stop. Fill it and you're ON FIRE. "
+		.. "Friends with Spicy Kill Streaks see your heat on your tooltip, and you see theirs.", 13), 1)
+	do
+		local holder = CreateFrame("Frame", nil, UIParent)
+		HT.buildDemo(holder, skin.native and "classic" or ui.theme())
+		c:add({ frame = holder, height = 92 }, 1)
+	end
+	cards[#cards + 1] = c
+
+	c = newCard("Heat meter")
+	c:add(htoggle("enabled", "Heat meter", "Kills heat you up, a death douses it"), 0.5)
+	c:add(htoggle("gauge", "Show the gauge", "On screen while you have heat"), 0.5)
+	c:add(htoggle("callout", "ON FIRE! callout", "With chillies, when the gauge is full"), 0.5)
+	c:add(htoggle("tooltip", "Heat on tooltips", "Yours and friends', on mouseover"), 0.5)
+	c:add(htoggle("allies", "Friends catching fire", "A line when one is ON FIRE (as Sharing shows their kills)"), 0.5)
+	c:add(slider("Gauge size", 0.6, 1.6, 0.05, function() return tonumber(H().scale) or 1 end, function(v)
+		H().scale = v
+		local g = HT.frame()
+		if g then g:SetScale(v) end
+	end, true), 0.5)
+	do
+		local list, order = ns.stingers.choices({ { "ignite", "Ignite" } })
+		c:add(dropdown("ON FIRE! sound", list, order, function() return H().sound or "ignite" end, function(v)
+			H().sound = v
+			HT.playSound(v, false, true)
+		end), 0.4)
+		c:add(button("Play", function() HT.playSound(H().sound or "ignite", false, true) end), 0.15)
+	end
+	c:add(button("Show", function() HT.preview() end), 0.15)
+	c:add(button("Move", function() HT.unlock(not HT.isUnlocked()) end), 0.15)
+	c:add(button("Reset", function() HT.resetPlace() end), 0.15)
+	cards[#cards + 1] = c
+
+	-- the peppers, a kill apart
+	c = newCard("The peppers")
+	c.half = true
+	local lines = {}
+	for i = 2, #HT.TIERS do
+		local t = HT.TIERS[i]
+		local kills = i - 1
+		lines[#lines + 1] = HT.hex(t.color) .. t.name .. "|r  " .. "|cffa89c90" .. (i == #HT.TIERS and "5 quick kills (a Carolina Reaper)"
+			or (kills .. (kills == 1 and " kill" or " kills"))) .. "|r"
+	end
+	c:add(para(table.concat(lines, "\n"), 13), 1)
+	c:add(para("It holds for " .. HT.GRACE .. " seconds after a kill, then cools a pepper every two minutes. Multikills, big game and paybacks heat you up more, ganks less. Dying douses half of it.", 11, COLORS.muted), 1)
+	cards[#cards + 1] = c
+
+	-- who's hot now: us and friends, from the kills they share
+	c = newCard("Who's hot")
+	c.half = true
+	local hot = HT.hotList()
+	if #hot == 0 then
+		c:add(para("Nobody's hot right now. Heat shows here when you or friends in your party, guild or friends list get kills.", 12, COLORS.muted), 1)
+	else
+		local rows = {}
+		for i = 1, math.min(#hot, 8) do rows[i] = HT.hotLine(hot[i]) end
+		c:add(para(table.concat(rows, "\n"), 13), 1)
+	end
+	c:add(button("Refresh", function() ui.show("heat") end), 0.4)
+	cards[#cards + 1] = c
+
+	local r = ns.records and ns.records.mine()
+	if r then
+		local function v(key) return r[key] and r[key].v or 0 end
+		local function dash(n) return n > 0 and tostring(n) or "-" end
+		local st = HT.mine()
+		local now = HT.value(st)
+		local t = HT.tier(now, st and st.fire)
+		c = newCard("Your heat")
+		c:add(recordTile(st and st.fire and "ON FIRE" or t.name, "Heat now", HT.scoville(now) .. " Scoville", t.color), 0.25)
+		c:add(recordTile(dash(v("heatFires")), "Times on fire", when(r.heatFires and r.heatFires.at), { 1, 0.36, 0.12 }), 0.25)
+		c:add(recordTile(v("heatLongest") > 0 and HT.clock(v("heatLongest")) or "-", "Longest on fire", when(r.heatLongest and r.heatLongest.at), { 1, 0.6, 0.15 }), 0.25)
+		c:add(recordTile(dash(v("heatFireKills")), "Most kills in one fire", when(r.heatFireKills and r.heatFireKills.at), COLORS.gold), 0.25)
+		cards[#cards + 1] = c
+	end
+	return cards
+end }
+
 sections[#sections + 1] = { id = "records", label = "Records", hint = "Your all-time bests", dynamic = true,
 	badge = function()
 		local r = ns.records and ns.records.mine()
@@ -3127,7 +3218,7 @@ function ui.pageFrame(id) return pages[id] end -- (for the smoke test)
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
 local NAV_GROUPS = {
 	{ nil, { "home" } },
-	{ "KILL STREAKS", { "sound", "announcer", "screen" } },
+	{ "KILL STREAKS", { "sound", "announcer", "screen", "heat" } },
 	{ "SOCIAL", { "friends", "aid", "kudos", "board" } },
 	{ "PVP", { "kos", "war", "radar", "healers" } },
 	{ "MORE", { "challenges", "records", "stats", "extras", "soundboard", "about" } },
@@ -3144,7 +3235,7 @@ local NAV_ROW, NAV_STEP, NAV_HEADER = 28, 30, 22
 local CLASSIC_OFF = {
 	{ nil, "dogank" }, { nil, "doganked" }, { nil, "dobiggame" }, { nil, "docomeback" }, { nil, "dosurprises" }, { nil, "doflagcap" },
 	{ nil, "doflagsounds" }, { nil, "dobgsummary" }, { nil, "dohealer" }, { nil, "dolifeline" },
-	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
+	{ "kudos", "give" }, { "kudos", "receive" }, { "kos", "enabled" }, { "heat", "enabled" }, { "war", "enabled" }, { "radar", "enabled" },
 	{ "aid", "enabled" }, { "aid", "receive" }, { "challenges", "enabled" }, { "combo", "enabled" },
 	{ "sync", "shareparty" }, { "sync", "shareguild" }, { "sync", "sharefriends" },
 }
@@ -5664,6 +5755,7 @@ function ui.applyTheme()
 		keepSpot(old, ui.warRecap(old.h))
 	end
 	if ns.radar then pcall(ns.radar.applyTheme) end
+	if ns.heat then pcall(ns.heat.applyTheme) end
 	-- the settings: Classic WoW opens WoW's Options (out of combat), Spicy our window. Done just after
 	-- the click that changed it, so the page that has the switch finishes with it first.
 	local page = ui.current

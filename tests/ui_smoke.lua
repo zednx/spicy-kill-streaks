@@ -298,7 +298,7 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
@@ -1218,7 +1218,7 @@ step("sound board plays", function() for _, e in ipairs(ns.core.special.soundBoa
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -4335,6 +4335,143 @@ step("team combos: the party's kills chain into one TEAM COMBO, once each, with 
   CB.chain, CB.recent = nil, {}
   core.chat, P.dochat = savedChat, savedDochat
   IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitClass, GetTime, IsInInstance, PlaySoundFile, GetPlayerInfoByGUID = unpack(saved, 1, 10)
+end)
+step("heat: kills heat the gauge up to ON FIRE, it cools, a death douses it; friends' heat from what they share", function()
+  local core, HT, sp = ns.core, ns.heat, ns.core.special
+  local P = core.db().profile
+  local d = core.defaults.profile.heat
+  assert(HT and d.enabled and d.gauge and d.tooltip and d.allies and d.callout, "heat defaults")
+  P.heat.enabled, P.heat.gauge, P.heat.tooltip, P.heat.allies, P.heat.callout = true, true, true, true, true
+  P.doscreen, P.dochat = true, true
+  P.sync.shareguild, P.sync.shareparty = true, true
+  local clock = 1000000
+  local savedNow, savedChat, savedShow, savedPSF = HT.now, core.chat, core.showText, PlaySoundFile
+  local said, shown, played = {}, {}, {}
+  HT.now = function() return clock end
+  core.chat = function(t) said[#said + 1] = t end
+  core.showText = function(t) shown[#shown + 1] = t end
+  PlaySoundFile = function(f) played[#played + 1] = f return true end
+  local g = core.db().global
+  g.heat = nil
+  HT.allies = {}
+  local function saidHas(text) for _, l in ipairs(said) do if l:find(text, 1, true) then return true end end end
+  -- the numbers: a kill a pepper, five to catch fire
+  local st = HT.mine()
+  assert(st and HT.value(st) == 0, "a new character starts cold")
+  HT.onFeat("kill", { victim = "A", streak = 1, multi = 0 })
+  assert(HT.value(st) == 20 and HT.tier(20).key == "mild", "one kill: Mild")
+  for i = 2, 4 do HT.onFeat("kill", { victim = "A" .. i, streak = i, multi = 0 }) end
+  assert(HT.tier(HT.value(st)).key == "ghost", "four kills: Ghost Pepper, not " .. HT.tier(HT.value(st)).key)
+  assert(not st.fire, "on fire too soon")
+  P.dosound = true
+  HT.onFeat("kill", { victim = "A5", streak = 5, multi = 0 })
+  assert(st.fire and HT.value(st) == 100, "five kills: ON FIRE")
+  assert(saidHas("ON FIRE") and saidHas("5 kills in"), "no ON FIRE line in chat")
+  local found = false
+  for _, t in ipairs(shown) do if t == "ON FIRE!" then found = true end end
+  assert(found, "no ON FIRE callout")
+  runTimers()
+  assert(played[#played] and played[#played]:find("Heat\\ignite.ogg", 1, true), "no ignite sound: " .. tostring(played[#played]))
+  local r = ns.records.mine()
+  assert(r.heatFires and r.heatFires.v == 1, "the fire wasn't counted")
+  local gauge = rawget(_G, "SpicyKillStreaksHeat")
+  assert(gauge and gauge.__shown, "the gauge isn't up")
+  -- it holds for the grace, then cools a pepper every two minutes; the fire burns down to 70
+  clock = clock + HT.GRACE
+  assert(HT.value(st) == 100, "cooled during the grace")
+  clock = clock + 60
+  assert(math.abs(HT.value(st) - 90) < 0.01, "a minute cools 10, got " .. HT.value(st))
+  assert(HT.check(st) == nil and st.fire, "the fire went out above 70")
+  clock = clock + 240
+  local burned = HT.check(st)
+  assert(burned and math.abs(burned - (HT.GRACE + 180)) < 1 and not st.fire, "the fire should burn out after " .. (HT.GRACE + 180) .. " seconds, got " .. tostring(burned))
+  -- a death douses half (and cools at once)
+  local before = HT.value(st)
+  HT.onFeat("death", { streak = 1 })
+  assert(math.abs(HT.value(st) - before * HT.DOUSE) < 0.01, "a death should douse half")
+  -- bigger kills heat more, ganks less; the match's hidden kills topped up at the end don't
+  assert(HT.worth("kill", { multi = 2, bigGame = 61, retribution = true }) == HT.KILL + 2 * HT.MULTI + HT.BIG + HT.PAYBACK, "kill worth")
+  assert(HT.worth("gank", {}) == HT.GANK and HT.worth("kill", { topUp = true }) == nil and HT.worth("duel", {}) == nil, "worth")
+  -- a real kill gets here (SPECIAL.feat)
+  local v0 = HT.value(st)
+  core.registerKill("Wiredvictim")
+  runTimers()
+  assert(HT.value(st) > v0, "a kill didn't reach the heat meter")
+  -- tooltips: ours
+  local savedIsPlayer, savedGUID = UnitIsPlayer, UnitGUID
+  UnitIsPlayer = function() return true end
+  local line = HT.tooltipLine("player")
+  assert(line and line:find("heat", 1, true), "no heat on our tooltip: " .. tostring(line))
+  -- a friend's kills (guild): their heat climbs, ON FIRE once, a line in chat; the same message twice counts once
+  local bob, PREFIX = "Player-1-0002", "SpicyKS"
+  local function kill(victim, multi)
+    fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "K", "2.14.0", victim, "1", tostring(multi or 0), "0", "60", "60", "-", "PALADIN:MAGE", bob }, "\t"), "GUILD", "Bob-Realm")
+  end
+  said = {}
+  kill("V1"); kill("V1")
+  local e = HT.allies[bob]
+  assert(e and HT.value(e) == 20, "a friend's kill (once) should heat them 20, got " .. tostring(e and HT.value(e)))
+  assert(e.name:find("^Bob") and e.class == "PALADIN", "name / class: " .. tostring(e.name) .. " " .. tostring(e.class))
+  for i = 2, 5 do kill("V" .. i) end
+  assert(e.fire, "five kills: the friend is ON FIRE")
+  assert(saidHas("is |cffff4422ON FIRE!|r 5 kills in"), "no line for a friend catching fire")
+  kill("V6")
+  local lines = 0
+  for _, l in ipairs(said) do if l:find("ON FIRE", 1, true) then lines = lines + 1 end end
+  assert(lines == 1, "a friend's fire said more than once: " .. lines)
+  local quiet = 0
+  for _, f in ipairs(played) do if f:find("Heat\\ignite-quiet.ogg", 1, true) then quiet = quiet + 1 end end
+  assert(quiet == 1, "a friend's fire plays the quiet copy once: " .. quiet .. " " .. table.concat(played, ", "))
+  -- their tooltip, and Who's hot
+  UnitGUID = function() return bob end
+  line = HT.tooltipLine("mouseover")
+  assert(line and line:find("ON FIRE!", 1, true) and line:find("6 kills lately", 1, true), "friend's tooltip: " .. tostring(line))
+  P.heat.tooltip = false
+  assert(HT.tooltipLine("mouseover") == nil, "tooltip line while switched off")
+  P.heat.tooltip = true
+  local hot = HT.hotList()
+  assert(hot[1] and hot[1].name:find("^Bob") and hot[1].fire, "Bob should top Who's hot")
+  said = {}
+  HT.slash()
+  assert(saidHas("Who's hot") and saidHas("Bob"), "/sks heat")
+  -- a duel lost, a test kill: nothing; a real death douses them
+  local hv = HT.value(e)
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "D", "2.14.0", "Orc", "1", "60", "60", "-", ":", bob }, "\t"), "GUILD", "Bob-Realm")
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "T", "2.14.0", "Test-Victim", "3", "0", "2", "60", "62", bob }, "\t"), "GUILD", "Bob-Realm")
+  assert(HT.value(e) == hv, "a duel or a test changed their heat")
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "D", "2.14.0", "Orc", "0", "60", "60", "-", ":", bob }, "\t"), "GUILD", "Bob-Realm")
+  assert(math.abs(HT.value(e) - hv * HT.DOUSE) < 0.01 and not e.fire, "a friend's death should douse them")
+  -- a gank bundle heats a little; junk is dropped
+  local carl = "Player-1-0003"
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "Y", "2.14.0", "3", "12,14,9", carl }, "\t"), "GUILD", "Carl-Realm")
+  assert(HT.allies[carl] and HT.value(HT.allies[carl]) == 3 * HT.GANK, "a gank bundle")
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "K", "2.14.0", "X", "1", "zz", "0", "Player-1-0004" }, "\t"), "GUILD", "Dan-Realm")
+  assert(not HT.allies["Player-1-0004"], "a junk kill heated someone")
+  -- the page, with Who's hot
+  ns.ui.show("heat")
+  -- the gauge and the page's preview run their frames without errors (fire, douse, cooling, again)
+  for _ = 1, 400 do HT.step(gauge, 0.05) end
+  HT.preview()
+  for _ = 1, 300 do HT.step(gauge, 0.05) end
+  assert(not gauge.demo, "the sample run should end")
+  local holder = CreateFrame("Frame")
+  local demo = HT.buildDemo(holder, "classic")
+  for _ = 1, 600 do HT.step(demo, 0.05) end
+  assert(demo.demo, "the page's preview should keep going")
+  HT.unlock(true)
+  assert(HT.isUnlocked(), "Move")
+  HT.unlock(false)
+  ns.ui.setTheme("classic"); ns.ui.setTheme("spicy")
+  assert(rawget(_G, "SpicyKillStreaksHeat"), "the gauge after a theme change")
+  -- switched off: nothing heats up
+  P.heat.enabled = false
+  local off = HT.value(st)
+  HT.onFeat("kill", { victim = "Z", multi = 0 })
+  kill("V9")
+  assert(HT.value(st) == off and HT.tooltipLine("mouseover") == nil, "heat while switched off")
+  P.heat.enabled = true
+  UnitIsPlayer, UnitGUID = savedIsPlayer, savedGUID
+  HT.now, core.chat, core.showText, PlaySoundFile = savedNow, savedChat, savedShow, savedPSF
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

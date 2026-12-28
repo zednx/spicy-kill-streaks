@@ -28,6 +28,7 @@ A rewrite of **dG KillShot** for WoW Forever, which does not give addons the com
 - **Party and guild sync** (on by default, part of the fun): share your kills and deaths with friends who run the addon. For party members and guild members separately, choose whether their kills show in chat, as combat text, with sound, and whether their deaths show too. If a guildmate or party member has a newer version, it tells you in chat. Battlegrounds and arenas are just for you: nothing is shared from them, and they don't count on the guild board.
 - **Team combos**: kills by anyone in your party within a few seconds of each other chain into one **TEAM COMBO x4** on everyone's screen, climbing from *Tag team!* to *CALL THE FIRE BRIGADE!*: a chilli for each kill, who got them, and a bar that drains until the chain breaks. When it ends: how many kills in how long, and the MVP. Party members running the addon all see the same combo. Sharing > Team combos.
 - **Kudos**: when a friend running the addon gets a kill, or dies, send them an emoji: 😂 🌶️ 👍 👎 👏 🙏 😭 💀 ❤️ 🎉 (a chilli splashes chillies across their screen). It pops up on their screen only, or, if you choose, in party or guild chat too.
+- **Heat meter**: a chilli gauge that fills with every kill and cools when you stop, from Mild through Jalapeño, Habanero and Ghost Pepper to **ON FIRE!** after five quick kills. Friends who run the addon see your heat on your tooltip, and you see theirs, worked out from the kills you already share (nothing new is sent).
 - **At War**: guild officers declare war on another guild, with an optional kill goal or time limit. Kills earn you **Scoville** reputation, from Bell Pepper to **Carolina Reaper**, and count towards your guild's total. You're notified when a member of that guild is nearby.
 - **KOS list**: players who keep killing you, with nemeses ("IS NOW YOUR NEMESIS!"), payback callouts (**GRUDGE SETTLED!**, **NEMESIS SLAIN!**) and sighting alerts when one is nearby. `/sks kos <name>` adds anyone.
 - **Share with friends** (opt-in): your friends list and Battle.net friends on your realm and faction, with a per-friend list (share with them, show their kills) and a mute list.
@@ -60,6 +61,7 @@ Install from CurseForge, or download `SpicyKillStreaks-vX.Y.Z.zip` from [Release
 | `/sks aid` | Preview a help request (yours and a friend's) |
 | `/sks combo` | A sample team combo on screen |
 | `/sks kos <name>` | Add a player to your KOS list (`/sks kos` opens the page) |
+| `/sks heat` | Your heat, and who's hot among your friends |
 | `/sks friends` | Which friends the addon can see, and why any is left out |
 | `/sks mute <name>` | Hide a player's shared kills and deaths (`/sks unmute <name>` to undo) |
 | `/sks summary` | A sample of the end-of-match battleground summary |
