@@ -92,7 +92,7 @@ function PREVIEW.run(env)
 	if style and ui.styles and ui.styles[style] then
 		shown = shown:gsub("@%a+$", "")
 		ns.core.db().profile.theme = "spicy"
-		ns.core.db().profile.style = style ~= "original" and style or nil
+		ns.core.db().profile.uistyle = style ~= "original" and style or nil
 	end
 	-- "~arcade" (before the "@style"): open the page, then switch to that style, as the Home tiles do
 	local switchTo = shown:match("~(%a+)$")

@@ -37,7 +37,7 @@ local COLORS = {
 	sel = { 0.17, 0.11, 0.09 },
 	chrome = { 0.20, 0.07, 0.05 },
 }
--- The Modern theme's styles (profile.style; nil is the Original, the Modern look from before styles). Each has its colours (copied into
+-- The Modern theme's styles (profile.uistyle; nil is the Original, the Modern look from before styles). Each has its colours (copied into
 -- COLORS when picked, so every COLORS user follows) and how its pieces are drawn: band (the header),
 -- nav (the picked page in the menu), card (the cards' look), button (primary buttons), glow (how much
 -- of the soft glows shows, 0 none), depth ("glass", "carved" or none), edge (border width), shadow (a
@@ -169,7 +169,12 @@ end
 function ST.apply()
 	if ST.swapped then return end -- (a light style's popup is being built in its popup colours)
 	local ok, p = pcall(function() return ns.core.db().profile end)
-	local key = ok and p and p.style
+	if ok and p and ST.STYLES[p.style] then
+		-- (2.15 betas kept the style in profile.style, which is the Kill sounds choice: move it, and
+		-- Kill sounds goes back to its default, a sound on every kill)
+		p.uistyle, p.style = p.style ~= "original" and p.style or nil, "dota"
+	end
+	local key = ok and p and p.uistyle
 	local pick = ST.STYLES[key] or ST.STYLES.original
 	for k in pairs(SKIN) do SKIN[k] = nil end
 	for k, v in pairs(pick) do SKIN[k] = v end
@@ -1752,9 +1757,9 @@ function ui.lookKey()
 	ST.apply()
 	return ui.theme() == "classic" and "classic" or ("spicy:" .. SKIN.key)
 end
--- The Modern theme's style (profile.style, nil for the Original), and picking one: whatever is open
+-- The Modern theme's style (profile.uistyle, nil for the Original), and picking one: whatever is open
 -- is built again in it
-function ui.style() return ST.STYLES[P().style] and P().style or "original" end
+function ui.style() ST.apply() return ST.STYLES[P().uistyle] and P().uistyle or "original" end
 -- The callouts' look in the Modern style picked, or nil (Classic WoW, the Original, or "Match my
 -- style" off: the font and fire colours as set); and capitals that keep WoW's colour codes
 function ui.calloutLook()
@@ -1766,7 +1771,7 @@ function ui.upper(t) return ST.upper(t) end
 ui.styles = ST.STYLES -- (for the smoke test)
 function ui.setStyle(key)
 	if not ST.STYLES[key] or key == ui.style() then return end
-	P().style = key ~= "original" and key or nil
+	P().uistyle = key ~= "original" and key or nil
 	ST.apply()
 	-- (the window's locals come later in the file: ui.rebuild, by ui.reset, reaches them)
 	C_Timer.After(0, function()

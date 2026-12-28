@@ -341,7 +341,12 @@ step("Modern styles: picking one builds the open window again in it, on the page
   end
   ns.ui.setStyle("original")
   runTimers()
-  assert(ns.core.db().profile.style == nil, "the Original isn't saved as nil")
+  assert(ns.core.db().profile.uistyle == nil, "the Original is saved as nil")
+  assert(ns.core.db().profile.style == "dota", "a Modern style leaves Kill sounds alone, got " .. tostring(ns.core.db().profile.style))
+  -- (a style saved where 2.15 betas kept it moves over, and Kill sounds goes back to its default)
+  ns.core.db().profile.style = "arcade"
+  assert(ns.ui.style() == "arcade" and ns.core.db().profile.style == "dota", "the old saved style moves over")
+  ns.ui.setStyle("original"); runTimers()
   ns.ui.show("home")
 end)
 for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "bounty", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
