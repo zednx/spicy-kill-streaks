@@ -388,9 +388,9 @@ local function makeButton(parent, label, onClick, kind, width, height)
 			aura:SetPoint("BOTTOMRIGHT", 14, -12)
 		end
 		local raw = ST.raw
-		local on = ({ stamp = COLORS.text, arcade = COLORS.bg, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
+		local on = ({ stamp = COLORS.text, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
 		raw(b.text, on[1], on[2], on[3])
-		if k == "arcade" then b.text:SetShadowOffset(0, 0) end
+		if k == "arcade" then ST.outlined(b.text, 13) end
 		if k == "forged" then
 			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
 			fill:SetPoint("TOPLEFT", 2, -2)
@@ -615,6 +615,17 @@ function ST.title(fs, onBand)
 		fs:SetShadowOffset(0, -2)
 		if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
 	end
+end
+
+-- Synthwave's white labels on its bright orange and pink fills: plain white reads at under 3:1 there,
+-- so they get a dark outline and a plum shadow under it (off: back to plain, for an unpicked choice)
+-- (body: in the body font, as the choices in a row are, not the label font)
+function ST.outlined(fs, size, off, body)
+	font(fs, size, off and "" or "OUTLINE", not body and sfont("labelFont") or nil)
+	if off then fs:SetShadowOffset(0, 0) return end
+	ST.raw(fs, 1, 1, 1)
+	fs:SetShadowOffset(1, -2)
+	if fs.SetShadowColor then fs:SetShadowColor(0.30, 0.04, 0.24, 1) end
 end
 
 -- A popup's banner: the gradient, the chilli and a Bangers title over a tagline (Spicy), or the chilli
@@ -1514,8 +1525,9 @@ local function segmented(label, options, get, set, note, onHover)
 				b:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				local raw = ST.raw
-				local c = (SKIN.band == "hud" or SKIN.band == "arcade") and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
+				local c = SKIN.band == "hud" and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
 				raw(b.text, c[1], c[2], c[3])
+				if SKIN.band == "arcade" then ST.outlined(b.text, 13, false, true) end
 			elseif on then
 				b:SetBackdropColor(0.23, 0.10, 0.06, 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
@@ -1523,6 +1535,7 @@ local function segmented(label, options, get, set, note, onHover)
 			else
 				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+				if SKIN.band == "arcade" then ST.outlined(b.text, 13, true, true) end
 				b.text:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 			end
 			b.under:SetShown(on and SKIN.band == "original")
@@ -5880,8 +5893,8 @@ local function buildSetup()
 		fade(phl, "VERTICAL", { 1, 1, 1, 0.02 }, { 1, 1, 1, 0.16 })
 		primary.text = primary:CreateFontString(nil, "OVERLAY")
 		font(primary.text, 18, "", primary.styledText and sfont("labelFont") or nil)
-		-- (dark text on the bright fills: white on Synthwave's orange and pink reads at under 3:1)
-		if primary.styledText == "terminal" or primary.styledText == "arcade" then primary.text:SetTextColor(COLORS.bg[1], COLORS.bg[2], COLORS.bg[3]) end
+		if primary.styledText == "terminal" then primary.text:SetTextColor(COLORS.bg[1], COLORS.bg[2], COLORS.bg[3]) end
+		if primary.styledText == "arcade" then ST.outlined(primary.text, 18) end
 		primary.text:SetPoint("CENTER")
 		primary:SetScript("OnClick", goNext)
 	end
