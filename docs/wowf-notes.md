@@ -22,6 +22,7 @@ When unsure, add a `/<addon> debug` log line and ask the user to try it in game.
 
 - **`COMBAT_LOG_EVENT_UNFILTERED` is blocked** for addons. Kills, deaths and damage have to come from other signals.
 - **`PARTY_KILL(attackerGUID, targetGUID)` fires outside instances**, solo too (no party needed), with readable GUIDs, and names the exact killing blow. It's the main kill source in the open world.
+- **No arenas:** WoW Forever has no arenas (the user, Dec 2026). Battlegrounds are the only instanced PvP.
 - **Battlegrounds:** `PARTY_KILL` still fires, but its **GUIDs are secret**.
   - Ours vs a teammate's: `UnitTokenFromGUID(attackerGUID)` returns a (secret) token when the attacker is us and `nil` for a teammate. Only test "is there one"; never compare it.
 - **A pet's killing blow sends nothing:** no `PARTY_KILL`, and **no `UNIT_HEALTH` for the death** either.
