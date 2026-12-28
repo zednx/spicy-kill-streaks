@@ -204,6 +204,10 @@ function preview.callout(text, o)
 	o = o or {}
 	local style = STYLES[o.kind or "rank"] or STYLES.rank
 	local color = o.color or { 1, 1, 1 }
+	-- (the Modern style's look on the callout and its line, as in game: SPECIAL.dressCallout)
+	local function undress(h) if h and h.calloutDeco then for _, t in pairs(h.calloutDeco) do t:Hide() end end end
+	undress(callHolder)
+	undress(textLayer)
 	if o.plain then
 		-- Plain text: red lines in the standard font, no motion (as in game)
 		callText:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 20, "OUTLINE")
@@ -218,6 +222,10 @@ function preview.callout(text, o)
 		setFont(callText, size)
 		callText:SetText(text)
 		callText:SetTextColor(color[1], color[2], color[3])
+		if S().dressCallout then
+			S().rampAt = (o.kind == "multi" and 7) or (type(o.level) == "number" and o.level) or 1
+			color = S().dressCallout(callHolder, callText, text, o.kind or "rank", color, size) or color
+		end
 		if o.still then
 			callHolder:SetScale(1)
 			callHolder:SetAlpha(1)
@@ -249,6 +257,7 @@ function preview.callout(text, o)
 	subText:SetText(o.sub or "")
 	local sc = o.subColor or { 1, 0.91, 0.84 }
 	subText:SetTextColor(sc[1], sc[2], sc[3])
+	if not o.plain and o.sub and o.sub ~= "" and S().dressCallout then S().dressCallout(textLayer, subText, o.sub, "kill", sc, 13) end
 end
 
 local function spark()
@@ -278,6 +287,7 @@ end
 -- A sparkle burst from the callout (the player's sparkle style), with a flare for big moments
 -- splash: chillies thrown up and falling back (a chilli kudos, as SpicyKillStreaks.lua's sparkleBurst)
 function preview.sparkles(color, amount, flare, splash)
+	color = S().sparkColor and S().sparkColor(color) or color
 	local count = math.min(math.floor((amount or 20) + 0.5), 70)
 	if count < 1 then return end
 	local style = splash and "chilli" or P().fx.sparklestyle or "mix"
@@ -371,6 +381,7 @@ end
 
 -- The edges glow in the colour, then fade
 function preview.flash(color)
+	if S().quietFlash and S().quietFlash() then return end -- (a style that keeps the world in view)
 	flashTex:SetVertexColor(color[1], color[2], color[3])
 	flashTex:SetAlpha(0)
 	flashTex:Show()
@@ -577,7 +588,7 @@ function preview.sample(s, fx)
 	end
 	local taunts = not s.grey and not s.kind and special.PACK_TAUNTS[pack]
 	local taunt = taunts and taunts[s.text]
-	preview.callout(text, { kind = kind, color = color, sub = taunt or s.small,
+	preview.callout(text, { kind = kind, color = color, sub = taunt or s.small, level = level,
 		subColor = taunt and { 1, 1, 1 } or nil, size = s.size, punch = s.punch })
 	-- sparkles and flash as the game does them
 	if cfg.sparkles then

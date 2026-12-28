@@ -87,6 +87,16 @@ function PREVIEW.run(env)
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
 			MAGE = { colorStr = "ff3fc7eb" }, MONK = { colorStr = "ff00ff98" } }
 	end
+	-- "@sauce", "@arcade", "@hud", "@forged", "@veil" or "@original": the Modern theme in that style
+	local style = shown:match("@(%a+)$")
+	if style and ui.styles and ui.styles[style] then
+		shown = shown:gsub("@%a+$", "")
+		ns.core.db().profile.theme = "spicy"
+		ns.core.db().profile.uistyle = style ~= "original" and style or nil
+	end
+	-- "~arcade" (before the "@style"): open the page, then switch to that style, as the Home tiles do
+	local switchTo = shown:match("~(%a+)$")
+	if switchTo then shown = shown:gsub("~%a+$", "") end
 	local kind, name = shown:match("^(%w+):?(.*)$")
 	if kind == "page" then
 		if name == "radar" then -- (as on a client with nameplates only in combat, and not far)
@@ -121,6 +131,10 @@ function PREVIEW.run(env)
 			ns.kos.store()["Player-1-0C02"] = { name = "Grim", killedMe = 2, iKilled = 0, added = now }
 		end
 		ui.open(name ~= "" and name or "home")
+		if switchTo then
+			ui.setStyle(switchTo)
+			runTimers()
+		end
 		local win = rawget(_G, "SpicyKillStreaksWindow")
 		if tall and win then
 			win:SetSize(940, H - 60)

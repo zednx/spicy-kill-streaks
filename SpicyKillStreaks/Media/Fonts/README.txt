@@ -1,4 +1,4 @@
-Fonts for the combat text, bundled unmodified from Google Fonts. Each is free to share;
+Fonts for the combat text and the Modern styles' headings, bundled unmodified from Google Fonts. Each is free to share;
 its licence is in the licenses folder.
 
 Anton            SIL Open Font License 1.1    Copyright 2020 The Anton Project Authors
@@ -12,3 +12,7 @@ Teko (SemiBold)  SIL Open Font License 1.1    Copyright 2023 The Teko Project Au
 Grandstander     SIL Open Font License 1.1    Copyright 2020 The Grandstander Project Authors
 Orbitron         SIL Open Font License 1.1    Copyright 2018 The Orbitron Project Authors
 Press Start 2P   SIL Open Font License 1.1    Copyright 2012 The Press Start 2P Project Authors
+Alfa Slab One    SIL Open Font License 1.1    Copyright 2016 The Alfa Slab One Project Authors, Reserved Font Name "Alfa Slab"
+Bungee           SIL Open Font License 1.1    Copyright 2023 The Bungee Project Authors
+Share Tech Mono  SIL Open Font License 1.1    Copyright 2012 Carrois Type Design, Ralph du Carrois, Reserved Font Name "Share"
+Cinzel Decorative (Bold) SIL Open Font License 1.1    Copyright 2012 Natanael Gama, Reserved Font Name "Cinzel"

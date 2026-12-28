@@ -689,8 +689,8 @@ function healer.lifelineCallout(text, n, run, preview, still, small, big)
 	f.title:ClearAllPoints()
 	f.title:SetPoint(point, f, point, 0, 0)
 	f.title:SetText(text)
-	-- Modern (Ember glass): a soft blue glow behind the title
-	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy"
+	-- Modern (a style other than the Original): a soft blue glow behind the title
+	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy" and not (ns.ui.kit and ns.ui.kit.plain and ns.ui.kit.plain())
 	if modern and not f.aura then
 		f.aura = f:CreateTexture(nil, "BACKGROUND", nil, -2)
 		f.aura:SetTexture("Interface\\AddOns\\SpicyKillStreaks\\Media\\Heat\\glow")

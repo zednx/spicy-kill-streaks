@@ -22,7 +22,7 @@ function readEnv() {
 
 // WoW's own fonts: tools/preview/fonts/ (yours, never committed), or a Fonts folder in the game
 // (two folders up from WOW_ADDONS_DIR in .env, e.g. ..._retail_\Fonts). Else Inter stands in.
-const WOW_FONTS = { frizqt__: 'WowFriz', skurri: 'WowSkurri', arialn: 'WowArialNarrow' };
+const WOW_FONTS = { frizqt__: 'WowFriz', skurri: 'WowSkurri', arialn: 'WowArialNarrow', morpheus: 'WowMorpheus' };
 function wowFonts() {
   const dirs = [path.join(__dirname, 'fonts')];
   const env = readEnv();
@@ -39,6 +39,11 @@ function wowFonts() {
   if (!found.frizqt__) {
     const free = path.join(__dirname, 'fonts-free', 'Marcellus-Regular.ttf');
     if (fs.existsSync(free)) found.frizqt__ = { family: 'WowFriz', file: free, standIn: 'Marcellus' };
+  }
+  // no Morpheus (WoW's quest-title font, the Veil style's headings): the addon's own Cinzel Decorative stands in
+  if (!found.morpheus) {
+    const free = path.join(__dirname, '..', '..', 'SpicyKillStreaks', 'Media', 'Fonts', 'CinzelDecorative.ttf');
+    if (fs.existsSync(free)) found.morpheus = { family: 'WowMorpheus', file: free, standIn: 'Cinzel Decorative' };
   }
   return found;
 }

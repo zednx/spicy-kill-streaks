@@ -298,6 +298,57 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
+step("Callouts take the Modern style's look, unless Classic, the Original, or Match my style is off", function()
+	local ui = ns.ui
+	ui.setMode("modern")
+	ui.setStyle("original"); runTimers()
+	assert(ui.calloutLook() == nil, "the Original keeps the callouts as they were")
+	ui.setStyle("arcade"); runTimers()
+	local look = ui.calloutLook()
+	assert(look and look.font, "Synthwave callouts have their own font")
+	-- a callout in game takes it, then goes back with the setting off
+	local core = ns.core.special
+	local h = CreateFrame("Frame"); local fs = h:CreateFontString()
+	local c = core.dressCallout(h, fs, "Killing Spree!", "rank", { 1, 1, 1 }, 36)
+	assert(c and c ~= nil, "the line gets the style's colour")
+	assert(fs:GetText() == "KILLING SPREE!", "Synthwave calls in capitals, got " .. tostring(fs:GetText()))
+	ns.core.db().profile.fx.keepCallouts = true
+	assert(ui.calloutLook() == nil, "Match my style off: callouts as set")
+	assert(core.dressCallout(h, fs, "x", "rank", { 1, 1, 1 }, 36) == nil)
+	ns.core.db().profile.fx.keepCallouts = nil
+	local theme = ns.core.db().profile.theme
+	ns.core.db().profile.theme = "classic"
+	assert(ui.calloutLook() == nil, "Classic WoW keeps them as they were")
+	ns.core.db().profile.theme = theme
+	ui.setStyle("original"); runTimers()
+end)
+
+step("Modern styles: picking one builds the open window again in it, on the page it was on", function()
+  local order = {}
+  for key in pairs(ns.ui.styles) do order[#order + 1] = key end
+  table.sort(order)
+  ns.ui.setMode("modern")
+  ns.ui.open("sound")
+  for _, key in ipairs(order) do
+    ns.ui.show("sound")
+    ns.ui.setStyle(key)
+    runTimers()
+    local after = rawget(_G, "SpicyKillStreaksWindow")
+    assert(ns.ui.style() == key, "style not picked: " .. key)
+    assert(after and after.__shown, key .. ": the window isn't open after the switch")
+    assert(ns.ui.current == "sound", key .. ": not back on the page it was on: " .. tostring(ns.ui.current))
+    for _, page in ipairs({ "home", "screen", "bounty", "kudos" }) do ns.ui.show(page) end
+  end
+  ns.ui.setStyle("original")
+  runTimers()
+  assert(ns.core.db().profile.uistyle == nil, "the Original is saved as nil")
+  assert(ns.core.db().profile.style == "dota", "a Modern style leaves Kill sounds alone, got " .. tostring(ns.core.db().profile.style))
+  -- (a style saved where 2.15 betas kept it moves over, and Kill sounds goes back to its default)
+  ns.core.db().profile.style = "arcade"
+  assert(ns.ui.style() == "arcade" and ns.core.db().profile.style == "dota", "the old saved style moves over")
+  ns.ui.setStyle("original"); runTimers()
+  ns.ui.show("home")
+end)
 for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "bounty", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
@@ -793,8 +844,13 @@ step("KOS guild sharing: theirs on our tooltips, ours in answer, on by default",
 end)
 step("the window opens on Home, and the preview follows the page", function()
   local function button(label)
+    -- (in the window that's open: a style switch leaves the old window's hidden buttons behind)
+    local win = rawget(_G, "SpicyKillStreaksWindow")
+    local function inWin(o)
+      while o do if o == win then return true end o = o.__parent end
+    end
     for _, fs in ipairs(FONTSTRINGS) do
-      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick and inWin(fs) then return fs.__parent end
     end
   end
   ns.ui.open()

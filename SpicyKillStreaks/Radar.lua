@@ -29,8 +29,8 @@ local plates = {}             -- nameplate unit -> GUID (on screen now)
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local MODERN = {
-	panel = { 0.07, 0.06, 0.06 }, border = { 0.25, 0.20, 0.18 }, text = { 0.96, 0.93, 0.90 },
-	muted = { 0.63, 0.58, 0.55 }, accent = { 1, 0.36, 0.14 }, gold = { 1, 0.79, 0.32 },
+	panel = { 0.125, 0.10, 0.085 }, border = { 0.29, 0.24, 0.20 }, text = { 0.93, 0.90, 0.87 },
+	muted = { 0.66, 0.61, 0.56 }, accent = { 0.91, 0.33, 0.16 }, gold = { 0.95, 0.76, 0.31 },
 }
 local TOOLTIP_BACKDROP = {
 	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -196,12 +196,13 @@ local function paintBox(f, look)
 		f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
 		if f.emberDepth then f.emberDepth.sheen:Hide() f.emberDepth.top:Hide() end
 	else
-		f:SetBackdrop(FLAT_BACKDROP)
-		f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.93)
-		f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
-		-- (Ember glass: lifted a little, as the settings window's cards)
 		local kit = ns.ui and ns.ui.kit
-		if kit and kit.depth then kit.depth(f) end
+		-- (another Modern style: its own card)
+		if kit and kit.worldCard and not f.styled and kit.worldCard(f) then return end
+		if f.styled then return end
+		f:SetBackdrop(FLAT_BACKDROP)
+		f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.92)
+		f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
 	end
 end
 local function setFont(fs, size, look, heading)
@@ -289,15 +290,12 @@ local function buildAlert(look, parent)
 	f.strip:SetWidth(3)
 	if look == "classic" then f.strip:Hide() end
 	local kit = ns.ui and ns.ui.kit
-	if look ~= "classic" and kit and kit.glow then
-		-- Ember glass: the player's class colour washes in from the strip and glows behind it
+	if look ~= "classic" and kit and kit.glow and not (kit.plain and kit.plain()) then
+		-- (the Modern styles: the player's class colour washes in from the strip)
 		f.wash = f:CreateTexture(nil, "BORDER")
 		f.wash:SetPoint("TOPLEFT", 1, -1)
 		f.wash:SetPoint("BOTTOMLEFT", 1, 1)
 		f.wash:SetWidth(ALERT_W * 0.6)
-		f.aura = kit.glow(f, { 1, 1, 1 }, 0.5, "BACKGROUND", 3)
-		f.aura:SetPoint("CENTER", f, "LEFT", 2, 0)
-		f.aura:SetSize(46, ALERT_H * 1.5)
 	end
 	f.icon = f:CreateTexture(nil, "ARTWORK")
 	f.icon:SetSize(26, 26)
@@ -368,7 +366,7 @@ local function fillAlert(f, e)
 	local kit = ns.ui and ns.ui.kit
 	if f.wash and kit then
 		kit.fade(f.wash, "HORIZONTAL", { r, g, b, 0.18 }, { r, g, b, 0 })
-		f.aura:SetVertexColor(r, g, b, 0.55)
+		if f.aura then f.aura:SetVertexColor(r, g, b, 0.55) end
 	end
 	f.sub:SetText(detail(e) ~= "" and detail(e) or "Enemy player")
 	f.extra = 0

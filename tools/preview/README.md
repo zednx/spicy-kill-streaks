@@ -31,7 +31,7 @@ node tools\preview\shot.js setup:4 out.png --tall
 
 Screens: `page:<id>` (home, sound, announcer, screen, friends, aid, kudos, board, kos, war,
 challenges, records, stats, extras, soundboard, about, news, classic), `setup:1` to `setup:6`,
-`whatsnew`, `recap`, `kudos`, `combo` (a team combo; `combo:end` for its summary, `combo:8` for the top). Screenshots also need Playwright: `npm install playwright` in the
+`whatsnew`, `recap`, `kudos`, `combo` (a team combo; `combo:end` for its summary, `combo:8` for the top). Add `@classic` for the Classic WoW theme, or `@original`, `@sauce`, `@arcade`, `@hud`, `@forged` or `@veil` for a Modern style (`page:home@arcade`), and `~<style>` before it to switch styles after opening, as a click on a Home tile does (`page:sound~arcade@sauce`). Screenshots also need Playwright: `npm install playwright` in the
 repo, then `npx playwright install chromium`.
 
 ## WoW's font
