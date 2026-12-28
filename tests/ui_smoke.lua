@@ -2075,6 +2075,82 @@ step("match summary: honor, honorable kills, deaths, nemesis, favourite target, 
   fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
   IsInInstance, GetPVPSessionStats, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup = unpack(saved)
 end)
+step("battleground awards: from the final scoreboard, on the card and in the guild/party share", function()
+  local sp = ns.core.special
+  local said = {}
+  local saved = { IsInInstance, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup, GetPVPSessionStats }
+  SendChatMessage = function(msg, channel) said[#said + 1] = channel .. ": " .. msg end
+  GetRealZoneText = function() return "Warsong Gulch" end
+  GetPVPSessionStats = function() return 0, 0 end
+  ns.core.db().profile.dobgsummary = true
+  local card = rawget(_G, "SpicyKillStreaksMatchSummary"); if card then card:Hide() end
+  -- 5 v 5: we top our team's damage (not the BG's), the whole BG's killing blows and our team's
+  -- flag captures; healing and honorable kills are tied or beaten
+  local rows = {
+    { name = "Tester", faction = 1, damageDone = 90000, healingDone = 1000, killingBlows = 9, honorableKills = 20,
+      stats = { { pvpStatID = 1, name = "Flag Captures", pvpStatValue = 2 } } },
+    { name = "Ally1", faction = 1, damageDone = 80000, healingDone = 50000, killingBlows = 3, honorableKills = 20,
+      stats = { { pvpStatID = 1, name = "Flag Captures", pvpStatValue = 1 } } },
+    { name = "Ally2", faction = 1, damageDone = 10000, healingDone = 0, killingBlows = 1, honorableKills = 18 },
+    { name = "Foe1", faction = 0, damageDone = 120000, healingDone = 0, killingBlows = 4, honorableKills = 30,
+      stats = { { pvpStatID = 1, name = "Flag Captures", pvpStatValue = 3 } } },
+    { name = "Foe2", faction = 0, damageDone = 5000, healingDone = 60000, killingBlows = 0, honorableKills = 25 },
+    { name = "Foe3", faction = 0, damageDone = 5000, healingDone = 100, killingBlows = 0, honorableKills = 25 },
+  }
+  local function run(list)
+    IsInInstance = function() return true, "pvp" end
+    fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+    GetNumBattlefieldScores = function() return #list end
+    C_PvP.GetScoreInfo = function(i) return list[i] end
+    GetBattlefieldWinner = function() return 1 end
+    IsInGroup = function() return true end
+    local m = sp.match
+    fire("PVP_MATCH_COMPLETE"); runTimers()
+    return m
+  end
+  local m = run(rows)
+  assert(sp.awardsText(m.awards) == "Top damage on the team, Most killing blows in the BG, Most flag captures on the team",
+    sp.awardsText(m.awards))
+  card = rawget(_G, "SpicyKillStreaksMatchSummary")
+  local labels = {}
+  for _, r in ipairs(card.moments.rows) do if r.label.__shown ~= false and r.label.__text then labels[#labels + 1] = r.label.__text .. "=" .. tostring(r.value.__text) end end
+  local all = table.concat(labels, ",")
+  assert(all:find("Top damage=Best on your team", 1, true) and all:find("Most killing blows=Best in the battleground", 1, true), all)
+  card.shareGuild.__scripts.OnClick(card.shareGuild)
+  assert(said[1] and said[1]:find(": 9 killing blows, best kill streak %d+%. Awards: Top damage on the team, Most killing blows in the BG, Most flag captures on the team$"), tostring(said[1]))
+  card.shareParty.__scripts.OnClick(card.shareParty)
+  assert(said[2] and said[2]:find("^PARTY: .*Awards: Top damage on the team"), tostring(said[2]))
+  assert(#said[1] - #"GUILD: " <= 255, "too long for chat")
+  card:Hide()
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  -- the top healer of the whole BG; a hidden damage value on our team means no damage award;
+  -- a tie on killing blows is no award
+  rows[1].healingDone, rows[2].healingDone = 70000, 1000
+  rows[2].damageDone = setmetatable({}, { __secret = true })
+  rows[2].killingBlows = 9
+  local oldSecret = issecretvalue
+  issecretvalue = function(v) return type(v) == "table" and getmetatable(v) and getmetatable(v).__secret or (oldSecret and oldSecret(v)) or false end
+  m = run(rows)
+  issecretvalue = oldSecret
+  assert(sp.awardsText(m.awards) == "Top healer in the BG, Most flag captures on the team", sp.awardsText(m.awards))
+  card = rawget(_G, "SpicyKillStreaksMatchSummary"); card:Hide()
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  -- a team under three: nothing claimed
+  m = run({ rows[1], rows[4], rows[5], rows[6] })
+  assert(#m.awards == 0, sp.awardsText(m.awards))
+  card = rawget(_G, "SpicyKillStreaksMatchSummary"); card:Hide()
+  IsInInstance = function() return false, "none" end
+  fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
+  -- a long line keeps to chat's 255: the awards that don't fit are left off
+  local long = { zone = string.rep("Very Long Battleground Name ", 4), kills = 3, best = 2, honor = 400, caps = 2,
+    awards = { { label = "Top healer", scope = "bg" }, { label = "Top damage", scope = "bg" },
+      { label = "Most killing blows", scope = "team" }, { label = "Most honorable kills", scope = "team" } } }
+  local line = sp.matchLine(long)
+  assert(#line <= 255 and line:find("Awards: Top healer") and line:find("Top damage in the BG") and not line:find("killing blows on"), line)
+  IsInInstance, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup, GetPVPSessionStats = unpack(saved)
+end)
 step("emote buttons: a card after a player kill, the picked emotes, a click emotes at the victim", function()
   local core, eb, kudos = ns.core, ns.emotebar, ns.kudos
   local P = core.db().profile

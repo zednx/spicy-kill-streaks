@@ -4918,6 +4918,7 @@ function SPECIAL.sampleMatch()
 		classes = { Shadowstep = "ROGUE", Grumbletusk = "WARRIOR" }, teams = { [0] = 10, [1] = 10 },
 		heal = { mine = 38120, team = 100316, share = 0.38, rank = 1, of = 10 },
 		saves = 2, lifeline = 12,
+		awards = { { key = "heal", label = "Top healer", scope = "bg" }, { key = "stat", label = "Most flag captures", scope = "team" } },
 		row = { damageDone = 412880, healingDone = 38120,
 			stats = { { name = "Flag Captures", pvpStatValue = 2 }, { name = "Flag Returns", pvpStatValue = 1 } } } }
 end
@@ -4949,6 +4950,141 @@ function SPECIAL.ourScoreKB()
 	return nil
 end
 
+-- Battleground awards: what we did best on the final scoreboard, against everyone in the
+-- battleground or else our own team. Only from readable numbers: one hidden value in the set, a
+-- team under healer.MIN_TEAM, or nothing to our name, and that award isn't claimed. The lead must
+-- be ours alone (a tie isn't an award), except Top healer, which is Healer.lua's TOP HEALER
+-- (healer.isTop, ties and its share of the team's healing included) and also says "in the BG"
+-- when nobody on the other team healed more. Then the scoreboard's objectives (flag captures,
+-- bases assaulted...), each against the same stat on the other rows.
+SPECIAL.AWARD_FIELDS = {
+	{ key = "damage", field = "damageDone", label = "Top damage" },
+	{ key = "kills", field = "killingBlows", label = "Most killing blows" },
+	{ key = "hk", field = "honorableKills", label = "Most honorable kills" },
+}
+SPECIAL.AWARD_MAX = 4     -- awards on the chat line and the card
+SPECIAL.CHAT_MAX = 255    -- SendChatMessage's limit
+
+-- An objective's value on a scoreboard row, by the stat's ID (else its name): readable number or nil.
+-- hidden = true when the row has that stat but its value can't be read.
+function SPECIAL.rowStat(info, id, name)
+	if type(info) ~= "table" or type(info.stats) ~= "table" then return nil end
+	for _, stat in ipairs(info.stats) do
+		if type(stat) == "table" then
+			local same = (usableNumber(id) and usableNumber(stat.pvpStatID) and stat.pvpStatID == id)
+				or (not usableNumber(id) and usableString(name) and usableString(stat.name) and stat.name == name)
+			if same then
+				if usableNumber(stat.pvpStatValue) then return stat.pvpStatValue end
+				return nil, true
+			end
+		end
+	end
+	return nil
+end
+
+-- Our place for one value among some rows: rank (1 + those above us), tied (others level with us),
+-- n (rows counted), or nil when any of them can't be read. get(info) returns the value (nil = none,
+-- counted as 0), and a second true when it's there but hidden.
+function SPECIAL.awardRank(rows, mineRow, mine, get, inSet)
+	local rank, tied, n = 1, 0, 0
+	for _, info in ipairs(rows) do
+		if inSet(info) then
+			local v, hidden = get(info)
+			if hidden or (v ~= nil and not usableNumber(v)) then return nil end
+			v = v or 0
+			n = n + 1
+			if info ~= mineRow then
+				if v > mine then rank = rank + 1 elseif v == mine then tied = tied + 1 end
+			end
+		end
+	end
+	return rank, tied, n
+end
+
+-- The awards from the final scoreboard's rows: a list of { key, label, scope = "bg" | "team" }
+function SPECIAL.matchAwards(match, rows)
+	local awards = {}
+	local mineRow
+	for _, info in ipairs(rows or {}) do
+		if type(info) == "table" and usableString(info.name) and SPECIAL.isMe(info.name) then mineRow = info end
+	end
+	if not mineRow or not usableNumber(mineRow.faction) then return awards end
+	local faction = mineRow.faction
+	local minTeam = SPECIAL.ns.healer and SPECIAL.ns.healer.MIN_TEAM or 3
+	local count = {}
+	for _, info in ipairs(rows) do
+		if type(info) == "table" then
+			-- (a row whose team can't be read could be anyone's: no awards then)
+			if not usableNumber(info.faction) then return awards end
+			count[info.faction] = (count[info.faction] or 0) + 1
+		end
+	end
+	local others = 0
+	for f, c in pairs(count) do if f ~= faction then others = others + c end end
+	local teamOK = (count[faction] or 0) >= minTeam
+	local bgOK = teamOK and others >= minTeam
+	if not teamOK then return awards end
+	local function onTeam(info) return type(info) == "table" and usableNumber(info.faction) and info.faction == faction end
+	local function anyone(info) return type(info) == "table" end
+	-- the best scope where our lead is ours alone (or, allowTie, shared)
+	local function scopeOf(mine, get, allowTie)
+		if not usableNumber(mine) or mine <= 0 then return nil end
+		for _, try in ipairs({ { bgOK and anyone, "bg" }, { onTeam, "team" } }) do
+			if try[1] then
+				local rank, tied = SPECIAL.awardRank(rows, mineRow, mine, get, try[1])
+				if rank == 1 and (allowTie or tied == 0) then return try[2] end
+			end
+		end
+		return nil
+	end
+	local function add(key, label, scope)
+		if scope and #awards < SPECIAL.AWARD_MAX then awards[#awards + 1] = { key = key, label = label, scope = scope } end
+	end
+	-- Top healer: Healer.lua's rule on our team; "in the BG" when nobody healed more
+	local heal = match.heal
+	if heal and SPECIAL.ns.healer and SPECIAL.ns.healer.isTop(heal) then
+		local get = function(info) return info.healingDone end
+		local rank = bgOK and SPECIAL.awardRank(rows, mineRow, heal.mine, get, anyone)
+		add("heal", "Top healer", rank == 1 and "bg" or "team")
+	end
+	for _, a in ipairs(SPECIAL.AWARD_FIELDS) do
+		if a.key == "kills" then
+			-- objectives go between killing blows and honorable kills
+			add(a.key, a.label, scopeOf(mineRow[a.field], function(info) return info[a.field] end))
+			for _, stat in ipairs(type(mineRow.stats) == "table" and mineRow.stats or {}) do
+				if type(stat) == "table" and usableString(stat.name) and usableNumber(stat.pvpStatValue) then
+					local id, name = stat.pvpStatID, stat.name
+					add("stat", "Most " .. name:lower(),
+						scopeOf(stat.pvpStatValue, function(info) return SPECIAL.rowStat(info, id, name) end))
+				end
+			end
+		else
+			add(a.key, a.label, scopeOf(mineRow[a.field], function(info) return info[a.field] end))
+		end
+	end
+	return awards
+end
+
+-- "Top healer in the BG, Most killing blows on the team" (the first n awards)
+function SPECIAL.awardsText(awards, n)
+	local parts = {}
+	for i, a in ipairs(awards or {}) do
+		if i > (n or #awards) then break end
+		parts[#parts + 1] = a.label .. (a.scope == "bg" and " in the BG" or " on the team")
+	end
+	return table.concat(parts, ", ")
+end
+
+-- The line with the awards after it, as many as fit in chat
+function SPECIAL.withAwards(line, match)
+	local awards = match.awards or {}
+	for n = #awards, 1, -1 do
+		local full = line .. ". Awards: " .. SPECIAL.awardsText(awards, n)
+		if #full <= SPECIAL.CHAT_MAX then return full end
+	end
+	return line
+end
+
 -- The chat line, only when shared: "{skull} Warsong Gulch: 5 killing blows, best kill streak 3".
 -- The scoreboard's killing blows when it gives them; a hidden one is tried as it is (the second
 -- result says so, and the card falls back to the line without it if chat refuses it).
@@ -4964,14 +5100,17 @@ function SPECIAL.matchLine(match, withoutKB)
 		.. (honor > 0 and (", +" .. honor .. " honor") or "")
 		.. (caps > 0 and (", " .. caps .. " flag capture" .. (caps == 1 and "" or "s")) or "")
 	local kb = match.scoreKB
-	if withoutKB then return head .. tail end
+	if withoutKB then return SPECIAL.withAwards(head .. tail, match) end
 	if kb == nil then kb = match.kills end
 	if usableNumber(kb) then
-		return head .. kb .. " killing blow" .. (kb == 1 and "" or "s") .. ", " .. tail
+		return SPECIAL.withAwards(head .. kb .. " killing blow" .. (kb == 1 and "" or "s") .. ", " .. tail, match)
 	end
-	local ok, line = pcall(function() return head .. kb .. " killing blows, " .. tail end)
+	-- (a hidden number: its length can't be read, so the awards go only where the rest leaves room
+	-- for any count of killing blows)
+	local room = SPECIAL.withAwards(head .. "999 killing blows, " .. tail, match):sub(#head + #"999 killing blows, " + #tail + 1)
+	local ok, line = pcall(function() return head .. kb .. " killing blows, " .. tail .. room end)
 	if ok then return line, true end
-	return head .. tail
+	return SPECIAL.withAwards(head .. tail, match)
 end
 
 -- Show the card (once a match). fromScoreboard: the match just ended and the scoreboard is still
@@ -4990,6 +5129,10 @@ function SPECIAL.matchEnd(fromScoreboard)
 		end
 		debugPrint("match over:", match.zone, "- addon counted", match.kills, "killing blows; scoreboard:",
 			match.scoreKB, "- best streak", match.best)
+		local okAw, awards = pcall(SPECIAL.matchAwards, match, SPECIAL.ns.healer and SPECIAL.ns.healer.scoreRows() or {})
+		match.awards = okAw and awards or {}
+		if not okAw then debugPrint("awards:", tostring(awards)) end
+		debugPrint("awards:", SPECIAL.awardsText(match.awards) ~= "" and SPECIAL.awardsText(match.awards) or "none")
 		SPECIAL.topUpKills(match)
 		if not db.profile.dobgsummary then return end
 		local ui = SPECIAL.ns.ui

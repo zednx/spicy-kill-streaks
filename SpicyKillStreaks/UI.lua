@@ -7210,6 +7210,12 @@ function ui.matchSummary(match)
 	if heal and ns.healer then
 		moments[#moments + 1] = { healTop and "Top healer" or "Your healing", ns.healer.shareText(heal), healTop and COLORS.gold or nil }
 	end
+	-- the awards (SPECIAL.matchAwards; Top healer has its own line above)
+	for _, a in ipairs(match.awards or {}) do
+		if a.key ~= "heal" and type(a.label) == "string" then
+			moments[#moments + 1] = { a.label, a.scope == "bg" and "Best in the battleground" or "Best on your team", COLORS.gold }
+		end
+	end
 	if (match.saves or 0) > 0 then moments[#moments + 1] = { "Teammates saved", tostring(match.saves), { 0.4, 1, 0.5 } } end
 	if (match.lifeline or 0) >= 5 then moments[#moments + 1] = { "Best lifeline", tostring(match.lifeline), { 0.4, 1, 0.5 } } end
 	if (match.longestLife or 0) >= 60 then moments[#moments + 1] = { "Longest life", clockText(match.longestLife) } end
