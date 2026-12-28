@@ -311,7 +311,7 @@ ns.patchNotes = {
 	{
 		version = "1.13.4", date = "2026-11-25",
 		new = {
-			{ "Kudos", "😂 plays the sender's /laugh instead of their /cheer" },
+			{ "Kudos", "The laughing face plays the sender's /laugh instead of their /cheer" },
 		},
 	},
 	{

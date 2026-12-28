@@ -2851,7 +2851,7 @@ sections[#sections + 1] = { id = "kudos", label = "Kudos", hint = "React to frie
 	c = newCard("Kudos")
 	c:add(ktoggle("give", "Kudos popup for friends' kills and deaths",
 		"Ten emoji to pick from, for kills and deaths alike. A chilli splashes chillies across their screen"), 1)
-	c:add(ktoggle("sound", "Kudos sounds", "Their /cheer (/laugh for 😂, /charge for 🌶️, /cry for 😭, a clap for 👏), and a sound as they stack"), 0.5)
+	c:add(ktoggle("sound", "Kudos sounds"), 0.5)
 	do
 		local list, order = ns.stingers.choices({ { "toasts", "Loot toasts (3 and 5)" } })
 		c:add(dropdown("Stacking sound", list, order, function() return P().kudos.stinger or "toasts" end, function(v)
