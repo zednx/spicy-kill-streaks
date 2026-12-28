@@ -1860,6 +1860,7 @@ function ui.calloutLook()
 end
 function ui.upper(t) return ST.upper(t) end
 ui.styles = ST.STYLES -- (for the smoke test)
+function ui.styleOrder() return ST.ORDER end
 function ui.setStyle(key)
 	if not ST.STYLES[key] or key == ui.style() then return end
 	P().uistyle = key ~= "original" and key or nil
@@ -6129,7 +6130,7 @@ STEPS[9] = {
 	title = "Pick a look",
 	subtitle = "How Spicy Kill Streaks fits into your UI.",
 	primary = "Next",
-	hint = "You can switch any time: Theme, on the Home page, where Modern has five styles to pick from.",
+	hint = "You can switch any time: Theme, on the Home page.",
 	build = function(page)
 		local cards = cardRow(page, 2, 0, 298, 410)
 		-- (a new look builds the setup again in it: ui.applyTheme)
@@ -6137,12 +6138,93 @@ STEPS[9] = {
 	end,
 }
 
--- The steps for each mode (numbers in STEPS)
-local FLOWS = {
-	modern = { 1, 9, 2, 3, 5, 8, 6 },  -- mode, theme, voice, flair, who sees my kills, kudos, ready
-	classic = { 1, 9, 2, 3, 6 },    -- mode, theme, voice, flair, ready
+-- Modern only: the styles, a card each drawn in its own colours, with its name in its heading font, a
+-- line about it and a callout as that style shows it. A click switches at once (ui.setStyle builds the
+-- setup again in it, on this step)
+STEPS[10] = {
+	title = "Pick a style",
+	subtitle = "The Modern theme in your colours. Your callouts on screen match it.",
+	primary = "Next",
+	hint = "You can switch any time: Theme, on the Home page. Callouts match my style (Look) keeps your own font.",
+	build = function(page)
+		local cols, gap, h = 3, 14, 142
+		local w = math.floor((PAGE_W - gap * (cols - 1)) / cols)
+		local cards = {}
+		ST.ink.off = true -- (each card in its own style's colours, whatever the setup is drawn in)
+		for i, key in ipairs(ST.ORDER) do
+			local st = ST.STYLES[key]
+			local c = st.colors
+			local b = CreateFrame("Button", nil, page, "BackdropTemplate")
+			b:SetSize(w, h)
+			b:SetPoint("TOPLEFT", page, "TOPLEFT", ((i - 1) % cols) * (w + gap), -math.floor((i - 1) / cols) * (h + gap))
+			b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 2 })
+			b:SetBackdropColor(c.panel[1], c.panel[2], c.panel[3], st.veil and 0.55 or 1)
+			local top = b:CreateTexture(nil, "ARTWORK")
+			top:SetPoint("TOPLEFT", 2, -2)
+			top:SetPoint("TOPRIGHT", -2, -2)
+			top:SetHeight(4)
+			top:SetColorTexture(c.accent[1], c.accent[2], c.accent[3], 1)
+			b.name = b:CreateFontString(nil, "OVERLAY")
+			local head = st.head:find("\\", 1, true) and st.head or (ST.FONTS .. st.head .. ".ttf")
+			b.name:SetFont(head, math.floor(20 * (st.headScale or 1) + 0.5), st.light and "" or "OUTLINE")
+			local tc = st.light and c.text or c.gold
+			b.name:SetTextColor(tc[1], tc[2], tc[3])
+			b.name:SetPoint("TOPLEFT", 14, -16)
+			b.name:SetJustifyH("LEFT")
+			b.name:SetText(st.caps and ST.upper(st.label) or st.label)
+			b.blurb = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			b.blurb:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -8)
+			b.blurb:SetWidth(w - 28)
+			b.blurb:SetJustifyH("LEFT")
+			b.blurb:SetTextColor(c.muted[1], c.muted[2], c.muted[3])
+			b.blurb:SetText(st.blurb or "")
+			-- a callout as the style shows it (the Original: Bangers, in the fire colours)
+			local co = st.callout
+			b.sample = b:CreateFontString(nil, "OVERLAY")
+			local sfontPath = co and co.font or fontInfo("bangers") or STANDARD_TEXT_FONT
+			pcall(b.sample.SetFont, b.sample, sfontPath, math.floor(20 * (co and co.scale or 1) + 0.5), co and co.flags or "OUTLINE")
+			local hc = co and co.head and (co.head.color or (co.head.ramp and co.head.ramp[4])) or { 1, 0.45, 0.12 }
+			b.sample:SetTextColor(hc[1], hc[2], hc[3])
+			b.sample:SetPoint("BOTTOMLEFT", 14, 12)
+			b.sample:SetText((co and co.upper) and "KILLING SPREE!" or "Killing Spree!")
+			b.check = b:CreateTexture(nil, "OVERLAY")
+			b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+			b.check:SetSize(22, 22)
+			b.check:SetVertexColor(c.accent[1], c.accent[2], c.accent[3])
+			b.check:SetPoint("TOPRIGHT", -8, -10)
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetColorTexture(1, 1, 1, 0.06)
+			b:SetScript("OnClick", function() ui.setStyle(key) if setup and setup.refresh then setup.refresh() end end)
+			b.key = key
+			cards[i] = b
+		end
+		ST.ink.off = false
+		page.styleCards = cards -- (for the smoke test)
+		return function()
+			for _, b in ipairs(cards) do
+				local on = b.key == ui.style()
+				local c = ST.STYLES[b.key].colors
+				local e = on and c.accent or { c.panel[1] + 0.12, c.panel[2] + 0.11, c.panel[3] + 0.12 }
+				b:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+				b.check:SetShown(on)
+			end
+		end
+	end,
 }
-local function flow() return FLOWS[ui.mode()] end
+
+-- The steps for each mode (numbers in STEPS); the style step (10) only with the Modern theme
+local FLOWS = {
+	modern = { 1, 9, 10, 2, 3, 5, 8, 6 },  -- mode, theme, style, voice, flair, who sees my kills, kudos, ready
+	classic = { 1, 9, 10, 2, 3, 6 },    -- mode, theme, style, voice, flair, ready
+}
+local function flow()
+	local steps = FLOWS[ui.mode()]
+	if ui.theme() == "spicy" then return steps end
+	local out = {}
+	for _, id in ipairs(steps) do if id ~= 10 then out[#out + 1] = id end end
+	return out
+end
 
 finish = function(skipped)
 	setup:Hide()

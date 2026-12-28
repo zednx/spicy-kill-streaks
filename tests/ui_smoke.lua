@@ -1123,14 +1123,14 @@ step("Classic and Modern: the setup's first choice, the extras off, one page for
   assert(not P.kudos.give and not P.kos.enabled and not P.war.enabled and not P.aid.enabled and not P.sync.shareguild
     and not P.dogank, "Classic left an extra on")
   assert(P.doheadshot and P.doretribution, "Classic switched a classic callout off")
-  for n = 1, 6 do ns.ui.setupStep(n) end -- (5 steps; 6 stays on the last)
+  for n = 1, 7 do ns.ui.setupStep(n) end -- (5 steps, 6 with the Modern theme; 7 stays on the last)
   ns.ui.open()
   assert(ns.ui.current == "classic", "Classic opens on " .. tostring(ns.ui.current))
   -- back to Modern: the extras come back
   ns.ui.setMode("modern")
   assert(P.kudos.give and P.kos.enabled and P.war.enabled and P.sync.shareguild, "Modern didn't put the extras back")
   assert(ns.ui.current == "home", "Modern shows " .. tostring(ns.ui.current))
-  for n = 1, 7 do ns.ui.setupStep(n) end
+  for n = 1, 8 do ns.ui.setupStep(n) end
   ns.ui.openSetup(); ns.core.finishSetup(true)
 end)
 step("Female, Sexy and Baby play their own sounds for lines they don't have", function()
@@ -1261,9 +1261,9 @@ end)
 step("unreal style section", function() ns.core.db().profile.style = "ut"; ns.ui.show("announcer") end)
 step("flamboyant preview", function() ns.core.db().profile.soundpack = "flamboyant"; ns.ui.show("screen") end)
 step("setup opens", function() SlashCmdList.SPICYKILLSTREAKS("setup"); assert(rawget(_G, "SpicyKillStreaksSetup").__shown) end)
-for n = 1, 7 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
+for n = 1, 8 do step("setup step " .. n, function() ns.ui.setupStep(n) end) end
 step("setup at sharing", function() ns.ui.openSetup(true) end)
-step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my kills sets sharing; done links to the pages", function()
+step("the setup: mode, theme, style, voice, flair, sharing, kudos, done; who sees my kills sets sharing; done links to the pages", function()
   local P = ns.core.db().profile
   local function shown(text)
     for i = #FONTSTRINGS, 1, -1 do if FONTSTRINGS[i].__text == text then return FONTSTRINGS[i] end end
@@ -1277,11 +1277,28 @@ step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my ki
   assert(classicCard and classicCard.__parent.__scripts.OnClick, "no Classic WoW card")
   classicCard.__parent.__scripts.OnClick(classicCard.__parent)
   assert(ns.ui.theme() == "classic", "Classic WoW didn't set the theme")
+  -- (Classic WoW has no styles: no style step)
+  ns.ui.setupStep(3)
+  assert(rawget(_G, "SpicyKillStreaksSetup").title:GetText() ~= "Pick a style", "a style step with Classic WoW")
+  ns.ui.setupStep(2)
   local spicyCard = shown("MODERN")
   spicyCard.__parent.__scripts.OnClick(spicyCard.__parent)
   assert(ns.ui.theme() == "spicy" and P.theme == "spicy", "Modern didn't set the theme back")
-  ns.ui.setupStep(5)
-  assert(shown("Who sees your kills?"), "step 5 isn't Who sees your kills")
+  -- step 3 with Modern: every style, a click switches at once and stays on the step
+  ns.ui.setupStep(3)
+  local styleSetup = rawget(_G, "SpicyKillStreaksSetup")
+  assert(styleSetup.title:GetText() == "Pick a style", "step 3 isn't Pick a style: " .. tostring(styleSetup.title:GetText()))
+  local styleCards = styleSetup.pages[10].styleCards
+  assert(#styleCards == #ns.ui.styleOrder(), "the style step should show every style: " .. #styleCards)
+  local arcade
+  for _, b in ipairs(styleCards) do if b.key == "arcade" then arcade = b end end
+  arcade.__scripts.OnClick(arcade); runTimers()
+  assert(ns.ui.style() == "arcade", "picking Synthwave in the setup didn't switch")
+  local rebuilt = rawget(_G, "SpicyKillStreaksSetup")
+  assert(rebuilt.__shown and rebuilt.title:GetText() == "Pick a style", "the setup didn't stay on the style step")
+  ns.ui.setStyle("original"); runTimers()
+  ns.ui.setupStep(6)
+  assert(shown("Who sees your kills?"), "step 6 isn't Who sees your kills")
   local party = shown("Party")
   assert(party and party.__parent.__scripts.OnClick, "no Party card")
   party.__parent.__scripts.OnClick(party.__parent)
@@ -1306,9 +1323,9 @@ step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my ki
   me.__parent.__scripts.OnClick(me.__parent)
   assert(dungeons.__parent.__hid, "Dungeons should hide with Just me")
   guild.__parent.__scripts.OnClick(guild.__parent)
-  -- step 6: Kudos, on or off, with the real cards as a preview
-  ns.ui.setupStep(6)
-  assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 6 isn't Kudos")
+  -- step 7: Kudos, on or off, with the real cards as a preview
+  ns.ui.setupStep(7)
+  assert(shown("Kudos") and shown("No cards, and no kudos shown"), "step 7 isn't Kudos")
   assert(ns.preview.playing() == "offer", "the Kudos step should start with a friend's kill")
   runTimers()
   assert(ns.preview.playing() == "got", "then the kudos for yours, by itself")
@@ -1320,7 +1337,7 @@ step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my ki
   on.__parent.__scripts.OnClick(on.__parent)
   assert(P.kudos.give and P.kudos.receive, "On didn't switch Kudos on")
   ns.ui.setupStep(9)
-  assert(shown("S T E P   7   O F   7"), "Modern should have 7 steps")
+  assert(shown("S T E P   8   O F   8"), "Modern should have 8 steps")
   local kos = shown("KOS list")
   for i = #FONTSTRINGS, 1, -1 do
     local fs = FONTSTRINGS[i]
