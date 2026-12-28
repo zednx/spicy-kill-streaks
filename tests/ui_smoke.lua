@@ -174,7 +174,11 @@ strlower, strupper, strsub, strmatch, strfind, strlen, strrep, format, gsub = st
 floor, ceil, abs, min, max, sqrt = math.floor, math.ceil, math.abs, math.min, math.max, math.sqrt
 atan2 = math.atan2
 date = os.date; time = os.time
-GetTime = function() return os.clock() end
+-- The game clock: CPU time, plus a minute for every step run so far (STEP_GAP), so that what one
+-- step's messages used of the addon's per-sender budget (12 a sender in 10 seconds) never runs
+-- into the next step's however fast the machine is
+STEP_GAP, stepClock = 60, 0
+GetTime = function() return os.clock() + stepClock end
 GetLocale = function() return "enUS" end
 GetBuildInfo = function() return "1.60.1", "12345", "", 16001 end
 UnitName = function() return "Tester" end
@@ -255,6 +259,7 @@ local function fire(event, ...)
 end
 local failed = false
 local function step(name, fn)
+  stepClock = stepClock + STEP_GAP
   local ok, err = pcall(fn)
   io.write((ok and "ok   " or "FAIL ") .. name .. (ok and "" or (": " .. tostring(err))), "\n")
   if not ok then failed = true end

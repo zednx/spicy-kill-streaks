@@ -4963,7 +4963,6 @@ SPECIAL.AWARD_FIELDS = {
 	{ key = "hk", field = "honorableKills", label = "Most honorable kills" },
 }
 SPECIAL.AWARD_MAX = 4     -- awards on the chat line and the card
-SPECIAL.CHAT_MAX = 255    -- SendChatMessage's limit
 
 -- An objective's value on a scoreboard row, by the stat's ID (else its name): readable number or nil.
 -- hidden = true when the row has that stat but its value can't be read.
@@ -5080,7 +5079,7 @@ function SPECIAL.withAwards(line, match)
 	local awards = match.awards or {}
 	for n = #awards, 1, -1 do
 		local full = line .. ". {star} " .. SPECIAL.awardsText(awards, n)
-		if #full <= SPECIAL.CHAT_MAX then return full end
+		if #full <= (SPECIAL.CHAT_LIMIT or 255) then return full end
 	end
 	return line
 end
