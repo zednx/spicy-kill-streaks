@@ -540,16 +540,69 @@ function ST.band(f, height)
 		fade(band, "VERTICAL", { 0.26, 0.09, 0.30, 1 }, { c[1], c[2], c[3], 1 })
 		local stars = { { 0.08, 0.30 }, { 0.17, 0.72 }, { 0.29, 0.20 }, { 0.36, 0.55 }, { 0.47, 0.18 }, { 0.55, 0.62 },
 			{ 0.66, 0.28 }, { 0.74, 0.70 }, { 0.83, 0.16 }, { 0.92, 0.45 }, { 0.97, 0.78 }, { 0.42, 0.82 } }
+		-- The stars twinkle, and embers drift up off the neon edge and fade: WoW's own animations
+		-- (no code runs each frame), playing only while the window or popup is shown
+		band.anims = {}
+		local function animate(tex, build)
+			if not tex.CreateAnimationGroup then return end
+			local ok, g = pcall(tex.CreateAnimationGroup, tex)
+			if ok and g then build(g) band.anims[#band.anims + 1] = g end
+		end
+		band.stars = {}
 		for n, st in ipairs(stars) do
 			local d = f:CreateTexture(nil, "BORDER", nil, 1)
 			d:SetSize(n % 3 == 0 and 2 or 1, n % 3 == 0 and 2 or 1)
-			d:SetColorTexture(1, 1, 1, n % 2 == 0 and 0.7 or 0.45)
+			d:SetColorTexture(1, 1, 1, n % 2 == 0 and 0.8 or 0.55)
 			d:SetPoint("CENTER", band, "LEFT", 0, 0)
 			d.rel = st
-			band.stars = band.stars or {}
 			band.stars[#band.stars + 1] = d
+			animate(d, function(g)
+				g:SetLooping("BOUNCE")
+				local a = g:CreateAnimation("Alpha")
+				a:SetFromAlpha(1)
+				a:SetToAlpha(0.2)
+				a:SetDuration(1.4 + (n * 0.37) % 1.6)
+				a:SetStartDelay((n * 0.53) % 1.2)
+				a:SetSmoothing("IN_OUT")
+			end)
 		end
-		-- (the stars spread across the band once it has a width)
+		local glowTex = core().MEDIA .. "Heat\\glow"
+		band.embers = {}
+		local EMBERS = 14
+		for n = 1, EMBERS do
+			local e = f:CreateTexture(nil, "BORDER", nil, 4)
+			local size = 4 + (n % 3) * 2
+			e:SetSize(size, size)
+			e:SetTexture(glowTex)
+			e:SetBlendMode("ADD")
+			local col = n % 3 == 0 and COLORS.gold or (n % 2 == 0 and COLORS.hot or COLORS.accent)
+			e:SetVertexColor(col[1], col[2], col[3], 1)
+			e:SetAlpha(0)
+			e.rel = { ((n * 0.618) % 1) * 0.94 + 0.03 }
+			e:SetPoint("CENTER", band, "BOTTOMLEFT", 0, 0)
+			band.embers[n] = e
+			animate(e, function(g)
+				g:SetLooping("REPEAT")
+				local life = 2.6 + (n * 0.41) % 1.8
+				local delay = (n * 0.77) % 3.4
+				local up = g:CreateAnimation("Translation")
+				up:SetOffset(((n % 5) - 2) * 4, height * (0.55 + (n % 4) * 0.08))
+				up:SetDuration(life)
+				up:SetStartDelay(delay)
+				up:SetSmoothing("OUT")
+				local fadeIn = g:CreateAnimation("Alpha")
+				fadeIn:SetFromAlpha(0)
+				fadeIn:SetToAlpha(0.85)
+				fadeIn:SetDuration(life * 0.25)
+				fadeIn:SetStartDelay(delay)
+				local fadeOut = g:CreateAnimation("Alpha")
+				fadeOut:SetFromAlpha(0.85)
+				fadeOut:SetToAlpha(0)
+				fadeOut:SetDuration(life * 0.75)
+				fadeOut:SetStartDelay(delay + life * 0.25)
+			end)
+		end
+		-- (the stars and embers spread across the band once it has a width)
 		local function spread()
 			local w = band:GetWidth() or 0
 			if w <= 0 then return end
@@ -557,9 +610,20 @@ function ST.band(f, height)
 				d:ClearAllPoints()
 				d:SetPoint("CENTER", band, "TOPLEFT", w * d.rel[1], -height * d.rel[2] * 0.8)
 			end
+			for _, e in ipairs(band.embers) do
+				e:ClearAllPoints()
+				e:SetPoint("CENTER", band, "BOTTOMLEFT", w * e.rel[1], 2)
+			end
 		end
 		spread()
 		if C_Timer and C_Timer.After then C_Timer.After(0, spread) end
+		local function play() for _, g in ipairs(band.anims) do g:Play() end end
+		local function stop() for _, g in ipairs(band.anims) do g:Stop() end end
+		if f.HookScript then
+			f:HookScript("OnShow", function() spread() play() end)
+			f:HookScript("OnHide", stop)
+		end
+		if f.IsShown and f:IsShown() then play() end
 		local horizon = f:CreateTexture(nil, "BORDER", nil, 2)
 		horizon:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
 		horizon:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT")
@@ -1187,7 +1251,7 @@ local function layoutCard(frame, card, width, look)
 	local inner = width - pad * 2
 	local y = pad
 	if card.title and not (native and look.pageLabel == card.title) then
-		local x = pad
+		local x, tileAt = pad, nil
 		if look and look.icon and not native and SKIN.card == "original" then
 			local icon = frame:CreateTexture(nil, "ARTWORK")
 			icon:SetSize(15, 15)
@@ -1212,6 +1276,7 @@ local function layoutCard(frame, card, width, look)
 			elseif SKIN.card == "hud" then icon:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
 			else icon:SetVertexColor(look.tint[1], look.tint[2], look.tint[3]) end
 			x = x + 30
+			tileAt = tile
 		end
 		local t
 		if native then
@@ -1230,7 +1295,8 @@ local function layoutCard(frame, card, width, look)
 			t:SetJustifyH("LEFT")
 			t:SetShadowOffset(0, SKIN.light and 0 or -1)
 			if t.SetShadowColor then t:SetShadowColor(0, 0, 0, SKIN.light and 0 or 0.8) end
-			t:SetPoint("TOPLEFT", x, -pad + 7)
+			-- (centred on the icon's tile, whatever the font's own spacing above and below)
+			if tileAt then t:SetPoint("LEFT", tileAt, "RIGHT", 8, 0) else t:SetPoint("TOPLEFT", x, -pad + 7) end
 		end
 		t:SetText(SKIN.caps and not native and ST.upper(card.title) or card.title)
 		if card.note then
@@ -1608,12 +1674,9 @@ function ui.setStyle(key)
 	if not ST.STYLES[key] or key == ui.style() then return end
 	P().style = key ~= "original" and key or nil
 	ST.apply()
+	-- (the window's locals come later in the file: ui.rebuild, by ui.reset, reaches them)
 	C_Timer.After(0, function()
-		if win then
-			local page, shown = current, win:IsShown()
-			ui.reset()
-			if shown then ui.open(page) end
-		end
+		if ui.rebuild then ui.rebuild() end
 		if ui.applyTheme then ui.applyTheme() end
 	end)
 end
@@ -1654,8 +1717,7 @@ function ST.picker()
 		b.name:SetFont(head, math.floor(15 * (st.headScale or 1) + 0.5), st.light and "" or "OUTLINE")
 		local tc = st.light and c.text or c.gold
 		b.name:SetTextColor(tc[1], tc[2], tc[3])
-		b.name:SetPoint("TOPLEFT", 10, -14)
-		b.name:SetPoint("RIGHT", -8, 0)
+		b.name:SetPoint("LEFT", b, "TOPLEFT", 10, -24)
 		b.name:SetJustifyH("LEFT")
 		b.name:SetWordWrap(false)
 		local nm = st.short or st.label
@@ -1683,7 +1745,9 @@ function ST.picker()
 		for _, b in ipairs(tiles) do
 			local on = b.key == ui.style()
 			local c = ST.STYLES[b.key].colors
-			local e = on and c.accent or c.border
+			-- (only the picked one has a bright edge, in its accent; the rest a quiet one, as a
+			-- light border like the label's cream reads as picked)
+			local e = on and c.accent or { c.panel[1] + 0.12, c.panel[2] + 0.11, c.panel[3] + 0.12 }
 			b:SetBackdropBorderColor(e[1], e[2], e[3], 1)
 			b.check:SetShown(on)
 		end
@@ -1697,6 +1761,7 @@ function ST.picker()
 				b:ClearAllPoints()
 				b:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (w + 10), 0)
 				b:SetSize(w, 66)
+				b.name:SetWidth(w - 18)
 			end
 			return 66
 		end,
@@ -5094,6 +5159,19 @@ function ui.reset()
 	useHost(hosts.window)
 	win, current = nil, nil
 	for id in pairs(pages) do pages[id] = nil end
+end
+
+-- Build the window again in the style just picked, on the page it was on, if it was open
+function ui.rebuild()
+	if not win then return end
+	local page, shown = current, win:IsShown()
+	local point = { win:GetPoint() }
+	ui.reset()
+	if shown then
+		ui.open(page)
+		-- (where it was: the new window opens where the old one stood)
+		if point[1] and win then pcall(function() win:ClearAllPoints() win:SetPoint(unpack(point)) end) end
+	end
 end
 
 function ui.open(page)
