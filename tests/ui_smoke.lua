@@ -298,6 +298,31 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
+step("Callouts take the Modern style's look, unless Classic, the Original, or Match my style is off", function()
+	local ui = ns.ui
+	ui.setMode("modern")
+	ui.setStyle("original"); runTimers()
+	assert(ui.calloutLook() == nil, "the Original keeps the callouts as they were")
+	ui.setStyle("arcade"); runTimers()
+	local look = ui.calloutLook()
+	assert(look and look.font, "Synthwave callouts have their own font")
+	-- a callout in game takes it, then goes back with the setting off
+	local core = ns.core.special
+	local h = CreateFrame("Frame"); local fs = h:CreateFontString()
+	local c = core.dressCallout(h, fs, "Killing Spree!", "rank", { 1, 1, 1 }, 36)
+	assert(c and c ~= nil, "the line gets the style's colour")
+	assert(fs:GetText() == "KILLING SPREE!", "Synthwave calls in capitals, got " .. tostring(fs:GetText()))
+	ns.core.db().profile.fx.keepCallouts = true
+	assert(ui.calloutLook() == nil, "Match my style off: callouts as set")
+	assert(core.dressCallout(h, fs, "x", "rank", { 1, 1, 1 }, 36) == nil)
+	ns.core.db().profile.fx.keepCallouts = nil
+	local theme = ns.core.db().profile.theme
+	ns.core.db().profile.theme = "classic"
+	assert(ui.calloutLook() == nil, "Classic WoW keeps them as they were")
+	ns.core.db().profile.theme = theme
+	ui.setStyle("original"); runTimers()
+end)
+
 step("Modern styles: picking one builds the open window again in it, on the page it was on", function()
   local order = {}
   for key in pairs(ns.ui.styles) do order[#order + 1] = key end

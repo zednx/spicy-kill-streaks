@@ -122,6 +122,42 @@ ST.STYLES = {
 	},
 }
 ST.ORDER = { "original", "sauce", "arcade", "hud", "forged", "veil" }
+-- Each style's callouts (SpicyKillStreaks.lua SPECIAL.dressCallout, through ui.calloutLook): the font,
+-- its size (scale), capitals, then the big lines (head: ranks, multikills, ASSIST!, deaths...) and the
+-- rest (line): colour (or ramp: one a level, climbing with the streak), shadow { x, y, r, g, b, a },
+-- what goes behind (deco: glow, shade, rules or strip, in decoColor), a prefix; a death's colour,
+-- the sparkles' colours, quiet: no screen-edge flash. The Original has none: callouts as they were.
+ST.STYLES.sauce.callout = {
+	font = ST.FONTS .. "AlfaSlabOne.ttf", scale = 0.8, flags = "OUTLINE", upper = true,
+	head = { color = { 0.95, 0.89, 0.77 }, shadow = { 3, -3, 0.78, 0.16, 0.12, 1 } },
+	line = { color = { 0.10, 0.07, 0.06 }, flags = "", shadow = { 0, 0, 0, 0, 0, 0 }, deco = "strip", decoColor = { 0.95, 0.89, 0.77 } },
+	death = { 0.80, 0.70, 0.52 }, spark = { { 0.86, 0.20, 0.14 }, { 0.95, 0.89, 0.77 }, { 0.93, 0.70, 0.20 } },
+}
+ST.STYLES.arcade.callout = {
+	font = ST.FONTS .. "Teko.ttf", scale = 1.25, flags = "OUTLINE", upper = true,
+	head = { ramp = { { 1, 0.31, 0.62 }, { 1, 0.36, 0.50 }, { 1, 0.42, 0.32 }, { 1, 0.48, 0.10 }, { 1, 0.58, 0.16 }, { 1, 0.70, 0.26 }, { 1, 0.82, 0.38 } },
+		shadow = { 0, -2, 0.16, 0.04, 0.18, 1 }, deco = "glow", decoColor = { 1, 0.27, 0.62 }, decoAlpha = 0.5 },
+	line = { color = { 1, 1, 1 }, shadow = { 0, -2, 0.16, 0.04, 0.18, 1 }, deco = "glow", decoColor = { 0.32, 0.47, 1 }, decoAlpha = 0.3 },
+	death = { 0.45, 0.55, 1 }, spark = { { 1, 0.31, 0.62 }, { 1, 0.48, 0.10 }, { 1, 0.82, 0.38 }, { 0.32, 0.47, 1 } },
+}
+ST.STYLES.hud.callout = {
+	font = ST.FONTS .. "ShareTechMono.ttf", scale = 0.9, flags = "OUTLINE", upper = true,
+	head = { color = { 1, 0.80, 0.42 }, shadow = { 0, 0, 0, 0, 0, 0 }, deco = "rules", decoColor = { 1, 0.69, 0 }, decoAlpha = 0.9 },
+	line = { color = { 1, 0.69, 0 }, prefix = "> ", shadow = { 1, -1, 0, 0, 0, 1 } },
+	death = { 1, 0.23, 0.19 }, spark = { { 1, 0.69, 0 }, { 1, 0.80, 0.42 } },
+}
+ST.STYLES.forged.callout = {
+	font = ST.FONTS .. "CinzelDecorative.ttf", scale = 0.85, flags = "OUTLINE",
+	head = { color = { 0.91, 0.78, 0.43 }, shadow = { 0, -2, 0, 0, 0, 1 }, deco = "rules", decoColor = { 0.79, 0.64, 0.29 }, decoAlpha = 0.8, ruleH = 1 },
+	line = { color = { 0.95, 0.87, 0.69 }, shadow = { 0, -2, 0, 0, 0, 1 } },
+	death = { 0.75, 0.25, 0.18 }, spark = { { 0.91, 0.78, 0.43 }, { 0.79, 0.64, 0.29 } },
+}
+ST.STYLES.veil.callout = {
+	font = "Fonts\\MORPHEUS.TTF", scale = 0.95, flags = "",
+	head = { color = { 1, 0.84, 0.48 }, shadow = { 1, -2, 0, 0, 0, 1 }, deco = "shade", decoColor = { 0, 0, 0 }, decoAlpha = 0.5 },
+	line = { color = { 0.94, 0.91, 0.85 }, shadow = { 1, -2, 0, 0, 0, 1 } },
+	death = { 0.70, 0.68, 0.75 }, quiet = true, spark = { { 1, 0.84, 0.48 }, { 0.94, 0.91, 0.85 } },
+}
 local SKIN = {}
 -- One of the style's fonts (by its key in STYLES: head, title, label, body), as a path, or nil
 local function sfont(key)
@@ -1719,6 +1755,14 @@ end
 -- The Modern theme's style (profile.style, nil for the Original), and picking one: whatever is open
 -- is built again in it
 function ui.style() return ST.STYLES[P().style] and P().style or "original" end
+-- The callouts' look in the Modern style picked, or nil (Classic WoW, the Original, or "Match my
+-- style" off: the font and fire colours as set); and capitals that keep WoW's colour codes
+function ui.calloutLook()
+	if ui.theme() ~= "spicy" or (P().fx and P().fx.keepCallouts) then return nil end
+	local st = ST.STYLES[ui.style()]
+	return st and st.callout or nil
+end
+function ui.upper(t) return ST.upper(t) end
 ui.styles = ST.STYLES -- (for the smoke test)
 function ui.setStyle(key)
 	if not ST.STYLES[key] or key == ui.style() then return end
@@ -1970,6 +2014,11 @@ local function ptoggle(key, label, desc)
 end
 local function fxtoggle(key, label, desc)
 	return toggle(label, desc, function() return P().fx[key] end, function(v) P().fx[key] = v end)
+end
+-- Callouts in the Modern style's look (on, the default), or as set below whatever the style
+function ST.matchToggle()
+	return toggle("Callouts match my style", "Off: the font below and the fire colours, whatever the style",
+		function() return not P().fx.keepCallouts end, function(v) P().fx.keepCallouts = not v or nil end)
 end
 -- path: { "shareparty" } or { "party", "feed" } inside profile.sync
 local function synctoggle(path, label, desc)
@@ -2573,6 +2622,7 @@ sections[#sections + 1] = { id = "screen", label = "Look", hint = "Text, effects
 	c:add(dropdown("Font", choices, sortedKeys(choices, "bangers"), function() return P().fx.font end,
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
+	if ui.theme() == "spicy" then c:add(ST.matchToggle(), 1) end
 	c:more(fxtoggle("fancytext", "Animated text", "Off: simple red lines, like the original addon"), 1)
 	c:more(fxtoggle("sparkles", "Sparkle burst", "Bigger for new ranks and multikills"), 1)
 	c:more(dropdown("Sparkles", SPARKLES, SPARKLE_ORDER, function() return P().fx.sparklestyle end,
@@ -2659,6 +2709,7 @@ sections[#sections + 1] = { id = "classic", label = "Simple", hint = "The announ
 	c:add(dropdown("Font", choices, sortedKeys(choices, "bangers"), function() return P().fx.font end,
 		function(v) P().fx.font = v end), 0.5)
 	c:add(slider("Text size", 0.5, 2, 0.05, function() return P().fx.scale end, function(v) P().fx.scale = v end, true), 0.5)
+	if ui.theme() == "spicy" then c:add(ST.matchToggle(), 1) end
 	c:add(button("Move the text", function() core().unlock(true) core().chat("Drag the orange box, then press Lock.") end), 0.25)
 	c:add(button("Lock", function() core().unlock(false) end), 0.25)
 	c:add(button("Show in game", function() core().preview("big") end, "primary"), 0.25)

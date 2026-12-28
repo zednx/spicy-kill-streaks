@@ -9,6 +9,7 @@ ns.patchNotes = {
 		summary = "Team combos with your party, and a heat meter that catches fire.",
 		new = {
 			{ "Look", "Six styles for the Modern theme (Theme, on Home): Original, Hot sauce label, Synthwave arcade, War room HUD, Forged in Azeroth and Veil" },
+			{ "Look", "The big callouts on screen match the style you pick. Prefer your own font and colours? Turn off Callouts match my style (Look, Effects)" },
 			{ "Party", "TEAM COMBO: your party's kills a few seconds apart chain into one callout on everyone's screen, with the MVP at the end" },
 			{ "Records", "Your biggest team combo, and a weekly challenge for a TEAM COMBO x4" },
 			{ "Heat", "A chilli gauge that fills with every kill and cools when you stop: five quick kills and you're ON FIRE!" },

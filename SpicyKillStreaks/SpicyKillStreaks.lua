@@ -1207,6 +1207,89 @@ local function setFont(fontString, size)
 	if path then pcall(fontString.SetFont, fontString, path, size, "THICKOUTLINE") end
 end
 
+-- The callouts in the Modern style's own look (UI.lua ui.calloutLook: nil for Classic WoW, the
+-- Original, or with "Match my style" off): its font, colours and shadow, and what goes behind the
+-- line (a glow, rules above and below, a label strip, a soft shade). holder: the frame that scales,
+-- fs its font string. Returns the colour the line ends up in (for its pulse), or nil.
+function SPECIAL.dressCallout(holder, fs, text, kind, color, size)
+	local look = SPECIAL.ns.ui and SPECIAL.ns.ui.calloutLook and SPECIAL.ns.ui.calloutLook()
+	local d = holder.calloutDeco
+	if d then for _, t in pairs(d) do t:Hide() end end
+	if not look then
+		fs:SetShadowOffset(2, -2)
+		fs:SetShadowColor(0, 0, 0, 0.9)
+		return nil
+	end
+	local headline = SPECIAL.HEADLINE[kind] and true or false
+	local part = headline and look.head or look.line
+	local s = size * (look.scale or 1)
+	if look.font then pcall(fs.SetFont, fs, look.font, s, part.flags or look.flags or "OUTLINE") end
+	if part.prefix then text = part.prefix .. text end
+	if look.upper then text = SPECIAL.ns.ui.upper and SPECIAL.ns.ui.upper(text) or text end
+	fs:SetText(text)
+	local c = part.color or color
+	if part.ramp and SPECIAL.LEVEL then
+		-- (the headline climbs through the style's own colours with the streak)
+		local r = part.ramp
+		local i = math.min(#r, math.max(1, SPECIAL.rampAt or 1))
+		c = r[i]
+	end
+	if kind == "death" and look.death then c = look.death end
+	fs:SetTextColor(c[1], c[2], c[3])
+	local sh = part.shadow or look.shadow or { 2, -2, 0, 0, 0, 0.9 }
+	fs:SetShadowOffset(sh[1], sh[2])
+	fs:SetShadowColor(sh[3], sh[4], sh[5], sh[6] or 1)
+	local deco = part.deco
+	if deco then
+		if not d then
+			d = {}
+			d.glow = holder:CreateTexture(nil, "BACKGROUND")
+			d.glow:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Media\\Heat\\glow")
+			d.top = holder:CreateTexture(nil, "ARTWORK")
+			d.bottom = holder:CreateTexture(nil, "ARTWORK")
+			d.strip = holder:CreateTexture(nil, "BORDER")
+			holder.calloutDeco = d
+		end
+		local w = math.max(40, (fs:GetStringWidth() or 200))
+		local col = part.decoColor or c
+		if deco == "glow" or deco == "shade" then
+			d.glow:SetBlendMode(deco == "glow" and "ADD" or "BLEND")
+			d.glow:SetVertexColor(col[1], col[2], col[3], part.decoAlpha or 0.6)
+			d.glow:ClearAllPoints()
+			d.glow:SetPoint("CENTER", fs, "CENTER", 0, 0)
+			d.glow:SetSize(w * 1.5 + 40, s * 2.6)
+			d.glow:Show()
+		elseif deco == "rules" then
+			for i, t in ipairs({ d.top, d.bottom }) do
+				t:SetColorTexture(col[1], col[2], col[3], part.decoAlpha or 0.9)
+				t:ClearAllPoints()
+				t:SetSize(w + 40, part.ruleH or 2)
+				t:SetPoint(i == 1 and "BOTTOM" or "TOP", fs, i == 1 and "TOP" or "BOTTOM", 0, i == 1 and 6 or -6)
+				t:Show()
+			end
+		elseif deco == "strip" then
+			d.strip:SetColorTexture(col[1], col[2], col[3], 1)
+			d.strip:ClearAllPoints()
+			d.strip:SetSize(w + 22, s + 10)
+			d.strip:SetPoint("CENTER", fs, "CENTER", 0, 0)
+			d.strip:Show()
+		end
+	end
+	return c
+end
+-- Sparkles in the style's colours, and no screen-edge flash in a style that keeps the world in view
+function SPECIAL.sparkColor(color)
+	local look = SPECIAL.ns.ui and SPECIAL.ns.ui.calloutLook and SPECIAL.ns.ui.calloutLook()
+	if look and look.spark then return look.spark[math.random(#look.spark)] end
+	return color
+end
+function SPECIAL.quietFlash()
+	local look = SPECIAL.ns.ui and SPECIAL.ns.ui.calloutLook and SPECIAL.ns.ui.calloutLook()
+	return look and look.quiet or false
+end
+-- (the big lines: they get the style's headline look; the rest its line look)
+SPECIAL.HEADLINE = { rank = true, multi = true, done = true, assist = true, death = true }
+
 local function acquireTextHolder()
 	local holder = table.remove(textPool)
 	if not holder then
@@ -1236,6 +1319,8 @@ local function fancyText(text, kind, level)
 	setFont(holder.text, size)
 	holder.text:SetText(text)
 	holder.text:SetTextColor(color[1], color[2], color[3])
+	SPECIAL.rampAt = (kind == "multi" and 7) or (type(level) == "number" and level) or 1
+	color = SPECIAL.dressCallout(holder, holder.text, text, kind, color, size) or color
 
 	-- New lines appear at the anchor and push the ones already showing up
 	for _, other in ipairs(liveTexts) do other.lift = other.lift + size + LINE_GAP end
@@ -1337,6 +1422,7 @@ end
 -- splash: a fountain of big chillies thrown up from below the middle (a chilli kudos), whatever the
 -- sparkle style
 local function sparkleBurst(color, amount, withFlare, splash)
+	color = SPECIAL.sparkColor and SPECIAL.sparkColor(color) or color
 	local scale = fxConfig().scale
 	local count = math.min(math.floor(amount + 0.5), 120)
 	if count < 1 then return end
@@ -1456,6 +1542,7 @@ flashTexture:SetDesaturated(true)
 local flashEffect
 
 local function screenFlash(color)
+	if SPECIAL.quietFlash and SPECIAL.quietFlash() then return end -- (a style that keeps the world in view)
 	flashTexture:SetVertexColor(color[1], color[2], color[3])
 	if flashEffect then
 		flashEffect.t = 0 -- already flashing: start over
