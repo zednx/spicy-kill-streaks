@@ -2117,9 +2117,9 @@ step("battleground awards: from the final scoreboard, on the card and in the gui
   local all = table.concat(labels, ",")
   assert(all:find("Top damage=Best on your team", 1, true) and all:find("Most killing blows=Best in the battleground", 1, true), all)
   card.shareGuild.__scripts.OnClick(card.shareGuild)
-  assert(said[1] and said[1]:find(": 9 killing blows, best kill streak %d+%. Awards: Top damage on the team, Most killing blows in the BG, Most flag captures on the team$"), tostring(said[1]))
+  assert(said[1] and said[1]:find(": 9 killing blows, best kill streak %d+%. {star} Top damage on the team, Most killing blows in the BG, Most flag captures on the team$"), tostring(said[1]))
   card.shareParty.__scripts.OnClick(card.shareParty)
-  assert(said[2] and said[2]:find("^PARTY: .*Awards: Top damage on the team"), tostring(said[2]))
+  assert(said[2] and said[2]:find("^PARTY: .*{star} Top damage on the team"), tostring(said[2]))
   assert(#said[1] - #"GUILD: " <= 255, "too long for chat")
   card:Hide()
   IsInInstance = function() return false, "none" end
@@ -2148,7 +2148,7 @@ step("battleground awards: from the final scoreboard, on the card and in the gui
     awards = { { label = "Top healer", scope = "bg" }, { label = "Top damage", scope = "bg" },
       { label = "Most killing blows", scope = "team" }, { label = "Most honorable kills", scope = "team" } } }
   local line = sp.matchLine(long)
-  assert(#line <= 255 and line:find("Awards: Top healer") and line:find("Top damage in the BG") and not line:find("killing blows on"), line)
+  assert(#line <= 255 and line:find("%. {star} Top healer") and line:find("Top damage in the BG") and not line:find("killing blows on"), line)
   IsInInstance, GetNumBattlefieldScores, C_PvP.GetScoreInfo, GetBattlefieldWinner, IsInGroup, GetPVPSessionStats = unpack(saved)
 end)
 step("emote buttons: a card after a player kill, the picked emotes, a click emotes at the victim", function()

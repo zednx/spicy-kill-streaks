@@ -5075,11 +5075,11 @@ function SPECIAL.awardsText(awards, n)
 	return table.concat(parts, ", ")
 end
 
--- The line with the awards after it, as many as fit in chat
+-- The line with the awards after it, behind a star raid marker, as many as fit in chat
 function SPECIAL.withAwards(line, match)
 	local awards = match.awards or {}
 	for n = #awards, 1, -1 do
-		local full = line .. ". Awards: " .. SPECIAL.awardsText(awards, n)
+		local full = line .. ". {star} " .. SPECIAL.awardsText(awards, n)
 		if #full <= SPECIAL.CHAT_MAX then return full end
 	end
 	return line
