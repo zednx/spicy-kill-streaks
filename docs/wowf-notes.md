@@ -122,8 +122,11 @@ When unsure, add a `/<addon> debug` log line and ask the user to try it in game.
   - **Classic WoW** (the default for new players): `UI-DialogBox-Background-Dark` + `UI-DialogBox-Border` (edge 32, insets 11) for windows; `UI-Tooltip-Background` + `UI-Tooltip-Border` (edge 16) for cards. Gold Friz headings `{1, 0.82, 0}` with a shadow, grey edges `{0.6, 0.6, 0.6}`, Blizzard button templates.
   - **Modern** (saved as `"spicy"`): flat 1 px `WHITE8X8` edges, **Bangers** headings.
   - When changing a default, never change an existing user's saved choice: migrate them once to keep what they had.
-- **Modern palette** (SKS `UI.lua` `COLORS`, SSQ `Theme.lua` `spicy`):
+- **Modern palette** (SSQ `Theme.lua` `spicy`, and SKS before 2.14):
   `bg {0.086,0.071,0.059}`, `panel {0.125,0.10,0.085}`, `field {0.07,0.06,0.05}`, `border {0.29,0.24,0.20}`, `accent {0.91,0.33,0.16}` (chilli orange), `gold {0.95,0.76,0.31}`, `text {0.93,0.90,0.87}`, `muted {0.66,0.61,0.56}`, `on {0.35,1,0.48}`.
+- **Ember glass** (SKS 2.14's Modern look, `UI.lua` `COLORS` and `ui.kit`): a deeper dark (`bg {0.052,0.044,0.044}`, `panel {0.098,0.082,0.078}`, `field {0.038,0.032,0.032}`), a brighter `accent {1,0.36,0.14}`, plus `hot {1,0.20,0.42}` and `violet {0.58,0.30,0.98}` for gradients.
+  - Built from `SetGradient` with alpha (`kit.fade`), the heat gauge's soft round `Media/Heat/glow.tga` added on top (`kit.glow`, `SetBlendMode("ADD")`), fading 1 px lines (`kit.hairline`), and a sheen plus a 1 px top highlight on every painted frame (`kit.depth`; inset for fields). No new texture files, so it only needs a `/reload`.
+  - Headers: `emberBand` (ember red to violet, an orange-pink-violet edge with light spilling under it). Card titles in Bebas Neue. Glows sit on `BACKGROUND` sublevels below the frame's own art; keep them inside the frame where they'd look odd spilling out.
 - **Branding:** the chilli icon (`Media/Chilli.tga`, also the `.toc` `IconTexture`); the logo tile from `tools/make_art.py`.
 - **Building blocks:**
   - A settings window with a grouped left menu, a tint and a 64×64 white line icon per page (`tools/make_icons.js`). Every page is also in Options > AddOns, drawn by the same builders.

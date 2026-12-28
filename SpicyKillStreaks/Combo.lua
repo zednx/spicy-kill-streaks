@@ -44,6 +44,7 @@ combo.BAR_W, combo.BAR_H = 260, 6
 combo.FONT_FALLBACK = "Fonts\\FRIZQT__.TTF"
 combo.CHILLI = "Interface\\AddOns\\SpicyKillStreaks\\Media\\Chilli"
 combo.WHITE = "Interface\\Buttons\\WHITE8X8"
+combo.GLOW = "Interface\\AddOns\\SpicyKillStreaks\\Media\\Heat\\glow"
 
 -- The callout climbs: hotter colours and a new line under it as the chain grows (8 and up: the last)
 combo.TIERS = {
@@ -498,6 +499,27 @@ function combo.draw(chain, final)
 	f.bar:SetVertexColor(c[1], c[2], c[3], 1)
 	f.barBg:SetShown(not final)
 	f.bar:SetShown(not final)
+	-- Modern (Ember glass): the tier's colour glows behind the title, and the bar gets a shine
+	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy"
+	if modern and not f.aura then
+		f.aura = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+		f.aura:SetTexture(combo.GLOW)
+		f.aura:SetBlendMode("ADD")
+		f.shine = f:CreateTexture(nil, "ARTWORK", nil, 2)
+		f.shine:SetTexture(combo.WHITE)
+		f.shine:SetPoint("TOPLEFT", f.bar, "TOPLEFT")
+		f.shine:SetPoint("TOPRIGHT", f.bar, "TOPRIGHT")
+		f.shine:SetHeight(math.max(1, math.floor(combo.BAR_H / 2)))
+		f.shine:SetVertexColor(1, 1, 1, 0.35)
+	end
+	if f.aura then
+		f.aura:SetShown(modern and true or false)
+		f.shine:SetShown(modern and not final and true or false)
+		f.aura:ClearAllPoints()
+		f.aura:SetPoint("CENTER", f.holder, "CENTER", 0, -4)
+		f.aura:SetSize(final and 380 or 440, final and 120 or 140)
+		f.aura:SetVertexColor(c[1], c[2], c[3], final and 0.35 or 0.45)
+	end
 	setFont(f.mvp, 15, "OUTLINE")
 	f.mvp:ClearAllPoints()
 	f.mvp:SetPoint("TOP", f.names, "BOTTOM", 0, -6)
