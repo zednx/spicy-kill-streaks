@@ -291,14 +291,11 @@ local function buildAlert(look, parent)
 	if look == "classic" then f.strip:Hide() end
 	local kit = ns.ui and ns.ui.kit
 	if look ~= "classic" and kit and kit.glow and not (kit.plain and kit.plain()) then
-		-- (the Modern styles: the player's class colour washes in from the strip and glows behind it)
+		-- (the Modern styles: the player's class colour washes in from the strip)
 		f.wash = f:CreateTexture(nil, "BORDER")
 		f.wash:SetPoint("TOPLEFT", 1, -1)
 		f.wash:SetPoint("BOTTOMLEFT", 1, 1)
 		f.wash:SetWidth(ALERT_W * 0.6)
-		f.aura = kit.glow(f, { 1, 1, 1 }, 0.5, "BACKGROUND", 3)
-		f.aura:SetPoint("CENTER", f, "LEFT", 2, 0)
-		f.aura:SetSize(46, ALERT_H * 1.5)
 	end
 	f.icon = f:CreateTexture(nil, "ARTWORK")
 	f.icon:SetSize(26, 26)
@@ -369,7 +366,7 @@ local function fillAlert(f, e)
 	local kit = ns.ui and ns.ui.kit
 	if f.wash and kit then
 		kit.fade(f.wash, "HORIZONTAL", { r, g, b, 0.18 }, { r, g, b, 0 })
-		f.aura:SetVertexColor(r, g, b, 0.55)
+		if f.aura then f.aura:SetVertexColor(r, g, b, 0.55) end
 	end
 	f.sub:SetText(detail(e) ~= "" and detail(e) or "Enemy player")
 	f.extra = 0

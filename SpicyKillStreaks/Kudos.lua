@@ -376,9 +376,6 @@ local function buildCard(parent, w, height, tone, classic)
 	local k = kit()
 	if k and k.worldCard and k.worldCard(row) then
 		-- (another Modern style: its own card, the stripe in the tone's colour)
-		row.aura = k.glow(row, { 1, 1, 1 }, 0.55, "BACKGROUND", 3)
-		row.aura:SetPoint("CENTER", row, "LEFT", 2, 0)
-		row.aura:SetSize(46, math.max(40, height * 1.4))
 	else
 		-- a soft lighter band at the top, for a little depth
 		local sheen = row:CreateTexture(nil, "BACKGROUND", nil, 1)
