@@ -18,6 +18,7 @@ A rewrite of **dG KillShot** for WoW Forever, which does not give addons the com
   - **Big Game Hunter**: kill a player 10+ levels above you for a callout of its own
   - **Ganks**: kill a grey-level player (worth no honor) and get shamed instead of a callout (it doesn't count towards your streak); die to one 10+ levels above you and hear "You got ganked"
 - **Classic or Modern**: pick in the setup. Classic is just the announcer and your kill streaks (voices and combat text), all on one page; Modern adds everything below.
+- **Six looks for the Modern theme** (Theme, on Home): Original, Hot sauce label, Synthwave arcade, War room HUD, Forged in Azeroth and Veil (a see-through window for immersion). The callouts on screen match the style, or keep your own font with *Callouts match my style* off.
 - **Voice packs**: Male, Female, Sexy, Baby, **Flamboyant** (with rainbow callouts), **Zealot** (holy-warrior taunts as callouts), **Movie Trailer** (a movie-trailer narrator who slowly loses it), **Documentary** (a wildlife narrator who enjoys the hunt far too much) and **Inquisitor** (a zealous inquisitor who enjoys the purge far too much). Pick a separate voice for *Humiliation*, or add your own sound files.
 - **Only your killing blows count**, not kills your group finishes.
 - **Effects** (all optional): combat text that punches in and floats up, in a dozen fonts (or any SharedMedia font), sparkle bursts (stars, chillies or confetti), and a screen-edge flash for big moments. Drag them anywhere.
@@ -34,7 +35,7 @@ A rewrite of **dG KillShot** for WoW Forever, which does not give addons the com
 - **KOS list**: players who keep killing you, with nemeses ("IS NOW YOUR NEMESIS!"), payback callouts (**GRUDGE SETTLED!**, **NEMESIS SLAIN!**) and sighting alerts when one is nearby. `/sks kos <name>` adds anyone.
 - **Share with friends** (opt-in): your friends list and Battle.net friends on your realm and faction, with a per-friend list (share with them, show their kills) and a mute list.
 - **Request help** (world PvP): when a player kills you, one click asks your party and guild for help, with who killed you and where. Friends get a card with **On my way** and a waypoint, and killing your killer earns them an **AVENGED!**
-- **Battleground summary**: at the end of a match, your killing blows and best kill streak, with buttons to share it in battleground or guild chat (or not).
+- **Battleground summary**: at the end of a match, your killing blows, best kill streak and your awards (Top healer, Top damage, Most killing blows and more), with buttons to share it in battleground or guild chat (or not).
 - **Duels**: wins count, losses and fleeing get a *Humiliation*.
 - **Stats**: longest streaks, top prey, top predators and a recent log.
 - **Debug log** window you can copy from, for bug reports.

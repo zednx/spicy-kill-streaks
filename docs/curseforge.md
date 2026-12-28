@@ -63,6 +63,8 @@ Pick how you want to play in the quick setup, and switch any time.
 ### The look
 * Animated callouts that punch in, in a dozen fonts, with sparkle bursts and a screen-edge flash. Pick how much, from plain red text to everything.
 * Drag it anywhere and choose the size.
+* **Six looks for the Modern theme**: Original, Hot sauce label, Synthwave arcade, War room HUD, Forged in Azeroth and Veil, a see-through window that keeps the game in view. The callouts on screen match the style you pick.
+* **Heat meter**: a chilli gauge that fills with every kill and cools when you stop. Five quick kills and you're **ON FIRE!** Friends see your heat on your tooltip.
 
 ### With friends
 * **Share your kills** with your party, guild and friends who run the addon, and see theirs.
@@ -75,6 +77,7 @@ Pick how you want to play in the quick setup, and switch any time.
 * **Bounties**: put a price on an enemy player's head. Guildmates see WANTED on their tooltip and the radar; the killing blow gets BOUNTY CLAIMED!, with the poster stamped and a shower of coins. Paid by mail, honour system.
 * **KOS list**: players who keep killing you, nemeses, and payback when you get them back. Plus a Do not kill list for your friends.
 * **At War**: guild officers declare war on another guild, and every kill on them counts.
+* **Battleground summary**: your killing blows, best streak and awards (Top healer, Top damage, Most killing blows and more), ready to share with your team or guild.
 
 ### Bragging rights
 * **Daily and weekly challenges**, the same for your whole guild.
@@ -98,6 +101,9 @@ Pick how you want to play in the quick setup, and switch any time.
 | `/sks who` | See who in your group and guild runs it |
 | `/sks kos <name>` | Add a player to your KOS list |
 | `/sks bounty <gold> [why]` | Put a bounty on the enemy you've targeted (`/sks bounties`: the page) |
+| `/sks heat` | Your heat, and who's hot among your friends |
+| `/sks combo` | A sample team combo on screen |
+| `/sks new` | What's new in 3.0 |
 | `/sks news` | What changed in each version |
 | `/sks minimap` | Show or hide the minimap button |
 | `/sks debug` | Open the debug log (handy for bug reports) |
