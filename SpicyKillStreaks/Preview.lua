@@ -686,15 +686,17 @@ function preview.replay()
 	if current then preview.play(current.what, current.fx) end
 end
 
--- Set the callout's font again (a font used for the first time can take a moment to load)
+-- Set the callout's font again (a font used for the first time can take a moment to load): the
+-- font each line already has, so a Modern style's callout font (or Plain's standard font) stays,
+-- rather than the font picked under Effects
 function preview.refont()
 	if not box then return end
 	for _, fs in ipairs({ callText, subText }) do
 		local text = fs:GetText()
-		local _, size, flags = fs:GetFont()
+		local path, size, flags = fs:GetFont()
 		if text and text ~= "" and size then
 			fs:SetText("")
-			pcall(fs.SetFont, fs, fontPath(), size, flags)
+			pcall(fs.SetFont, fs, path or fontPath(), size, flags)
 			fs:SetText(text)
 		end
 	end

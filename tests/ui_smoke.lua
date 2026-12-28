@@ -124,7 +124,7 @@ local function stub(name)
     if k == "GetFrameLevel" then return function() return 1 end end
     if k == "GetStringWidth" or k == "GetStringHeight" or k == "GetTextWidth" then return function() return 10 end end
     if k == "IsMouseOver" then return function() return false end end
-    if k == "GetFont" then return function() return "Fonts\\FRIZQT__.TTF", 12, "" end end
+    if k == "GetFont" then return function(self) return self.__font or "Fonts\\FRIZQT__.TTF", self.__fontSize or 12, self.__flags or "" end end
     if k == "GetObjectType" then return function() return "Frame" end end
     if k == "GetName" then return function(self) return self.__gname end end
     if k == "GetParent" then return function(self) return self.__parent or UIParent end end
@@ -325,6 +325,15 @@ step("Callouts take the Modern style's look, unless Classic, the Original, or Ma
 	ns.core.db().profile.theme = "classic"
 	assert(ui.calloutLook() == nil, "Classic WoW keeps them as they were")
 	ns.core.db().profile.theme = theme
+	-- the live preview keeps the style's font when it sets the font again after a change
+	-- (it used to switch to the font picked under Effects halfway through)
+	ui.open(); ui.show("screen", true)
+	local call
+	ns.preview.callout("Killing Spree!", { kind = "rank", still = true })
+	for _, f in ipairs(FONTSTRINGS) do if f ~= fs and f.__text == "KILLING SPREE!" and f.__font == look.font then call = f end end
+	assert(call, "the preview's callout isn't in Synthwave's font")
+	ns.preview.refont()
+	assert(call:GetFont() == look.font, "the preview's callout lost the style's font: " .. tostring(call:GetFont()))
 	ui.setStyle("original"); runTimers()
 end)
 
