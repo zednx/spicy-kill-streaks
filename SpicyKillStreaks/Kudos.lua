@@ -1,6 +1,6 @@
 -- Spicy Kill Streaks: Kudos. When a party or guild member running the addon gets a kill or dies,
--- a small popup offers a reaction: one of ten emoji (laughing, chilli, thumbs up, thumbs down, praying
--- hands, crying, clapping, skull, heart, party popper), the same for kills and deaths. A chilli gets a
+-- a small popup offers a reaction: one of ten emoji (laughing, thumbs up, thumbs down, clapping, praying
+-- hands, crying, skull, heart, party popper, chilli), the same for kills and deaths. A chilli gets a
 -- bigger moment on the receiver's screen: chillies splash out (celebrate("chilli")).
 -- The reaction travels as a hidden addon message on the channel the kill came
 -- from, addressed to that player's GUID, so only they show it (on their own kudos popup).
@@ -74,7 +74,8 @@ local REACTIONS = {
 	heart = { chat = "<3" },
 	party = { chat = "GG!" },           -- party popper
 }
-local ORDER = { "laugh", "chilli", "thumbsup", "thumbsdown", "clap", "pray", "cry", "skull", "heart", "party" }
+-- (two rows of five: the chilli last, bottom right)
+local ORDER = { "laugh", "thumbsup", "thumbsdown", "clap", "pray", "cry", "skull", "heart", "party", "chilli" }
 -- Text reactions from 1.1.x and 1.2.x, still shown when an older version sends one
 local LEGACY = { zug = "Zug zug!", hell = "Hell yeah!", thumbs = "Thumbs up!", rip = "RIP", f = "F" }
 local FACTION_TEXT = { H = "For the Horde!", A = "For the Alliance!" }

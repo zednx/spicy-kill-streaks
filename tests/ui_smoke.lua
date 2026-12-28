@@ -1406,7 +1406,7 @@ step("kudos: offer, send, chat post, receive", function()
   fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "D", "1.0.1", "Orcbro", "0", "60", "60", "-", bob }, "\t"), "GUILD", "Bob-Realm")
   local drow = kudos.rows[#kudos.rows]
   assert(#drow.buttons == 10 and drow.label:GetText():find("killed by Orcbro"), drow.label:GetText())
-  drow.buttons[8].__scripts.OnClick(drow.buttons[8])
+  drow.buttons[7].__scripts.OnClick(drow.buttons[7])
   assert(addon[2]:find("\tskull\tD\t"), addon[2])
   assert(#said == 1, "chat cooldown ignored")
   -- getting kudos: only for something we just did, once per player, only when meant for us
@@ -1444,9 +1444,9 @@ step("kudos: offer, send, chat post, receive", function()
   fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "1.13.3", "Player-1-0001", "laugh", "K", "H", "Orc", "2", "Player-1-0005" }, "\t"), "GUILD", "Eve-Realm")
   PlaySoundFile = oldPSF
   assert(played[1] == 541230, "expected an orc male laugh, got " .. tostring(played[1]))
-  -- the chilli: the second chip (in the grinning face's place, which still shows when an older version
+  -- the chilli: the last chip, bottom right (in the grinning face's place, which still shows when an older version
   -- sends one), and a chilli kudos splashes big chillies across the screen with a flare
-  assert(kudos.ORDER[2] == "chilli" and kudos.reactionText("smile"), "the chilli should take the grinning face's chip")
+  assert(kudos.ORDER[10] == "chilli" and kudos.ORDER[5] == "pray" and kudos.reactionText("smile"), "the chilli should take the grinning face's chip")
   local savedFx = { P.doscreen, P.fx.sparkles, P.fx.scale }
   P.doscreen, P.fx.sparkles, P.fx.scale = true, true, 1
   local function chillies()
