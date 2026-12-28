@@ -81,6 +81,11 @@ function PREVIEW.run(env)
 	local ui = ns.ui
 	-- "@classic" after any screen: the Classic WoW theme (Kudos and help cards in WoW's tooltip look)
 	local shown = screen
+	-- "+new" anywhere: as for a player who updated from before 3.0, the menu's NEW tags showing
+	if shown:find("+new", 1, true) then
+		shown = shown:gsub("%+new", "")
+		ns.core.db().global.newTags, ns.core.db().global.newSeen = "3.0.0", nil
+	end
 	if shown:find("@classic", 1, true) then
 		shown = shown:gsub("@classic", "")
 		ns.core.db().profile.theme = "classic"
@@ -149,8 +154,10 @@ function PREVIEW.run(env)
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
 			PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070dd" } }
 		ns.core.db().profile.radar.enabled = false -- (as for a player updating: not on yet)
-		local f = ui.openWhatsNew()
-		if name ~= "emotes" then f.showPage("radar") end
+		-- (whatsnew:v3 is 3.0's page, as /sks new opens it; whatsnew:v3chain as after an update from before 2.11)
+		local f = ui.openWhatsNew(false, false, name == "v3chain")
+		if name ~= "emotes" and name ~= "v3" and name ~= "v3chain" then f.showPage(name == "emotes" and "emotes" or "radar") end
+		if name == "emotes" then f.showPage("emotes") end
 		local tick = f.radarStage and f.radarStage:GetScript("OnUpdate")
 		if tick then
 			tick(f.radarStage, 0.1)

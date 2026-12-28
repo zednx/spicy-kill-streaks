@@ -5,8 +5,8 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
-		version = "2.15.0", date = "2026-12-28",
-		summary = "Team combos with your party, and a heat meter that catches fire.",
+		version = "3.0.0", date = "2026-12-28",
+		summary = "The biggest update yet: a heat meter, team combos, guild bounties and new looks.",
 		new = {
 			{ "Look", "Six styles for the Modern theme (Theme, on Home): Original, Hot sauce label, Synthwave arcade, War room HUD, Forged in Azeroth and Veil" },
 			{ "Look", "The big callouts on screen match the style you pick. Prefer your own font and colours? Turn off Callouts match my style (Look, Effects)" },
@@ -19,6 +19,8 @@ ns.patchNotes = {
 			{ "Bounties", "BOUNTY CLAIMED! for the killing blow: the poster stamped, a shower of coins and a ka-ching" },
 			{ "Bounties", "What you owe and are owed, and a Pay bounty button at the mailbox that fills the mail in" },
 			{ "Bounties", "The bounty board: open bounties, claimed ones with who's paid, and a Top hunters leaderboard" },
+			{ "Menu", "NEW beside the new pages (Heat, Sharing, Bounties) until you open them" },
+			{ "What's new", "A 3.0 page: the heat gauge running and a card for each new feature" },
 		},
 	},
 	{
