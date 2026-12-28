@@ -427,6 +427,38 @@ step("enemy radar page: nameplates only in combat, or not far: a card offers to 
   GetCVar, SetCVar, GetCVarBool = savedGet, savedSet, savedBool
   ns.ui.show("home", true)
 end)
+step("NEW tags: on the new pages for players updating from before 3.0, until opened; none for a new install or from 3.2", function()
+  local g = ns.core.db().global
+  local savedTags, savedSeen = g.newTags, g.newSeen
+  ns.ui.open()
+  g.newTags, g.newSeen = "3.0.0", nil
+  ns.ui.show("home", true)
+  local heat, bounty, sharing = ns.ui.newTag("heat"), ns.ui.newTag("bounty"), ns.ui.newTag("friends")
+  assert(heat and heat.__shown, "no NEW tag on Heat")
+  assert(bounty.__shown and sharing.__shown, "no NEW tag on Bounties or Sharing")
+  assert(not ns.ui.newTag("records"), "a NEW tag on an old page")
+  local themeTag = false
+  for _, fs in ipairs(FONTSTRINGS) do
+    if fs.__text == "NEW" and fs.__parent and fs.__parent ~= heat and fs.__parent ~= bounty and fs.__parent ~= sharing then themeTag = true end
+  end
+  assert(themeTag, "no NEW on the Theme card")
+  ns.ui.show("heat", true)
+  assert(not heat.__shown and g.newSeen.heat, "Heat's tag didn't go once it was opened")
+  assert(bounty.__shown, "opening Heat took Bounties' tag off")
+  -- a new install: none
+  g.newTags, g.newSeen = nil, nil
+  ns.ui.show("home", true)
+  assert(not bounty.__shown and not sharing.__shown, "NEW tags for a new install")
+  -- from 3.2: none
+  g.newTags = "3.0.0"
+  local version = ns.core.VERSION
+  ns.core.VERSION = "3.2.0"
+  ns.ui.show("home", true)
+  assert(not bounty.__shown, "NEW tags still showing at 3.2")
+  ns.core.VERSION = version
+  g.newTags, g.newSeen = savedTags, savedSeen
+  ns.ui.show("home", true)
+end)
 step("patch notes: newest open, a click opens another, /sks news", function()
   assert(ns.patchNotes and ns.patchNotes[1].version == ns.core.VERSION, "PatchNotes.lua has no entry for " .. ns.core.VERSION)
   local function shownText()
@@ -513,9 +545,18 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   -- nothing plays as it opens, and no sound is picked yet
   assert(#played == 0, "the popup played a sound as it opened: " .. table.concat(played, " "))
   assert(f.pick.set == "none", "the popup should start on None")
-  -- first Emote buttons (2.11): the card as it will look, and a pick of up to eight
+  -- first 3.0: the heat gauge on a stage, a card per new feature, then on to the older screens
+  assert(g.v3Offer == "shown" and g.newTags == "3.0.0", "3.0 not offered: " .. tostring(g.v3Offer))
+  assert(f.page == "v3" and f.v3Page.__shown and not f.emotesPage.__shown and f.chainEmotes, "the popup should open on 3.0")
+  assert(f.v3Heat, "no heat gauge on 3.0's page")
+  assert(#f.v3Cards == 4 and f.v3Cards[1].title:GetText() == "Heat meter", "3.0's feature cards")
+  assert(not f.emotesLink.__shown, "the 2.11 link shows while the emote buttons come next anyway")
+  local v3next = find("Next: Emote buttons   >")
+  assert(v3next, "3.0's button should lead on to the emote buttons")
+  v3next.__scripts.OnClick(v3next)
+  -- then Emote buttons (2.11): the card as it will look, and a pick of up to eight
   assert(g.emotesOffer == "shown", "Emote buttons not offered: " .. tostring(g.emotesOffer))
-  assert(f.page == "emotes" and f.emotesPage.__shown and not f.radarPage.__shown and f.chainRadar, "the popup should open on the emote buttons")
+  assert(f.page == "emotes" and f.emotesPage.__shown and not f.radarPage.__shown and f.chainRadar, "the popup should go on to the emote buttons")
   assert(not f.radarLink.__shown, "the 2.8 link shows while the radar comes next anyway")
   P.emotebar.enabled, P.emotebar.emotes = true, { "SPIT", "LAUGH", "CRY", "ROAR" }
   assert(#f.emotePick == 4, "the pick doesn't start from the saved emotes")
@@ -602,21 +643,34 @@ step("Assists: off by default, offered once in a popup after an update (preview,
   assert(P.doassist == false and not f.__shown, "No thanks turned assists on")
   -- the Patch notes page's switch: no popup after an update, and nothing left waiting
   assert(g.whatsNewPopup == true, "the What's new popup should be on by default")
-  g.whatsNewPopup, g.emotesOffer = false, "pending"
+  g.whatsNewPopup, g.emotesOffer, g.v3Offer = false, "pending", "pending"
   f:Hide()
   sp.assistsOfferQueued = false
   fire("PLAYER_ENTERING_WORLD", false, false); runTimers()
-  assert(not f.__shown and g.emotesOffer == "shown", "the popup opened while switched off")
+  assert(not f.__shown and g.emotesOffer == "shown" and g.v3Offer == "shown", "the popup opened while switched off")
   g.whatsNewPopup = true
-  -- /sks new opens on the emote buttons alone (a link to the radar); Turn them off closes it
+  -- /sks new opens on 3.0 alone: Got it closes it, a card opens its page, a link goes to 2.11
   local wn = ns.ui.openWhatsNew()
-  assert(wn.page == "emotes" and not wn.chainRadar and wn.radarLink.__shown, "/sks new should open on the emote buttons alone")
+  assert(wn.page == "v3" and not wn.chainEmotes and wn.emotesLink.__shown, "/sks new should open on 3.0 alone")
+  local gotIt = find("Got it")
+  assert(gotIt, "3.0 alone should end with Got it")
+  gotIt.__scripts.OnClick(gotIt)
+  assert(not wn.__shown, "Got it didn't close What's new")
+  wn = ns.ui.openWhatsNew()
+  local bountyCard = wn.v3Cards[3]
+  bountyCard.__scripts.OnClick(bountyCard)
+  assert(not wn.__shown and ns.ui.current == "bounty", "the bounties card didn't open its page: " .. tostring(ns.ui.current))
+  wn = ns.ui.openWhatsNew()
+  wn.emotesLink.__scripts.OnClick(wn.emotesLink)
+  -- the emote buttons alone (a link to the radar); Turn them off closes it
+  assert(wn.page == "emotes" and not wn.chainRadar and wn.radarLink.__shown, "the 2.11 link should open the emote buttons alone")
   local eoff = find("Turn them off")
   eoff.__scripts.OnClick(eoff)
   assert(P.emotebar.enabled == false and not wn.__shown, "Turn them off didn't")
   P.emotebar.enabled = true
   -- the radar's No thanks, from its link: off, and closed (no chain)
   wn = ns.ui.openWhatsNew()
+  wn.showPage("emotes")
   wn.radarLink.__scripts.OnClick(wn.radarLink)
   assert(wn.page == "radar" and not wn.chain and wn.olderBtn.__shown, "the 2.8 link should open the radar alone")
   local rno = find("No thanks")

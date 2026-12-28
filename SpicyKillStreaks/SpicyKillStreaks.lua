@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "2.15.0"
+local VERSION = "3.0.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -5085,6 +5085,12 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 				end
 				if rawget(db.profile.radar, "enabled") == nil then db.profile.radar.enabled = false end
 			end
+			-- Updated from before 3.0: What's new opens on 3.0's page (once), and the menu tags the new
+			-- pages NEW until they're opened (UI.lua's ST.isNew)
+			if db.global.v3Offer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", SPECIAL.V3_SINCE) then
+				db.global.v3Offer = "pending"
+				db.global.newTags = SPECIAL.V3_SINCE
+			end
 			-- Updated from before Emote buttons (2.11.0): What's new shows them (once)
 			if db.global.emotesOffer == nil and SPECIAL.versionBefore(db.global.notesSeen or "1", "2.11.0") then
 				db.global.emotesOffer = "pending"
@@ -5101,27 +5107,33 @@ function events.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		end
 		db.global.notesSeen = VERSION
 	end
-	-- What's new, once: Emote buttons (2.10), the Enemy radar (2.8), then from before 2.7 the look and Assists
+	-- What's new, once: 3.0, Emote buttons (2.11), the Enemy radar (2.8), then from before 2.7 the look and Assists
 	local g = db.global
-	if (g.emotesOffer == "pending" or g.radarOffer == "pending" or g.assistsOffer == "pending") and not SPECIAL.assistsOfferQueued and ui and ui.openWhatsNew then
+	if (g.v3Offer == "pending" or g.emotesOffer == "pending" or g.radarOffer == "pending" or g.assistsOffer == "pending")
+		and not SPECIAL.assistsOfferQueued and ui and ui.openWhatsNew then
 		SPECIAL.assistsOfferQueued = true
 		C_Timer.After(5, function()
 			if InCombatLockdown() then SPECIAL.assistsOfferQueued = false return end -- (the next loading screen)
 			local older, radar, emotes = g.assistsOffer == "pending", g.radarOffer == "pending", g.emotesOffer == "pending"
-			if not (older or radar or emotes) then return end -- (already shown)
+			local v3 = g.v3Offer == "pending"
+			if not (older or radar or emotes or v3) then return end -- (already shown)
 			if g.whatsNewPopup == false then -- (switched off on the Patch notes page: nothing opens, and nothing waits)
+				if v3 then g.v3Offer = "shown" end
 				if emotes then g.emotesOffer = "shown" end
 				if radar then g.radarOffer = "shown" end
 				if older then g.assistsOffer = "shown" end
 				return
 			end
-			if emotes then
-				pcall(ui.openWhatsNew, older, radar)
+			if v3 then
+				pcall(ui.openWhatsNew, older, radar, emotes)
+			elseif emotes then
+				pcall(ui.openAssistsNews, "emotes", older, radar)
 			elseif radar then
 				pcall(ui.openAssistsNews, "radar", older, false)
 			else
 				pcall(ui.openAssistsNews, 1)
 			end
+			if v3 then g.v3Offer = "shown" end
 			if emotes then g.emotesOffer = "shown" end
 			if radar then g.radarOffer = "shown" end
 			if older then g.assistsOffer = "shown" end
@@ -5132,6 +5144,7 @@ end
 -- Is version a (like "2.6.1") older than b?
 SPECIAL.ASSISTS_SINCE = "2.7.0"
 SPECIAL.RADAR_SINCE = "2.8.0"
+SPECIAL.V3_SINCE = "3.0.0"
 function SPECIAL.versionBefore(a, b)
 	local function parts(v)
 		local x, y, z = strmatch(tostring(v or ""), "^(%d+)%.?(%d*)%.?(%d*)")

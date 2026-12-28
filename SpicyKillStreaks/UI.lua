@@ -186,6 +186,42 @@ function ST.apply()
 end
 for k, v in pairs(ST.STYLES.original) do SKIN[k] = v end
 SKIN.key = "original"
+
+-- New tags (3.0): a NEW pill beside the menu's new pages and on the cards for new features, for
+-- players who updated from before 3.0 (not a new install: everything is new to them). A page's tag
+-- goes once it has been opened (db.global.newSeen); all of them go from 3.2 on.
+ST.NEW_SINCE, ST.NEW_UNTIL = "3.0.0", "3.2.0"
+ST.NEW_PAGES = { heat = true, friends = true, bounty = true } -- (Sharing: team combos)
+function ST.vbefore(a, b)
+	local function parts(v)
+		local x, y, z = tostring(v or ""):match("^(%d+)%.?(%d*)%.?(%d*)")
+		return tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0
+	end
+	local a1, a2, a3 = parts(a)
+	local b1, b2, b3 = parts(b)
+	if a1 ~= b1 then return a1 < b1 end
+	if a2 ~= b2 then return a2 < b2 end
+	return a3 < b3
+end
+function ST.newOn()
+	local ok, g = pcall(function() return db().global end)
+	if not (ok and g) or not ST.vbefore(core().VERSION, ST.NEW_UNTIL) then return false end
+	if g.newTags == ST.NEW_SINCE then return true end
+	-- (logging in after the update, before the login code has noted it: WoW's settings list is
+	-- registered before then)
+	return g.setup1Done and g.notesSeen ~= core().VERSION and ST.vbefore(g.notesSeen or "1", ST.NEW_SINCE) and true or false
+end
+function ST.isNew(id)
+	if not (ST.NEW_PAGES[id] and ST.newOn()) then return false end
+	local seen = db().global.newSeen
+	return not (type(seen) == "table" and seen[id])
+end
+function ST.markSeen(id)
+	if not ST.isNew(id) then return end
+	local g = db().global
+	if type(g.newSeen) ~= "table" then g.newSeen = {} end
+	g.newSeen[id] = true
+end
 -- Each page's colour (its menu tile, and the strip and title icon on its cards)
 local NAV_TINT = {
 	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
@@ -392,6 +428,52 @@ local function text(parent, size, color, layer)
 	fs:SetTextColor(c[1], c[2], c[3])
 	fs:SetJustifyH("LEFT")
 	return fs
+end
+-- The NEW pill, drawn in the style's look: an orange tab (Original), a cream label tab with ink
+-- letters (Hot sauce), a pink neon tab (Synthwave), a red [NEW] readout (War room), gold on a
+-- blood-red plate with a gold edge (Forged), a gold hairline box (Veil). In WoW's settings it's just the word, in orange.
+ST.NEW_TEXT = "|cffff8a4aNEW|r"
+function ST.newPill(parent)
+	local p = CreateFrame("Frame", nil, parent)
+	p.bg = p:CreateTexture(nil, "ARTWORK")
+	p.bg:SetAllPoints()
+	p.text = p:CreateFontString(nil, "OVERLAY")
+	p.text:SetPoint("CENTER", 0, 0)
+	local kind = SKIN.nav
+	local label, size, fontPath = "NEW", 11, sfont("labelFont")
+	local bg, fg
+	if kind == "ink" then
+		bg, fg, size = COLORS.chrome, COLORS.bg, 13
+	elseif kind == "neon" then
+		bg, fg, size = COLORS.hot, { 1, 1, 1 }, 15
+	elseif kind == "terminal" then
+		bg, fg, label, size = nil, COLORS.hot, "[NEW]", 11
+	elseif kind == "banner" then
+		bg, fg, size, label = COLORS.deep, COLORS.gold, 9, "New"
+	elseif kind == "veil" then
+		bg, fg, size, label = nil, COLORS.gold, 10, "NEW"
+	else
+		bg, fg, size = COLORS.accent, { 1, 1, 1 }, 12
+	end
+	font(p.text, size, "", fontPath)
+	ST.raw(p.text, fg[1], fg[2], fg[3])
+	p.text:SetText(label)
+	if bg then p.bg:SetColorTexture(bg[1], bg[2], bg[3], 1) else p.bg:SetColorTexture(0, 0, 0, 0) end
+	if kind == "banner" or kind == "ink" or kind == "veil" then
+		-- (a thin edge: gold trim on the plate, chilli red round the label, a gold hairline box for Veil)
+		local c = (kind == "banner" or kind == "veil") and COLORS.gold or COLORS.accent
+		for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+			{ "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+			local e = p:CreateTexture(nil, "OVERLAY")
+			e:SetColorTexture(c[1], c[2], c[3], 1)
+			e:SetPoint(side[1])
+			e:SetPoint(side[2])
+			if side[3] then e:SetHeight(1) else e:SetWidth(1) end
+		end
+	end
+	local w = math.floor((p.text:GetStringWidth() or 20) + ((bg or kind == "veil") and 10 or 0) + 0.5)
+	p:SetSize(math.max(w, bg and 26 or 20), kind == "neon" and 16 or 15)
+	return p
 end
 
 local function gradient(tex, r1, g1, b1, r2, g2, b2)
@@ -1005,7 +1087,7 @@ local function toggle(label, desc, get, set)
 	end)
 	refresh()
 	return {
-		frame = f, refresh = refresh, label = label, desc = desc,
+		frame = f, refresh = refresh, label = label, desc = desc, title = title,
 		fit = function(width)
 			title:SetWidth(width - 50)
 			if sub then sub:SetWidth(width - 50) end
@@ -1390,6 +1472,15 @@ local function layoutCard(frame, card, width, look)
 			if tileAt then t:SetPoint("LEFT", tileAt, "RIGHT", 8, SKIN.titleDY or 0) else t:SetPoint("TOPLEFT", x, -pad + 7) end
 		end
 		t:SetText(SKIN.caps and not native and ST.upper(card.title) or card.title)
+		-- (a card for a new feature: NEW after its title, until 3.2)
+		if card.newTag and ST.newOn() then
+			if native then
+				t:SetText(card.title .. "  " .. ST.NEW_TEXT)
+			else
+				local pill = ST.newPill(frame)
+				pill:SetPoint("LEFT", t, "RIGHT", 10, 0)
+			end
+		end
 		if card.note then
 			local n = text(frame, 11, COLORS.muted)
 			n:SetPoint("TOPRIGHT", -pad, -pad + 1)
@@ -2022,8 +2113,15 @@ local function fxtoggle(key, label, desc)
 end
 -- Callouts in the Modern style's look (on, the default), or as set below whatever the style
 function ST.matchToggle()
-	return toggle("Callouts match my style", "Off: the font below and the fire colours, whatever the style",
+	local new = ST.newOn() -- (new in 3.0: NEW after its name, until 3.2)
+	local item = toggle("Callouts match my style" .. (new and skin.native and ("  " .. ST.NEW_TEXT) or ""),
+		"Off: the font below and the fire colours, whatever the style",
 		function() return not P().fx.keepCallouts end, function(v) P().fx.keepCallouts = not v or nil end)
+	if new and not skin.native and item.title and item.frame then
+		local tag = ST.newPill(item.frame)
+		tag:SetPoint("LEFT", item.title, "LEFT", math.floor((item.title:GetStringWidth() or 150) + 8), 0)
+	end
+	return item
 end
 -- path: { "shareparty" } or { "party", "feed" } inside profile.sync
 local function synctoggle(path, label, desc)
@@ -2426,6 +2524,7 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	cards[#cards + 1] = c
 
 	c = newCard("Theme")
+	c.newTag = true -- (the Modern theme's styles, new in 3.0)
 	c:add(themeChoice(), 1)
 	if ui.theme() == "spicy" and not skin.native then
 		c:add(fieldTitle("Modern style: " .. (ST.STYLES[ui.style()].label)), 1)
@@ -2664,6 +2763,7 @@ sections[#sections + 1] = { id = "classic", label = "Simple", hint = "The announ
 	cards[#cards + 1] = c
 
 	c = newCard("Theme")
+	c.newTag = true -- (the Modern theme's styles, new in 3.0)
 	c:add(themeChoice(), 1)
 	cards[#cards + 1] = c
 
@@ -2766,6 +2866,7 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 	if CB then
 		local function C() return CB.cfg() end
 		c = newCard("Team combos")
+		c.newTag = true -- (new in 3.0)
 		c:add(para("Kills by anyone in your party within a few seconds chain into one TEAM COMBO on everyone's screen: "
 			.. "who got them, a chilli a kill, and a bar that drains until the chain breaks. Party members need Spicy Kill Streaks to see it.",
 			12, COLORS.muted), 1)
@@ -4455,6 +4556,9 @@ function ui.visible()
 	return host.stage ~= nil and host.stage:IsVisible() and true or false
 end
 function ui.pageFrame(id) return pages[id] end -- (for the smoke test)
+function ui.newTag(id) -- (the menu's NEW tag for a page, for the smoke test)
+	for _, b in ipairs(navButtons or {}) do if b.id == id and b.newTag then return b.newTag end end
+end
 
 -- The menu: pages in groups, each with a line icon (Media\Icons) in a tile of its colour
 local NAV_GROUPS = {
@@ -4493,6 +4597,7 @@ end
 
 local function styleNav(b, selected)
 	local t = b.tint
+	if b.newTag then b.newTag:SetShown(ST.isNew(b.id)) end
 	if b.badge and b.section and b.section.badge then
 		local ok, note = pcall(b.section.badge)
 		b.badge:SetText(ok and note or "")
@@ -4741,6 +4846,7 @@ function ui.refreshBounty()
 end
 
 function ui.show(id, rebuild, keepScroll)
+	ST.markSeen(id) -- (its NEW tag goes once it's opened)
 	-- (in WoW's settings, another page is another entry in its list)
 	if host.go and host.go(id) then return end
 	local scrolled = keepScroll and scroll and scroll:GetVerticalScroll() or 0
@@ -4939,6 +5045,12 @@ local function buildWindow()
 		b.badge = text(b, 10, COLORS.accent)
 		b.badge:SetPoint("RIGHT", b, "RIGHT", -10, 0)
 		b.badge:SetText(s.badge and s.badge() or "")
+		-- NEW beside a new page's name, until it's opened (ST.isNew)
+		if ST.NEW_PAGES[s.id] then
+			b.newTag = ST.newPill(b)
+			b.newTag:SetPoint("LEFT", b.name, "RIGHT", 8, 0)
+			b.newTag:SetShown(ST.isNew(s.id))
+		end
 		b.section = s
 		b.id = s.id
 		b:SetScript("OnClick", function() ui.show(s.id) end)
@@ -5413,6 +5525,7 @@ local function showEntry(B, canvas)
 	stage:Show()
 	local id = canvas.page()
 	B.section = id
+	ST.markSeen(id)
 	for _, s in ipairs(sections) do
 		if s.id == id then
 			B.title:SetText(s.label)
@@ -5485,7 +5598,9 @@ function ui.registerSettings()
 	local category = Settings.RegisterCanvasLayoutCategory(B.root, core().TITLE)
 	for _, s in ipairs(ui.settingsPages()) do
 		local id = s.id
-		local sub = Settings.RegisterCanvasLayoutSubcategory(category, canvas(function() return id end), s.label)
+		-- (NEW after a new page's name: WoW's list keeps its names until the next /reload)
+		local label = ST.isNew(id) and (s.label .. "  " .. ST.NEW_TEXT) or s.label
+		local sub = Settings.RegisterCanvasLayoutSubcategory(category, canvas(function() return id end), label)
 		B.ids[id] = sub and sub.GetID and sub:GetID() or sub
 	end
 	Settings.RegisterAddOnCategory(category)
@@ -6236,13 +6351,17 @@ local function buildAssistsNews()
 		title = "NEW IN |cff8ccdff2.8|r", classicTitle = "New in 2.8",
 		tagline = "", close = function() f:Hide() end })
 	local BANNERS = {
+		v3 = { "NEW IN |cff8ccdff3.0|r", "New in 3.0", "Spicy Kill Streaks 3.0: a heat meter, team combos, guild bounties and new looks." },
 		emotes = { "NEW IN |cff8ccdff2.11|r", "New in 2.11", "Emote buttons: spit, laugh or cry at whoever you just killed, in one click." },
 		radar = { "NEW IN |cff8ccdff2.8|r", "New in 2.8", "The Enemy radar: a quiet heads-up when a flagged enemy player is near." },
 		older = { "NEW IN |cff8ccdff2.7|r", "New in 2.7", "A new look that fits in with WoW, and assists: your share of the kill." },
 	}
 
-	-- Four screens: Emote buttons (2.11), the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
+	-- Five screens: 3.0, Emote buttons (2.11), the Enemy radar (2.8), then from 2.7 the new look and Assists (Next)
 	local ep, rp, lp, ap = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+	local vp = CreateFrame("Frame", nil, f)
+	vp:SetAllPoints()
+	f.v3Page = vp
 	ep:SetAllPoints()
 	f.emotesPage = ep
 	rp:SetAllPoints()
@@ -6250,17 +6369,88 @@ local function buildAssistsNews()
 	ap:SetAllPoints()
 	f.radarPage, f.lookPage, f.assistPage = rp, lp, ap
 	function f.showPage(n)
-		f.page = (n == 2 or n == 1) and n or (n == "emotes" and "emotes" or "radar")
+		f.page = (n == 2 or n == 1 or n == "emotes" or n == "v3") and n or "radar"
+		vp:SetShown(f.page == "v3")
 		ep:SetShown(f.page == "emotes")
 		rp:SetShown(f.page == "radar")
 		lp:SetShown(f.page == 1)
 		ap:SetShown(f.page == 2)
-		local b = BANNERS[(f.page == "radar" or f.page == "emotes") and f.page or "older"]
+		local b = BANNERS[(f.page == "radar" or f.page == "emotes" or f.page == "v3") and f.page or "older"]
 		bannerTitle:SetText(skin.classic and b[2] or b[1])
 		bannerLine:SetText(b[3])
 		if f.page == 2 then f.idle() end
 		if f.radarPreview then f.radarPreview.running(f.page == "radar") end
 	end
+
+	-- 3.0: the heat gauge running on a stage, then a card for each new feature; a click opens its page.
+	-- After it: Emote buttons, the radar or 2.7's screens, when the player updated from before them.
+	local v3Title = vp:CreateFontString(nil, "OVERLAY")
+	font(v3Title, 22)
+	if skin.classic then v3Title:SetTextColor(CLASSIC_GOLD[1], CLASSIC_GOLD[2], CLASSIC_GOLD[3]) v3Title:SetShadowOffset(1, -1) end
+	v3Title:SetPoint("TOP", f, "TOP", 0, -(bannerH + 22))
+	v3Title:SetText("Spicy Kill Streaks 3.0")
+	local v3Intro = vp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	v3Intro:SetPoint("TOP", v3Title, "BOTTOM", 0, -8)
+	v3Intro:SetWidth(SETUP_W - 140)
+	v3Intro:SetText("The biggest update yet. Click a card to open its page; each one is marked NEW in the menu until you do.")
+	local vstage = CreateFrame("Frame", nil, vp, "BackdropTemplate")
+	vstage:SetSize(600, 104)
+	vstage:SetPoint("TOP", f, "TOP", 0, -(bannerH + 86))
+	paint(vstage, { 0.05, 0.065, 0.06 }, 1)
+	f.v3Stage = vstage
+	if ns.heat and ns.heat.buildDemo then
+		local ok, g = pcall(ns.heat.buildDemo, vstage, skin.classic and "classic" or "spicy")
+		if ok then f.v3Heat = g if g and g.SetScale then g:SetScale(1.4) end end
+	end
+	local styleCount = #ST.ORDER - 1
+	ui.V3_FEATURES = {
+		{ id = "heat", icon = "heat", title = "Heat meter", where = "Kill Streaks > Heat",
+			desc = "A chilli gauge that fills with every kill and cools when you stop. Five quick kills and you're ON FIRE! "
+				.. "Friends see your heat on your tooltip." },
+		{ id = "friends", icon = "friends", title = "Team combos", where = "Social > Sharing",
+			desc = "Your party's kills a few seconds apart chain into one TEAM COMBO on everyone's screen, "
+				.. "with the MVP when it breaks." },
+		{ id = "bounty", icon = "bounty", title = "Guild bounties", where = "PvP > Bounties",
+			desc = "Put a price on an enemy's head. The killing blow gets a WANTED poster stamped CLAIMED, "
+				.. "and the bounty board keeps who's paid." },
+		{ id = "home", icon = "home", title = "New looks", where = "Home > Theme",
+			desc = styleCount .. " new styles for the Modern theme, from a hot sauce label to see-through Veil, "
+				.. "and kill callouts that match. Pick one under Theme on Home." },
+	}
+	local fcw, fch, fgap = 404, 112, 14
+	local featureCards = {}
+	for i, v in ipairs(ui.V3_FEATURES) do
+		local b = makeCard(vp)
+		b:SetSize(fcw, fch)
+		local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", (SETUP_W - (fcw * 2 + fgap)) / 2 + col * (fcw + fgap), -(bannerH + 206 + line * (fch + fgap)))
+		b.tile = b:CreateTexture(nil, "ARTWORK")
+		b.tile:SetSize(40, 40)
+		b.tile:SetPoint("TOPLEFT", 14, -14)
+		local tint = NAV_TINT[v.id] or COLORS.accent
+		b.tile:SetColorTexture(tint[1], tint[2], tint[3], 0.18)
+		b.icon = b:CreateTexture(nil, "OVERLAY")
+		b.icon:SetSize(24, 24)
+		b.icon:SetPoint("CENTER", b.tile, "CENTER")
+		b.icon:SetTexture(core().MEDIA .. "Icons\\" .. v.icon)
+		b.icon:SetVertexColor(tint[1], tint[2], tint[3])
+		b.feature = v
+		b:SetScript("OnClick", function()
+			f:Hide()
+			if v.id == "home" then ui.open("home") else ui.openPreferred(v.id) end
+		end)
+		featureCards[i] = b
+	end
+	f.v3Cards = featureCards
+	local function v3Done()
+		if f.chainEmotes then f.showPage("emotes") elseif f.chainRadar then f.showPage("radar")
+		elseif f.chain then f.showPage(1) else f:Hide() end
+	end
+	f.v3Next = makeButton(vp, "Got it", v3Done, "primary", skin.classic and 200 or 260, 42)
+	f.v3Next:SetPoint("BOTTOM", 0, skin.classic and 44 or 34)
+	local toEmotes = makeButton(vp, "2.11: Emote buttons  >", function() f.showPage("emotes") end, "ghost", 200, 28)
+	toEmotes:SetPoint("BOTTOMRIGHT", -24, 18)
+	f.emotesLink = toEmotes
 
 	-- Emote buttons: what they do, the card as it will look, and the emotes on it (up to eight).
 	-- (On for everyone: this screen picks the emotes, or turns them off.)
@@ -6579,6 +6769,24 @@ local function buildAssistsNews()
 		end
 		older:SetShown(not f.chain)
 		toRadar:SetShown(not f.chainRadar)
+		toEmotes:SetShown(not f.chainEmotes)
+		local nextLabel = f.chainEmotes and "Next: Emote buttons   >" or (f.chainRadar and "Next: Enemy radar   >")
+			or (f.chain and "Next: look and assists   >") or "Got it"
+		if f.v3Next.SetLabel then f.v3Next:SetLabel(nextLabel) else f.v3Next:SetText(nextLabel) end
+		for _, b in ipairs(featureCards) do
+			local v = b.feature
+			setCard(b, { title = v.title, desc = v.desc, badge = (skin.classic and "|cff9d9d9d" or "|cff9a8f86") .. v.where .. "|r" }, false)
+			b.title:ClearAllPoints()
+			b.title:SetPoint("TOPLEFT", b.tile, "TOPRIGHT", 14, -1)
+			b.title:SetJustifyH("LEFT")
+			b.title:SetWidth(fcw - 90)
+			b.desc:ClearAllPoints()
+			b.desc:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -6)
+			b.desc:SetWidth(fcw - 86)
+			b.desc:SetJustifyH("LEFT")
+			b.badge:ClearAllPoints()
+			b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, -14)
+		end
 		for _, b in ipairs(chips) do
 			local at
 			for j, t in ipairs(epick) do if t == b.token then at = j end end
@@ -6632,10 +6840,10 @@ local function buildAssistsNews()
 end
 
 -- Built in the theme's look, and again if the theme has changed since. Nothing plays on opening.
--- page: "emotes" (2.10), "radar" (2.8), 1 (2.7's look) or 2 (Assists). chain: after the radar, go on to
+-- page: "v3" (3.0), "emotes" (2.11), "radar" (2.8), 1 (2.7's look) or 2 (Assists). chain: after the radar, go on to
 -- 2.7's screens (opened after an update from before 2.7); chainRadar: after the emotes, go on to the
 -- radar (an update from before 2.8)
-function ui.openAssistsNews(page, chain, chainRadar)
+function ui.openAssistsNews(page, chain, chainRadar, chainEmotes)
 	local f = ui.assistsNews
 	if f and f.look ~= ui.lookKey() then f:Hide() f = nil end
 	if not f then
@@ -6650,13 +6858,17 @@ function ui.openAssistsNews(page, chain, chainRadar)
 	end
 	if chain ~= nil then f.chain = chain and true or false end
 	if chainRadar ~= nil then f.chainRadar = chainRadar and true or false end
+	if chainEmotes ~= nil then f.chainEmotes = chainEmotes and true or false end
 	f.refresh()
 	f:Show()
 	f.showPage(page or f.page or 1)
 	return f
 end
--- /sks new and the Home page's What's new: the latest (Emote buttons)
-function ui.openWhatsNew(chain, chainRadar) return ui.openAssistsNews("emotes", chain or false, chainRadar or false) end
+-- /sks new and the Home page's What's new: the latest (3.0). After an update, chainEmotes, chainRadar and
+-- chain go on to the older screens the player hasn't seen
+function ui.openWhatsNew(chain, chainRadar, chainEmotes)
+	return ui.openAssistsNews("v3", chain or false, chainRadar or false, chainEmotes or false)
+end
 
 -- ---------------------------------------------------------------------------------------------
 -- Minimap button
@@ -7249,7 +7461,7 @@ function ui.applyTheme()
 	if an and an:IsShown() and an.look ~= look then
 		local picked, rpicked, epicked = an.pick, an.radarPick, an.emotePick
 		an:Hide()
-		local new = ui.openAssistsNews(an.page, an.chain, an.chainRadar)
+		local new = ui.openAssistsNews(an.page, an.chain, an.chainRadar, an.chainEmotes)
 		for k, v in pairs(picked) do new.pick[k] = v end -- (what was picked stays picked, on the same screen)
 		if epicked and new.emotePick then
 			wipe(new.emotePick)
