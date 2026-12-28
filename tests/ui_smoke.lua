@@ -1458,10 +1458,22 @@ step("kudos: offer, send, chat post, receive", function()
   end
   local celebrated, oldCelebrate, chilliBefore = nil, core.celebrate, chillies()
   core.celebrate = function(kind, n) celebrated = kind .. ":" .. tostring(n) return oldCelebrate(kind, n) end
+  played = {}
+  PlaySoundFile = function(f) played[#played + 1] = f return true end
   fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "2.14.0", "Player-1-0001", "chilli", "K", "H", "Orc", "2", "Player-1-0006" }, "\t"), "GUILD", "Fay-Realm")
   core.celebrate = oldCelebrate
-  assert(celebrated == "chilli:4", "a chilli kudos should splash chillies, got " .. tostring(celebrated))
+  local function oneOf(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
+  assert(oneOf(kudos.CHARGES.Orc[2], played[1]), "a chilli should play the sender's /charge, got " .. tostring(played[1]))
   assert(kudos.rows[#kudos.rows].label:GetText():find("Media\\Emoji\\chilli:0|t", 1, true), kudos.rows[#kudos.rows].label:GetText())
+  -- 😭 plays their /cry, 👏 a clap, in place of the cheer
+  played = {}
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "2.14.0", "Player-1-0001", "cry", "K", "A", "Gnome", "3", "Player-1-0007" }, "\t"), "GUILD", "Gus-Realm")
+  assert(played[1] == kudos.CRIES.Gnome[3][1], "😭 should play a female gnome /cry, got " .. tostring(played[1]))
+  played = {}
+  fire("CHAT_MSG_ADDON", PREFIX, table.concat({ "R", "2.14.0", "Player-1-0001", "clap", "K", "H", "Troll", "2", "Player-1-0008" }, "\t"), "GUILD", "Hal-Realm")
+  assert(oneOf(kudos.CLAPS, played[1]), "👏 should clap, got " .. tostring(played[1]))
+  PlaySoundFile = oldPSF
+  assert(celebrated == "chilli:4", "a chilli kudos should splash chillies, got " .. tostring(celebrated))
   for _ = 1, 6 do for _, f in ipairs(ALLFRAMES) do if f.__shown and f.__scripts.OnUpdate and f.__parent == nil then f.__scripts.OnUpdate(f, 0.05) end end end
   assert(chillies() - chilliBefore >= 8, "expected a splash of big chillies, got " .. (chillies() - chilliBefore))
   for _ = 1, 60 do for _, f in ipairs(ALLFRAMES) do if f.__shown and f.__scripts.OnUpdate and f.__parent == nil then f.__scripts.OnUpdate(f, 0.05) end end end

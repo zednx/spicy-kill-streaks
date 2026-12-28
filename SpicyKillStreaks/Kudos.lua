@@ -121,6 +121,42 @@ local LAUGHS = {
 	Pandaren = { [2] = { 641324, 641326, 641328 }, [3] = { 644720, 644722, 644724 } },
 }
 kudos.LAUGHS = LAUGHS
+-- 🌶️ plays the sender's /charge, 😭 their /cry (for a kill or a death)
+local CHARGES = {
+	Human = { [2] = { 540696, 540717 }, [3] = { 540623, 540618 } },
+	Orc = { [2] = { 541389, 541391, 541400 }, [3] = { 541367, 541342, 541354 } },
+	Dwarf = { [2] = { 540085, 540088 }, [3] = { 540007, 539986 } },
+	NightElf = { [2] = { 541081, 541092 }, [3] = { 541023, 541026, 541025 } },
+	Scourge = { [2] = { 542762, 542738 }, [3] = { 542712, 542725 } },
+	Tauren = { [2] = { 543040, 543071, 543057 }, [3] = { 543008, 543002 } },
+	Gnome = { [2] = { 540491, 540509, 540515 }, [3] = { 540425, 540452 } },
+	Troll = { [2] = { 543284, 543293 }, [3] = { 543254, 543266 } },
+	BloodElf = { [2] = { 539209, 539359, 539210, 539363, 539373 }, [3] = { 539328, 539415, 539270, 539261 } },
+	Draenei = { [2] = { 539671, 539736, 539575, 539642 }, [3] = { 539551, 539475, 539511 } },
+	Goblin = { [2] = { 541947, 541896, 541930, 541934, 541938 }, [3] = { 541779, 541793, 541851, 541850, 541753 } },
+	Worgen = { [2] = { 542249, 542162, 542180, 542257, 542167 }, [3] = { 542094, 542072, 542127, 542086 } },
+	Pandaren = { [2] = { 630054, 630056, 630058, 630060, 630062 }, [3] = { 636403, 636405, 636407, 636409, 636411 } },
+}
+local CRIES = {
+	Human = { [2] = { 540736 }, [3] = { 540533 } },
+	Orc = { [2] = { 541240 }, [3] = { 541149 } },
+	Dwarf = { [2] = { 539875 }, [3] = { 539792 } },
+	NightElf = { [2] = { 540957 }, [3] = { 540873 } },
+	Scourge = { [2] = { 542601 }, [3] = { 542519 } },
+	Tauren = { [2] = { 542887 }, [3] = { 542815 } },
+	Gnome = { [2] = { 540264 }, [3] = { 540273 } },
+	Troll = { [2] = { 543090 }, [3] = { 543084 } },
+	BloodElf = { [2] = { 539355 }, [3] = { 539295 } },
+	Draenei = { [2] = { 539609 }, [3] = { 539674 } },
+	Goblin = { [2] = { 541915, 541954, 542003 }, [3] = { 541817, 541796 } },
+	Worgen = { [2] = { 542258 }, [3] = { 542078 } },
+	Pandaren = { [2] = { 630074, 630076, 630078 }, [3] = { 636423, 636425, 636427 } },
+}
+-- 👏 plays /clap's clapping (the same for every race)
+local CLAPS = { 539147, 539151, 539152, 539148, 539146, 539142, 539156 }
+-- The reactions that play their own emote's sound in place of the cheer, by reaction id
+local EMOTE_VOICES = { laugh = LAUGHS, chilli = CHARGES, cry = CRIES }
+kudos.CHARGES, kudos.CRIES, kudos.CLAPS, kudos.EMOTE_VOICES = CHARGES, CRIES, CLAPS, EMOTE_VOICES
 -- the 3rd and 5th kudos for the same kill add a loot toast; kudos for a death play Shadow Word: Pain
 local STACK_SOUNDS = { [3] = 1489461, [5] = 2174248 } -- legendary item toast, Azerite loot toast
 local DEATH_SOUND = 568353                             -- shadowwordpain_chest
@@ -140,9 +176,11 @@ local function myRaceAndSex()
 	return race, sex
 end
 
--- A cheer for this race and sex, or nil (an unknown race, or one sent by a broken client)
+-- A cheer for this race and sex, or nil (an unknown race, or one sent by a broken client).
+-- laugh: true for their /laugh, or a reaction id from EMOTE_VOICES for that emote's line
 local function cheerFor(race, sex, laugh)
-	local voices = (laugh and LAUGHS or CHEERS)[race]
+	local set = (laugh == true and LAUGHS) or (laugh and EMOTE_VOICES[laugh]) or CHEERS
+	local voices = set[race]
 	local list = voices and voices[sex]
 	return list and list[math.random(#list)]
 end
@@ -626,7 +664,7 @@ function kudos.receive(sender, channel, fields)
 	local race, sex = fields[7], tonumber(fields[8])
 	if #fields < 9 or not CHEERS[race] then race, sex = nil, nil end
 	kudos.showGot(who, words, ownDeedText(kind, event.what), event.count,
-		{ kind = kind, race = race, sex = sex, laugh = id == "laugh", chilli = id == "chilli",
+		{ kind = kind, race = race, sex = sex, laugh = id == "laugh", chilli = id == "chilli", emote = id,
 			class = core().special.classOf(fields[#fields]) })
 end
 
@@ -639,8 +677,10 @@ local function playKudosSound(sound, count, forced)
 	-- Played once, at the game's own volume: kudos are a quiet moment, unlike the announcer
 	special.soundOnce = true
 	pcall(function()
-		-- 😂: their laugh, for a kill or a death
-		local laugh = sound.laugh and cheerFor(sound.race, sound.sex, true)
+		-- 😂 🌶️ 😭: their /laugh, /charge or /cry, and 👏 a clap, for a kill or a death
+		local emote = sound.emote or (sound.laugh and "laugh")
+		local laugh = (emote == "clap" and CLAPS[math.random(#CLAPS)])
+			or (EMOTE_VOICES[emote] and cheerFor(sound.race, sound.sex, emote))
 		if sound.kind == "D" then
 			play(laugh or DEATH_SOUND)
 			return
@@ -659,7 +699,8 @@ local function playKudosSound(sound, count, forced)
 end
 kudos.playKudosSound = playKudosSound
 
--- One kudos we got: "Bob <emoji> your Rampage +3". sound: { kind, race, sex, laugh, chilli } or nil
+-- One kudos we got: "Bob <emoji> your Rampage +3". sound: { kind, race, sex, laugh, chilli, emote (the
+-- reaction id) } or nil
 function kudos.showGot(who, words, deed, count, sound, forced)
 	playKudosSound(sound, count, forced)
 	-- (a real one: previews have no sound info, or are forced)
@@ -798,11 +839,11 @@ function kudos.previewGot()
 		{ "Panda", emoji("laugh"), "Pandaren", 3, true },
 		{ "Alice", emoji("heart"), "Human", 3 },
 		{ "Grug", emoji("party"), "Tauren", 2 },
-		{ "Mira", emoji("chilli"), "Gnome", 3, false, true },
+		{ "Mira", emoji("chilli"), "Gnome", 3, false, true, "chilli" },
 	}
 	for i, entry in ipairs(sample) do
 		C_Timer.After((i - 1) * 1.4, core().special.anyway(function()
-			kudos.showGot(entry[1], entry[2], "Rampage", i, { kind = "K", race = entry[3], sex = entry[4], laugh = entry[5], chilli = entry[6] }, true)
+			kudos.showGot(entry[1], entry[2], "Rampage", i, { kind = "K", race = entry[3], sex = entry[4], laugh = entry[5], chilli = entry[6], emote = entry[7] }, true)
 		end))
 	end
 end
