@@ -74,7 +74,7 @@ ST.STYLES = {
 	arcade = {
 		label = "Synthwave arcade", short = "Synthwave", blurb = "A neon night drive: an indigo night sky with stars, orange and pink neon.",
 		band = "arcade", nav = "neon", card = "arcade", button = "arcade", glow = 0.8, edge = 1, headScale = 1.25,
-		head = "Teko", title = "Teko", titleSize = 24, labelFont = "Teko", caps = false, toggleTo = "hot",
+		head = "Teko", title = "Teko", titleSize = 24, labelFont = "Teko", caps = false, toggleTo = "hot", titleDY = -3,
 		colors = {
 			bg = { 0.055, 0.05, 0.13 }, panel = { 0.085, 0.075, 0.175 }, field = { 0.04, 0.035, 0.10 },
 			border = { 0.25, 0.23, 0.48 }, accent = { 1, 0.48, 0.10 }, gold = { 1, 0.62, 0.18 },
@@ -108,12 +108,25 @@ ST.STYLES = {
 			nav = { 0.05, 0.043, 0.036 }, sel = { 0.22, 0.10, 0.07 }, chrome = { 0.09, 0.078, 0.066 },
 		},
 	},
+	veil = {
+		label = "Veil", short = "Veil", blurb = "For immersion: a see-through window, WoW's own quest font in gold, and the world left in view.",
+		band = "veil", nav = "veil", card = "veil", button = "veil", glow = 0, edge = 1, headScale = 0.9, veil = true, noOutline = true,
+		head = "Fonts\\MORPHEUS.TTF", title = "Fonts\\MORPHEUS.TTF", titleSize = 22, caps = false,
+		colors = {
+			bg = { 0.03, 0.025, 0.035 }, panel = { 0.06, 0.05, 0.06 }, field = { 0.02, 0.018, 0.025 },
+			border = { 0.55, 0.45, 0.26 }, accent = { 0.85, 0.66, 0.30 }, gold = { 1, 0.84, 0.48 },
+			text = { 0.94, 0.91, 0.85 }, muted = { 0.76, 0.71, 0.62 }, on = { 0.55, 0.85, 0.45 },
+			hot = { 1, 0.84, 0.48 }, violet = { 0.85, 0.66, 0.30 }, deep = { 0.45, 0.33, 0.12 },
+			nav = { 0.02, 0.018, 0.025 }, sel = { 0.20, 0.16, 0.08 }, chrome = { 0.02, 0.018, 0.025 },
+		},
+	},
 }
-ST.ORDER = { "original", "sauce", "arcade", "hud", "forged" }
+ST.ORDER = { "original", "sauce", "arcade", "hud", "forged", "veil" }
 local SKIN = {}
 -- One of the style's fonts (by its key in STYLES: head, title, label, body), as a path, or nil
 local function sfont(key)
 	local name = SKIN[key]
+	if name and name:find("\\", 1, true) then return name end -- (one of WoW's own, by its path)
 	return name and (ST.FONTS .. name .. ".ttf") or nil
 end
 -- Copy the picked style's colours into COLORS (in place: everything holding a COLORS entry follows)
@@ -245,9 +258,15 @@ local function paint(frame, color, alpha, border)
 	end
 	local edge = (color == COLORS.bg or frame.flat) and 1 or (SKIN.edge or 1)
 	frame:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = edge })
+	-- (Veil: see-through, so the world shows behind the window, with faint edges)
+	local ba = 1
+	if SKIN.veil and not frame.keepDark then
+		alpha = color == COLORS.bg and 0.80 or math.min(alpha or 0.97, color == COLORS.field and 0.55 or 0.40)
+		ba = color == COLORS.bg and 0 or 0.45
+	end
 	frame:SetBackdropColor(color[1], color[2], color[3], alpha or 0.97)
 	local b = border or COLORS.border
-	frame:SetBackdropBorderColor(b[1], b[2], b[3], 1)
+	frame:SetBackdropBorderColor(b[1], b[2], b[3], ba)
 	-- (the window itself gets its own glows; a field is sunk in, anything else lifted a little)
 	if color ~= COLORS.bg and not frame.flat then depth(frame, color == COLORS.field) end
 	-- a hard offset shadow under raised panels (Hot sauce, Arcade): the strips it shows past the edge
@@ -316,6 +335,8 @@ local function font(fs, size, flags, path)
 		path, size = sfont("body"), math.floor(size * (SKIN.bodyScale or 1) + 0.5)
 	end
 	fs:SetFont(path or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, flags or "")
+	-- (a font the client hasn't got leaves the text unseen: WoW's own instead)
+	if path and fs.GetFont and not fs:GetFont() then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, flags or "") end
 	if modern and SKIN.light and not ST.ink.off then ST.ink.apply(fs) end
 end
 
@@ -374,7 +395,7 @@ local function makeButton(parent, label, onClick, kind, width, height)
 		-- stamp (label): chilli red, an ink edge and a hard ink shadow; arcade: magenta with a yellow
 		-- shadow; terminal: solid amber, dark text; forged: blood red in a gold edge
 		local k = SKIN.button
-		b.noShadow = k == "terminal" or k == "forged"
+		b.noShadow = k == "terminal" or k == "forged" or k == "veil"
 		paint(b, COLORS.accent, 1, k == "forged" and COLORS.gold or COLORS.border)
 		if k == "arcade" then
 			-- (neon: pink into orange, with a glow round it)
@@ -388,7 +409,16 @@ local function makeButton(parent, label, onClick, kind, width, height)
 			aura:SetPoint("BOTTOMRIGHT", 14, -12)
 		end
 		local raw = ST.raw
-		local on = ({ stamp = COLORS.text, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
+		if k == "veil" then
+			-- (gold leaf, lit from above, with dark text)
+			b:SetBackdropBorderColor(0.54, 0.39, 0.13, 1)
+			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+			fill:SetPoint("TOPLEFT", 1, -1)
+			fill:SetPoint("BOTTOMRIGHT", -1, 1)
+			fade(fill, "VERTICAL", { 0.79, 0.60, 0.23, 1 }, { 1, 0.84, 0.48, 1 })
+			b.text:SetShadowOffset(0, 0)
+		end
+		local on = ({ stamp = COLORS.text, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 }, veil = { 0.11, 0.08, 0.02 } })[k] or { 1, 1, 1 }
 		raw(b.text, on[1], on[2], on[3])
 		if k == "arcade" then ST.outlined(b.text, 13) end
 		if k == "forged" then
@@ -473,7 +503,7 @@ local function headFont(fs, size, path, color)
 		if path == bangers and SKIN.head ~= "Bangers" then
 			path, size = sfont("head"), math.floor(size * (SKIN.headScale or 1) + 0.5)
 		end
-		font(fs, size, (SKIN.light or SKIN.key == "sauce") and "" or "OUTLINE", path)
+		font(fs, size, (SKIN.light or SKIN.key == "sauce" or SKIN.noOutline) and "" or "OUTLINE", path)
 		if color then fs:SetTextColor(color[1], color[2], color[3]) end
 	end
 end
@@ -640,6 +670,15 @@ function ST.band(f, height)
 		spill:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, -2)
 		spill:SetHeight(18)
 		fade(spill, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.14 })
+	elseif kind == "veil" then
+		-- no band: the name over the world, and a gold line under it, brightest in the middle
+		band:SetColorTexture(0, 0, 0, 0)
+		local a = line(0, 1, COLORS.gold)
+		a:SetPoint("TOPRIGHT", band, "BOTTOM", 0, 0)
+		fade(a, "HORIZONTAL", { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0 }, { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.55 })
+		local b = line(0, 1, COLORS.gold)
+		b:SetPoint("TOPLEFT", band, "BOTTOM", 0, 0)
+		fade(b, "HORIZONTAL", { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.55 }, { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0 })
 	elseif kind == "hud" then
 		-- a hairline of amber, and a faint second one under it
 		line(0, 1, COLORS.accent, 0.9)
@@ -674,6 +713,10 @@ function ST.title(fs, onBand)
 	elseif k == "hud" then
 		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 		fs:SetShadowOffset(0, 0)
+	elseif k == "veil" then
+		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+		fs:SetShadowOffset(1, -2)
+		if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
 	elseif k == "forged" then
 		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 		fs:SetShadowOffset(0, -2)
@@ -746,6 +789,7 @@ function ST.worldCard(f)
 		arcade = { bg = COLORS.panel, edge = { 0.25, 0.23, 0.48 }, neon = true },
 		hud = { bg = { 0.03, 0.027, 0.018 }, edge = COLORS.border, corners = COLORS.accent },
 		forged = { bg = COLORS.panel, edge = { 0.43, 0.38, 0.32 }, trim = COLORS.gold },
+		veil = { bg = { 0.03, 0.025, 0.035 }, edge = { 0.55, 0.45, 0.26 }, veil = true },
 	})[k]
 	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = SKIN.edge or 1 })
 	f:SetBackdropColor(c.bg[1], c.bg[2], c.bg[3], 0.94)
@@ -759,6 +803,10 @@ function ST.worldCard(f)
 		u:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 3, 0)
 		u:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, -3)
 		for _, t in ipairs({ r, u }) do t:SetColorTexture(c.shadow[1], c.shadow[2], c.shadow[3], 1) end
+	end
+	if c.veil then
+		f:SetBackdropColor(c.bg[1], c.bg[2], c.bg[3], 0.72)
+		f:SetBackdropBorderColor(c.edge[1], c.edge[2], c.edge[3], 0.35)
 	end
 	if c.neon then
 		local top = f:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -1267,13 +1315,14 @@ local function layoutCard(frame, card, width, look)
 			if SKIN.card == "sauce" then tile:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 			elseif SKIN.card == "hud" then tile:SetColorTexture(look.tint[1], look.tint[2], look.tint[3], 0.10)
 			elseif SKIN.card == "arcade" then tile:SetColorTexture(COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 0.22)
+			elseif SKIN.card == "veil" then tile:SetColorTexture(0, 0, 0, 0)
 			else tile:SetColorTexture(look.tint[1], look.tint[2], look.tint[3], 0.18) end
 			local icon = frame:CreateTexture(nil, "OVERLAY")
 			icon:SetSize(14, 14)
 			icon:SetPoint("CENTER", tile, "CENTER")
 			icon:SetTexture(look.icon)
 			if SKIN.card == "sauce" then icon:SetVertexColor(COLORS.panel[1], COLORS.panel[2], COLORS.panel[3])
-			elseif SKIN.card == "hud" then icon:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
+			elseif SKIN.card == "hud" or SKIN.card == "veil" then icon:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
 			else icon:SetVertexColor(look.tint[1], look.tint[2], look.tint[3]) end
 			x = x + 30
 			tileAt = tile
@@ -1289,14 +1338,15 @@ local function layoutCard(frame, card, width, look)
 			-- the title in the style's font: slab (label), Bungee (arcade), amber mono (terminal), gold Cinzel (forged)
 			t = frame:CreateFontString(nil, "OVERLAY")
 			font(t, SKIN.titleSize or 21, "", sfont("title"))
-			local tc = ({ sauce = COLORS.text, arcade = COLORS.accent, hud = COLORS.gold, forged = COLORS.gold })[SKIN.card]
+			local tc = ({ sauce = COLORS.text, arcade = COLORS.accent, hud = COLORS.gold, forged = COLORS.gold, veil = { 1, 0.93, 0.76 } })[SKIN.card]
 				or { 1, 0.96, 0.92 }
 			t:SetTextColor(tc[1], tc[2], tc[3])
 			t:SetJustifyH("LEFT")
 			t:SetShadowOffset(0, SKIN.light and 0 or -1)
 			if t.SetShadowColor then t:SetShadowColor(0, 0, 0, SKIN.light and 0 or 0.8) end
 			-- (centred on the icon's tile, whatever the font's own spacing above and below)
-			if tileAt then t:SetPoint("LEFT", tileAt, "RIGHT", 8, 0) else t:SetPoint("TOPLEFT", x, -pad + 7) end
+			-- (titleDY: a nudge for a font that sits high in its own line, as Teko does)
+			if tileAt then t:SetPoint("LEFT", tileAt, "RIGHT", 8, SKIN.titleDY or 0) else t:SetPoint("TOPLEFT", x, -pad + 7) end
 		end
 		t:SetText(SKIN.caps and not native and ST.upper(card.title) or card.title)
 		if card.note then
@@ -1316,7 +1366,7 @@ local function layoutCard(frame, card, width, look)
 			elseif SKIN.card == "original" then
 				line = frame:CreateTexture(nil, "ARTWORK")
 				line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6)
-			else line = hairline(frame, SKIN.card == "arcade" and COLORS.violet or COLORS.gold, SKIN.card == "forged" and 0.5 or 0.7) end
+			else line = hairline(frame, SKIN.card == "arcade" and COLORS.violet or COLORS.gold, (SKIN.card == "forged" or SKIN.card == "veil") and 0.4 or 0.7) end
 			line:SetHeight(1)
 			line:SetPoint("TOPLEFT", pad, -(pad + 23))
 			line:SetPoint("TOPRIGHT", -pad, -(pad + 23))
@@ -1591,7 +1641,7 @@ local function segmented(label, options, get, set, note, onHover)
 				b:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				local raw = ST.raw
-				local c = SKIN.band == "hud" and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
+				local c = (SKIN.band == "hud" or SKIN.band == "veil") and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
 				raw(b.text, c[1], c[2], c[3])
 				if SKIN.band == "arcade" then ST.outlined(b.text, 13, false, true) end
 			elseif on then
@@ -1713,7 +1763,7 @@ function ST.picker()
 		top:SetHeight(4)
 		top:SetColorTexture(c.accent[1], c.accent[2], c.accent[3], 1)
 		b.name = b:CreateFontString(nil, "OVERLAY")
-		local head = ST.FONTS .. st.head .. ".ttf"
+		local head = st.head:find("\\", 1, true) and st.head or (ST.FONTS .. st.head .. ".ttf")
 		b.name:SetFont(head, math.floor(15 * (st.headScale or 1) + 0.5), st.light and "" or "OUTLINE")
 		local tc = st.light and c.text or c.gold
 		b.name:SetTextColor(tc[1], tc[2], tc[3])
@@ -1728,11 +1778,12 @@ function ST.picker()
 			sw:SetPoint("BOTTOMLEFT", 10 + (j - 1) * 16, 10)
 			sw:SetColorTexture(c[k][1], c[k][2], c[k][3], 1)
 		end
-		b.check = b:CreateFontString(nil, "OVERLAY")
-		b.check:SetFont(head, 11, "")
-		b.check:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
-		b.check:SetPoint("BOTTOMRIGHT", -8, 9)
-		b.check:SetText(st.caps and "PICKED" or "Picked")
+		-- (the picked one: a tick in its accent, bottom right, clear of the swatches on a narrow tile)
+		b.check = b:CreateTexture(nil, "OVERLAY")
+		b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+		b.check:SetSize(20, 20)
+		b.check:SetVertexColor(c.accent[1], c.accent[2], c.accent[3])
+		b.check:SetPoint("BOTTOMRIGHT", -4, 4)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetColorTexture(1, 1, 1, 0.06)
@@ -1756,7 +1807,7 @@ function ST.picker()
 	return {
 		frame = f, refresh = refresh, label = "Style",
 		fit = function(width)
-			local w = math.floor((width - 4 * 10) / 5)
+			local w = math.floor((width - (#tiles - 1) * 10) / #tiles)
 			for i, b in ipairs(tiles) do
 				b:ClearAllPoints()
 				b:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (w + 10), 0)
@@ -4406,6 +4457,19 @@ local function styleNav(b, selected)
 		if b.bar then b.bar:SetShown(false) end
 		return
 	end
+	if kind == "veil" then
+		-- (the picked page in gold, a faint gold light fading from its left; the rest in cream)
+		if selected then
+			fade(b.bg, "HORIZONTAL", { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.12 }, { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0 })
+			b.name:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+		else
+			ST.flat(b.bg, 0, 0, 0, 0)
+			b.name:SetTextColor(COLORS.text[1] * 0.92, COLORS.text[2] * 0.92, COLORS.text[3] * 0.92)
+		end
+		b.tile:SetColorTexture(0, 0, 0, 0)
+		if b.bar then b.bar:SetShown(false) end
+		return
+	end
 	if kind == "neon" then
 		-- (Synthwave: the picked row lit in indigo, a neon bar blue into pink down its left edge)
 		if selected then
@@ -4463,7 +4527,16 @@ end
 function ST.card(f, card, tint)
 	local kind = SKIN.card
 	paint(f, COLORS.panel, kind == "hud" and 0.85 or 1)
-	if kind == "sauce" then
+	if kind == "veil" then
+		-- (no panel: a gold line along the top, brightest at the left, over the world)
+		f:SetBackdropColor(0, 0, 0, 0.18)
+		f:SetBackdropBorderColor(0, 0, 0, 0)
+		local top = f:CreateTexture(nil, "ARTWORK")
+		top:SetPoint("TOPLEFT", 0, 0)
+		top:SetPoint("TOPRIGHT", 0, 0)
+		top:SetHeight(1)
+		fade(top, "HORIZONTAL", { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.5 }, { COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0 })
+	elseif kind == "sauce" then
 		f:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 	elseif kind == "arcade" then
 		-- (a neon edge along the top, blue into pink, and a faint dusk from it)
@@ -4704,7 +4777,7 @@ local function buildWindow()
 	local titles = {
 		original = "SPICY |cffe8552aKILL STREAKS|r", sauce = "SPICY |cff" .. hex .. "KILL STREAKS|r",
 		arcade = "SPICY |cffff7a1aKILL STREAKS|r", hud = "SPICY KILL STREAKS |cffb07a00// WAR ROOM|r",
-		forged = "Spicy Kill Streaks",
+		forged = "Spicy Kill Streaks", veil = "Spicy Kill Streaks",
 	}
 	name:SetText(titles[SKIN.band] or titles.original)
 	-- (a line over the name on the label and the terminal)
@@ -4755,7 +4828,7 @@ local function buildWindow()
 	nav:SetPoint("BOTTOMLEFT", 1, 1)
 	nav:SetWidth(NAV_W)
 	nav:SetBackdrop({ bgFile = WHITE })
-	nav:SetBackdropColor(COLORS.nav[1], COLORS.nav[2], COLORS.nav[3], SKIN.light and 1 or 0.92)
+	nav:SetBackdropColor(COLORS.nav[1], COLORS.nav[2], COLORS.nav[3], SKIN.light and 1 or (SKIN.veil and 0.35 or 0.92))
 	-- (lighter at the top, and a fading edge on its right)
 	local navSheen = nav:CreateTexture(nil, "BACKGROUND", nil, 1)
 	navSheen:SetPoint("TOPLEFT")
@@ -4768,7 +4841,7 @@ local function buildWindow()
 		navEdge:Hide()
 	else
 		-- (the label's double rule, the arcade's yellow, the terminal's amber, the iron seam)
-		local e = ({ sauce = COLORS.border, arcade = { 0.16, 0.15, 0.32 }, hud = COLORS.border, forged = { 0.30, 0.26, 0.21 } })[SKIN.band] or COLORS.border
+		local e = ({ sauce = COLORS.border, arcade = { 0.16, 0.15, 0.32 }, veil = { 0.30, 0.25, 0.15 }, hud = COLORS.border, forged = { 0.30, 0.26, 0.21 } })[SKIN.band] or COLORS.border
 		navEdge:SetWidth((SKIN.band == "hud" or SKIN.band == "arcade") and 1 or (SKIN.band == "sauce" and 3 or 2))
 		navEdge:SetColorTexture(e[1], e[2], e[3], 1)
 	end
@@ -4801,7 +4874,7 @@ local function buildWindow()
 		b.name:SetPoint("LEFT", b.tile, "RIGHT", 10, 0)
 		if SKIN.nav ~= "original" then
 			-- (the style's label font, in capitals where it has them)
-			local size = ({ ink = 16, neon = 18, terminal = 13, banner = 12 })[SKIN.nav] or 13
+			local size = ({ ink = 16, neon = 18, terminal = 13, banner = 12, veil = 14 })[SKIN.nav] or 13
 			font(b.name, size, "", sfont("labelFont"))
 			b.label = SKIN.caps and ST.upper(s.label) or s.label
 		end
@@ -4841,14 +4914,14 @@ local function buildWindow()
 				end
 				header:SetPoint("TOPLEFT", 14, -(y + 8))
 				local label = group[1]
-				if SKIN.nav == "neon" then
-					-- (spaced capitals, as on a synth's panel)
-					font(header, 14, "", sfont("labelFont"))
+				if SKIN.nav == "neon" or SKIN.nav == "veil" then
+					-- (spaced capitals, as on a synth's panel, or a quiet heading over the world)
+					font(header, SKIN.nav == "veil" and 10 or 14, "", sfont("labelFont"))
 					label = ST.upper(label):gsub("(.)", "%1 "):gsub(" +$", "")
 				end
 				header:SetText(SKIN.nav == "terminal" and ("-- " .. label) or label)
 				if SKIN.nav ~= "original" then
-					local rule = hairline(menu, SKIN.nav == "neon" and COLORS.violet or COLORS.accent, SKIN.nav == "neon" and 0.35 or 0.5)
+					local rule = hairline(menu, SKIN.nav == "neon" and COLORS.violet or COLORS.accent, (SKIN.nav == "neon" or SKIN.nav == "veil") and 0.3 or 0.5)
 					rule:SetPoint("LEFT", header, "RIGHT", 8, 0)
 					rule:SetPoint("RIGHT", menu, "RIGHT", -14, 0)
 				end
@@ -5164,6 +5237,7 @@ end
 -- Build the window again in the style just picked, on the page it was on, if it was open
 function ui.rebuild()
 	if not win then return end
+	useHost(hosts.window) -- (the window's page, even while WoW's Options draw theirs)
 	local page, shown = current, win:IsShown()
 	local point = { win:GetPoint() }
 	ui.reset()
@@ -5956,13 +6030,14 @@ local function buildSetup()
 		if SKIN.button ~= "original" then
 			primary:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = SKIN.edge or 1 })
 			primary:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
-			local e = SKIN.button == "forged" and COLORS.gold or (SKIN.button == "arcade" and { 1, 0.72, 0.40 } or COLORS.border)
+			local e = SKIN.button == "forged" and COLORS.gold or (SKIN.button == "arcade" and { 1, 0.72, 0.40 } or (SKIN.button == "veil" and { 0.54, 0.39, 0.13 } or COLORS.border))
 			primary:SetBackdropBorderColor(e[1], e[2], e[3], 1)
-			if SKIN.button == "arcade" then
+			if SKIN.button == "arcade" or SKIN.button == "veil" then
 				local fill = primary:CreateTexture(nil, "BACKGROUND", nil, 1)
 				fill:SetPoint("TOPLEFT", 1, -1)
 				fill:SetPoint("BOTTOMRIGHT", -1, 1)
-				fade(fill, "HORIZONTAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1 })
+				if SKIN.button == "veil" then fade(fill, "VERTICAL", { 0.79, 0.60, 0.23, 1 }, { 1, 0.84, 0.48, 1 })
+				else fade(fill, "HORIZONTAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1 }) end
 			end
 			primary.styledText = SKIN.button
 		end
@@ -5972,6 +6047,7 @@ local function buildSetup()
 		primary.text = primary:CreateFontString(nil, "OVERLAY")
 		font(primary.text, 18, "", primary.styledText and sfont("labelFont") or nil)
 		if primary.styledText == "terminal" then primary.text:SetTextColor(COLORS.bg[1], COLORS.bg[2], COLORS.bg[3]) end
+		if primary.styledText == "veil" then primary.text:SetTextColor(0.11, 0.08, 0.02) primary.text:SetShadowOffset(0, 0) end
 		if primary.styledText == "arcade" then ST.outlined(primary.text, 18) end
 		primary.text:SetPoint("CENTER")
 		primary:SetScript("OnClick", goNext)

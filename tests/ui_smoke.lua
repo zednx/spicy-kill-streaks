@@ -298,6 +298,27 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
+step("Modern styles: picking one builds the open window again in it, on the page it was on", function()
+  local order = {}
+  for key in pairs(ns.ui.styles) do order[#order + 1] = key end
+  table.sort(order)
+  ns.ui.setMode("modern")
+  ns.ui.open("sound")
+  for _, key in ipairs(order) do
+    ns.ui.show("sound")
+    ns.ui.setStyle(key)
+    runTimers()
+    local after = rawget(_G, "SpicyKillStreaksWindow")
+    assert(ns.ui.style() == key, "style not picked: " .. key)
+    assert(after and after.__shown, key .. ": the window isn't open after the switch")
+    assert(ns.ui.current == "sound", key .. ": not back on the page it was on: " .. tostring(ns.ui.current))
+    for _, page in ipairs({ "home", "screen", "bounty", "kudos" }) do ns.ui.show(page) end
+  end
+  ns.ui.setStyle("original")
+  runTimers()
+  assert(ns.core.db().profile.style == nil, "the Original isn't saved as nil")
+  ns.ui.show("home")
+end)
 for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "bounty", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
@@ -793,8 +814,13 @@ step("KOS guild sharing: theirs on our tooltips, ours in answer, on by default",
 end)
 step("the window opens on Home, and the preview follows the page", function()
   local function button(label)
+    -- (in the window that's open: a style switch leaves the old window's hidden buttons behind)
+    local win = rawget(_G, "SpicyKillStreaksWindow")
+    local function inWin(o)
+      while o do if o == win then return true end o = o.__parent end
+    end
     for _, fs in ipairs(FONTSTRINGS) do
-      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick then return fs.__parent end
+      if fs.__text == label and fs.__parent and fs.__parent.__scripts.OnClick and inWin(fs) then return fs.__parent end
     end
   end
   ns.ui.open()

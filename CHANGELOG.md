@@ -2,12 +2,13 @@
 
 ## v2.15.0
 
-- **Five styles for the Modern theme.** Pick one under **Theme** on the Home page; everything open switches at once:
+- **Six styles for the Modern theme.** Pick one under **Theme** on the Home page; everything open switches at once:
   - **Original** (the default): the Modern look you know, unchanged.
   - **Hot sauce label:** a small-batch hot sauce label after dark. Ink-black panels with cream edges and chilli-red hard shadows, a cream label across the top with "Est. Azeroth, small batch, extra hot" over the name, slab headings in Alfa Slab One, and the page you're on in a cream block.
   - **Synthwave arcade:** a neon night drive. A deep indigo night sky with stars in the header, a blue-to-pink-to-orange neon edge, cards with a neon line along the top, orange titles in Teko, and pink-to-orange buttons with outlined white labels that stay easy to read.
   - **War room HUD:** an amber war-room terminal. Monospaced Share Tech Mono throughout, amber corner brackets on every card, a red status light and a "> " prompt on the page you're on.
   - **Forged in Azeroth:** iron and carved stone. Cinzel Decorative in gold, iron edges with a thin gold trim, carved shadows, and a blood-red banner for the page you're on.
+  - **Veil:** for immersion. A see-through window over the world, headings in WoW's own quest font (Morpheus) in gold, no boxes, gold hairlines and gold-leaf buttons, so the game stays in view.
   - Kudos cards, the radar alert and Nearby list and the heat gauge follow the style too, with no glows spilling past their edges. Picking a style rebuilds the window on the spot, where it stood. Synthwave's stars twinkle and embers drift up off its neon edge. The Classic WoW theme stays as it was. New fonts: restart the game once after updating.
 - **Team combos.** Kills by anyone in your party (or raid) within a few seconds of each other chain into one **TEAM COMBO** at the top of the screen. It shows once two of you are in it and climbs with every kill: *Tag team!*, *Hat trick!*, *Four-alarm fire!*, *Wolf pack!*, *Scoville overload!*, *Total party carnage!*, then *CALL THE FIRE BRIGADE!*, getting hotter in colour. Under it: a chilli for each kill, who got how many (the latest scorer lit up), and a bar that drains until the chain breaks (it flickers in the last two seconds). Each kill plays a stinger a level higher (Inferno, or any set) with a burst of sparkles, and the edges flash from x4. When the chain breaks: **COMBO x6!**, how many kills in how long, and the **MVP** (whoever got the most), plus a line in chat.
   - Everyone in the party who runs the addon sees the same combo: it's worked out from the kills themselves (the game's killing blow for party members and their pets nearby, and their own shared kills when they're further away), so the same kill never counts twice. Party members on older versions still feed your combos when they share their kills.

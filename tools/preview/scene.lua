@@ -87,7 +87,7 @@ function PREVIEW.run(env)
 		RAID_CLASS_COLORS = { ROGUE = { colorStr = "fffff468" }, WARRIOR = { colorStr = "ffc69b6d" },
 			MAGE = { colorStr = "ff3fc7eb" }, MONK = { colorStr = "ff00ff98" } }
 	end
-	-- "@sauce", "@arcade", "@hud", "@forged" or "@original": the Modern theme in that style
+	-- "@sauce", "@arcade", "@hud", "@forged", "@veil" or "@original": the Modern theme in that style
 	local style = shown:match("@(%a+)$")
 	if style and ui.styles and ui.styles[style] then
 		shown = shown:gsub("@%a+$", "")
