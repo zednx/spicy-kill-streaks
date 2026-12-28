@@ -14,6 +14,10 @@ ns.patchNotes = {
 			{ "Heat", "A chilli gauge that fills with every kill and cools when you stop: five quick kills and you're ON FIRE!" },
 			{ "Heat", "Friends see your heat on your tooltip and you see theirs, with a line when one catches fire" },
 			{ "Heat", "Who's hot (the Heat page, /sks heat) and records: times on fire, longest on fire" },
+			{ "Bounties", "Put a price on an enemy's head: guildmates see WANTED on their tooltip and the radar" },
+			{ "Bounties", "BOUNTY CLAIMED! for the killing blow: the poster stamped, a shower of coins and a ka-ching" },
+			{ "Bounties", "What you owe and are owed, and a Pay bounty button at the mailbox that fills the mail in" },
+			{ "Bounties", "The bounty board: open bounties, claimed ones with who's paid, and a Top hunters leaderboard" },
 		},
 	},
 	{

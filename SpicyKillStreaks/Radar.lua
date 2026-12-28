@@ -120,8 +120,13 @@ function radar.fixPlates()
 	return true
 end
 
--- What the KOS list and At War say about a player: "KOS", "WAR" or nil (their own alerts play)
+-- What the bounties, the KOS list and At War say about a player: "WANTED", "KOS", "WAR" or nil
+-- (their own alerts play)
 local function tagOf(guid, name, guild)
+	if ns.bounty and ns.bounty.total then
+		local ok, total = pcall(ns.bounty.total, guid)
+		if ok and total then return "WANTED" end
+	end
 	local kos = ns.kos
 	if kos and kos.entry and kos.entry(guid) then return "KOS" end
 	local war = ns.war
@@ -484,11 +489,15 @@ local function buildList(look, parent)
 				local _, what = radar.badgeOf(self.entry)
 				local word = what == "KOS" and "|cffff5544On your KOS list|r" or what == "WAR" and "|cffff5544From a guild you're at war with|r"
 					or radar.MOOD_TEXT[what or ""]
+				if what == "WANTED" and ns.bounty then
+					local total = self.entry.bounty or ns.bounty.total(self.entry.guid)
+					word = "|cffffd100WANTED: " .. ns.bounty.goldText(total or 0) .. " bounty|r"
+				end
 				if word then GameTooltip:AddLine(word) end
 				if radar.markOf(self.entry) and not self.entry.tag then GameTooltip:AddLine("(your mark)", 0.75, 0.75, 0.75) end
 				local line = radar.moodLine(self.entry)
 				if line then GameTooltip:AddLine(line, 0.85, 0.82, 0.78) end
-				GameTooltip:AddLine("Right-click: mark, KOS, Do not kill, copy name", 0.75, 0.75, 0.75)
+				GameTooltip:AddLine("Right-click: mark, KOS, bounty, Do not kill, copy name", 0.75, 0.75, 0.75)
 				GameTooltip:Show()
 			end)
 			row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -541,6 +550,22 @@ function radar.scoreText(e)
 	if not kills then return "" end
 	local colour = kills > deaths and "ff66dd77" or (kills < deaths and "ffff6655" or "ffb8b0a8")
 	return ("  |c%s%d-%d|r"):format(colour, kills, deaths)
+end
+
+-- "  150g" after a wanted player's name (a guild bounty, Bounty.lua), or ""
+function radar.bountyText(e)
+	local total = e.bounty
+	if total == nil and not e.sample and ns.bounty and ns.bounty.total then total = ns.bounty.total(e.guid) end
+	if not total then return "" end
+	return "  |cffffd100" .. (total > 0 and ns.bounty.goldText(total) or "WANTED") .. "|r"
+end
+
+-- A bounty went up or came down: the Nearby list's tags follow
+function radar.retag()
+	for guid, e in pairs(seen) do
+		if not e.sample then e.tag = tagOf(guid, e.name, e.guild) end
+	end
+	if list and list:IsShown() then radar.refreshList() end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -631,6 +656,7 @@ end
 radar.MOOD_TEXT = { hostile = "|cffff8a3dHostile|r", peaceful = "|cff7fd18bPeaceful|r" }
 -- The small icon before a player's level: KOS and At War (theirs), else Hostile or Peaceful
 radar.BADGES = {
+	WANTED = { icon = "bounty", color = { 1, 0.82, 0 } },
 	KOS = { icon = "kos", color = { 1, 0.33, 0.27 } },
 	WAR = { icon = "war", color = { 1, 0.33, 0.27 } },
 	hostile = { icon = "hostile", color = { 1, 0.54, 0.24 } },
@@ -718,7 +744,7 @@ local function fillRows(f, rows, now)
 		if e then
 			local r, g, b = classColor(e.class)
 			row.dot:SetVertexColor(r, g, b, 1)
-			row.name:SetText((e.name or "?") .. radar.scoreText(e))
+			row.name:SetText((e.name or "?") .. radar.scoreText(e) .. radar.bountyText(e))
 			row.name:SetTextColor(r, g, b)
 			local age = now - e.last
 			local info = (levelText(e.level) or "")
@@ -835,6 +861,7 @@ function radar.sampleList()
 			first = now, last = now - (i - 1) * 14, onPlate = i == 1, sample = true }
 	end
 	seen["Player-0-SAMPLE2"].tag = "KOS"
+	seen["Player-0-SAMPLE4"].tag, seen["Player-0-SAMPLE4"].bounty = "WANTED", 150
 	local f = listFrame()
 	f.demo = true
 	radar.refreshList()
@@ -905,6 +932,14 @@ function radar.menuItems(e)
 			changed()
 			core().chat((e.name or "?") .. " is on your Do not kill list.")
 		end }
+	-- a bounty (Bounty.lua): the page, with them picked
+	if ns.bounty and ns.bounty.openFor then
+		local mineUp = false
+		for _, b in ipairs(ns.bounty.mine and ns.bounty.on() and ns.bounty.mine() or {}) do if b.target == e.guid then mineUp = true end end
+		out[#out + 1] = { text = mineUp and "Raise my bounty" or "Put a bounty on them", run = function()
+			ns.bounty.openFor(e.guid, e.name, e.class)
+		end }
+	end
 	if e.sample then -- (the "Try it" samples: the lists stay as they are)
 		for _, it in ipairs(out) do it.run = function() core().chat("That's a sample player: your lists stay as they are.") end end
 	end
@@ -936,7 +971,7 @@ function radar.openRowMenu(owner, e)
 		menu.title:SetJustifyH("LEFT")
 		menu.title:SetWordWrap(false)
 		menu.items = {}
-		for i = 1, 6 do
+		for i = 1, 8 do
 			local b = CreateFrame("Button", nil, menu)
 			b:SetSize(MENU_W - 12, ITEM_H)
 			b:SetPoint("TOPLEFT", 6, -26 - (i - 1) * ITEM_H)

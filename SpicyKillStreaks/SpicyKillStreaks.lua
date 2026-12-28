@@ -217,6 +217,17 @@ local defaults = {
 			scale = 1,
 			-- point: where the gauge sits once moved
 		},
+		-- Guild bounties (Bounty.lua): prices on enemy players' heads, WANTED on tooltips and the radar
+		bounty = {
+			enabled = true,
+			sightings = true,  -- "WANTED: <name> nearby!" when one shows up
+			sound = true,      -- the ka-ching, the wanted sting
+			posters = true,    -- a poster when a guildmate puts up a new bounty
+			claims = true,     -- a poster when a guildmate claims one
+			chat = true,       -- lines in chat for the guild's bounties
+			days = 7,          -- how long a new bounty stays up
+			-- px, py: where the poster sits once moved
+		},
 		-- At War (War.lua): guild wars, Scoville reputation and sighting alerts
 		war = {
 			enabled = true,
@@ -1843,11 +1854,11 @@ local function registerKill(victim, isDuel, notGank)
 		local grouped = type(IsInGroup) == "function" and IsInGroup()
 		if grouped and not isSecret(grouped) then
 			debugPrint("gank:", victim, "- in a group, so no honor check")
-			SPECIAL.registerGank(victim)
+			SPECIAL.registerGank(victim, SPECIAL.lastVictimGUID)
 			return
 		end
 		-- Every gank still waiting is ruled out by an honorable kill (two at once: neither is sure)
-		local pending = { victim = victim, honor = false }
+		local pending = { victim = victim, honor = false, guid = SPECIAL.lastVictimGUID }
 		SPECIAL.pendingGanks = SPECIAL.pendingGanks or {}
 		SPECIAL.pendingGanks[pending] = true
 		debugPrint("gank: candidate", victim, "- waiting for an honorable kill")
@@ -1855,9 +1866,12 @@ local function registerKill(victim, isDuel, notGank)
 			SPECIAL.pendingGanks[pending] = nil
 			if pending.honor then
 				debugPrint("gank: honor came, a normal kill after all")
+				-- (the victim's GUID again, for the KOS list and bounties)
+				SPECIAL.lastVictimGUID = pending.guid
 				registerKill(pending.victim, false, true)
+				SPECIAL.lastVictimGUID = nil
 			else
-				SPECIAL.registerGank(pending.victim)
+				SPECIAL.registerGank(pending.victim, pending.guid)
 			end
 		end)
 		return
@@ -2020,6 +2034,8 @@ local function registerKill(victim, isDuel, notGank)
 	if not isDuel and SPECIAL.ns.war then pcall(SPECIAL.ns.war.onKill, victim, SPECIAL.lastVictimGUID) end
 	-- Our part of a team combo with the party (Combo.lua)
 	if not isDuel and SPECIAL.ns.combo then pcall(SPECIAL.ns.combo.ownKill, victim) end
+	-- A player with a bounty on them (Bounty.lua): BOUNTY CLAIMED, after the kill's own callout
+	if not isDuel and SPECIAL.ns.bounty then pcall(SPECIAL.ns.bounty.onKill, victim, SPECIAL.lastVictimGUID) end
 
 	-- Tell other Spicy Kill Streaks users in the group and guild
 	syncSendKill(isDuel and "U" or "K", victim, streak, multi, rank, bigGame and "B" or false)
@@ -2118,8 +2134,10 @@ local function registerDeath(killer, isDuel, killerGUID)
 end
 
 -- We ganked someone: shame instead of fame. Not part of the streak, no multikill, no rank.
-function SPECIAL.registerGank(victim)
+function SPECIAL.registerGank(victim, guid)
 	local profile = db.profile
+	-- A gank still claims a bounty (Bounty.lua): the guild wanted them down
+	if guid and not testing and SPECIAL.ns.bounty then pcall(SPECIAL.ns.bounty.onKill, victim, guid) end
 	local level = Levels.of(victim)
 	local flair = SPECIAL.FLAIR[math.random(#SPECIAL.FLAIR)]
 	announce((playerName or "You") .. " ganked a level " .. tostring(level or "?") .. " " .. victim .. ". " .. flair, "death")
@@ -3339,12 +3357,17 @@ function events.CHAT_MSG_ADDON(prefix, message, channel, sender)
 	if (kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "C" or kind == "A" or kind == "Y")
 		and not SPECIAL.scopeAllowsChannel(channel) then return end
 	-- Every message carries the sender's version second
-	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" or kind == "Y" or kind == "P" then
+	if kind == "K" or kind == "U" or kind == "T" or kind == "D" or kind == "V?" or kind == "V!" or kind == "R" or kind == "A" or kind == "W" or kind == "B" or kind == "X" or kind == "F?" or kind == "F!" or kind == "G" or kind == "Z" or kind == "C" or kind == "Y" or kind == "P" or kind == "H" then
 		noticeVersion(sender, fields[2])
 	end
 	-- At War: declarations, the war's kills and deaths (War.lua)
 	if kind == "Z" then
 		if SPECIAL.ns.war then SPECIAL.ns.war.receive(sender, channel, fields) end
+		return
+	end
+	-- Guild bounties (Bounty.lua)
+	if kind == "H" then
+		if SPECIAL.ns.bounty then SPECIAL.ns.bounty.receive(sender, channel, fields) end
 		return
 	end
 	-- A guildmate's KOS / Do not kill list (Kos.lua)
@@ -5687,6 +5710,9 @@ local function initialize()
 					chat(ok and (name .. " is on your KOS list (unconfirmed until you see them).") or ("Not added: " .. tostring(why) .. "."))
 				end
 			end
+		elseif command == "bounty" or command == "bounties" or strmatch(command, "^bounty%s") then
+			-- /sks bounty [gold] [note] (the targeted enemy), /sks bounty <name> <gold> [note], /sks bounties
+			if SPECIAL.ns.bounty then SPECIAL.ns.bounty.slash(text) end
 		elseif command == "war" or strmatch(command, "^war%s") or strmatch(command, "^peace%s") then
 			-- /sks war <guild> (officers): declare war, with no kill target or end time; /sks peace <guild>
 			local W = SPECIAL.ns.war

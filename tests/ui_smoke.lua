@@ -298,7 +298,7 @@ step("the menu: pages grouped under headings", function()
   assert(ns.ui.current == "aid", "Request help didn't open")
   ns.ui.show("home")
 end)
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "bounty", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("section " .. id, function() ns.ui.show(id) end)
 end
 step("live preview: every moment plays on the stage, hovering a setting plays its own", function()
@@ -1218,7 +1218,7 @@ step("sound board plays", function() for _, e in ipairs(ns.core.special.soundBoa
 ns.core.openStats = function() end
 -- Click every control on every page: switches, dropdowns (and the rows of their lists), sliders,
 -- text boxes and buttons
-for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
+for _, id in ipairs({ "home", "classic", "announcer", "sound", "screen", "heat", "friends", "aid", "kudos", "kos", "bounty", "war", "challenges", "records", "stats", "board", "extras", "soundboard", "about", "news" }) do
   step("every control on " .. id, function()
     ns.ui.open()
     local before = #ALLFRAMES
@@ -4526,6 +4526,289 @@ step("team combos: the party leader's seconds between kills count for everyone",
   for _, m in ipairs(sent) do assert(not m:find("P\t", 1, true), "sent with party sharing off") end
   CB.leader = nil
   IsInGroup, IsInRaid, GetNumGroupMembers, UnitGUID, UnitName, UnitIsGroupLeader, C_ChatInfo.SendAddonMessage, P.combo.window, P.sync.shareparty = unpack(saved, 1, 9)
+end)
+step("bounties: post on the target, WANTED on tooltips and the radar, a guildmate's adds up, a sighting", function()
+  local B, core = ns.bounty, ns.core
+  local P = core.db().profile
+  P.sync.shareguild = true
+  -- (the click-every-control step above flipped the page's switches, and left the poster unlocked)
+  for _, key in ipairs({ "enabled", "sightings", "sound", "posters", "claims", "chat" }) do P.bounty[key] = true end
+  ns.ui.bountyForm.moving = false
+  B.unlock(false)
+  B.loginAt = -100
+  local me = core.playerGUID()
+  assert(me == "Player-1-0001", "player GUID " .. tostring(me))
+  local saved = { UnitExists, UnitIsPlayer, UnitCanAttack, UnitGUID, GetUnitName, UnitClass, C_ChatInfo.SendAddonMessage, core.showText }
+  local T = "Player-1-0B01"
+  UnitExists = function(u) return u == "target" end
+  UnitIsPlayer = function(u) return u == "target" or u == "mouseover" end
+  UnitCanAttack = function() return true end
+  UnitGUID = function(u) if u == "target" or u == "mouseover" then return T end return "Player-1-0001" end
+  GetUnitName = function(u) return u == "target" and "Grim Reaper" or nil end
+  UnitClass = function(u) if u == "target" then return "Rogue", "ROGUE" end return "Warrior", "WARRIOR" end
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel .. ":" .. m return 0 end
+  -- /sks bounty <gold> <note> on the target: a "+" to the guild, and they go on our KOS list
+  SlashCmdList.SPICYKILLSTREAKS("bounty 150 ganked me |cffff0000twice|r")
+  local total, list = B.forTarget(T)
+  assert(total == 150 and #list == 1 and list[1].own and list[1].class == "ROGUE", "not posted: " .. tostring(total))
+  assert(not list[1].note:find("|", 1, true), "a pipe got into the note: " .. list[1].note)
+  assert(ns.kos.entry(T), "not added to the KOS list")
+  local post = sent[#sent]
+  assert(post and post:find("^GUILD:H\t[^\t]+\t%+\tSpice Guild\tPlayer%-1%-0B01\tGrim Reaper\t150\t") and post:find("\tROGUE\t")
+    and post:find("\tPlayer%-1%-0001$") and #post <= 255 + 6, "the post: " .. tostring(post))
+  -- a long note is cut to fit one message
+  assert(B.post(T, "Grim Reaper", 150, string.rep("x", 200)))
+  assert(#sent[#sent] - 6 <= 255, "too long: " .. #sent[#sent])
+  B.post(T, "Grim Reaper", 150, "ganked me twice", 7, "ROGUE")
+  -- tooltips
+  local a, b = B.tooltipLines("mouseover")
+  assert(a == "WANTED: 150g bounty" and b:find("Posted by Tester", 1, true), tostring(a) .. " / " .. tostring(b))
+  local lines = {}
+  local tip = { GetUnit = function() return "Grim", "mouseover" end, AddLine = function(_, l) lines[#lines + 1] = l end, Show = function() end }
+  ns.kos.onTooltip(tip)
+  local found = false
+  for _, l in ipairs(lines) do if l == "WANTED: 150g bounty" then found = true end end
+  assert(found, "not on the tooltip: " .. table.concat(lines, " / "))
+  -- our own kill doesn't claim our own bounty
+  assert(B.onKill("Grim Reaper", T) == nil and B.forTarget(T) == 150, "claimed our own bounty")
+  -- Bob's bounty on them too: added up, a "new bounty" poster
+  local now = time()
+  local function from(who, guid, ...) return table.concat({ "H", "2.14.0", ... }, "\t") .. "\t" .. guid end
+  local bob = "Player-1-0B0B"
+  fire("CHAT_MSG_ADDON", "SpicyKS", from("Bob", bob, "+", "Spice Guild", T, "Grim Reaper", "100", tostring(now), tostring(now + 86400), "", "camped the |Hlink|h FP"), "GUILD", "Bob")
+  total, list = B.forTarget(T)
+  assert(total == 250 and #list == 2 and list[2].by == "Bob" and not list[2].note:find("|", 1, true), "Bob's bounty: " .. tostring(total))
+  local toast = rawget(_G, "SpicyKillStreaksBounty")
+  assert(toast and toast:IsShown() and toast.kind == "new", "no new bounty poster")
+  assert(#B.board() == 1 and B.board()[1].total == 250, "the board")
+  -- bad ones are turned down: too much gold, a bad GUID, another guild, a whisper, too few fields
+  for _, m in ipairs({
+    from("Eve", "Player-1-0E0E", "+", "Spice Guild", "Player-1-0C01", "Bad", "9999999", tostring(now), tostring(now + 86400), "", ""),
+    from("Eve", "Player-1-0E0E", "+", "Spice Guild", "Player-1-0C01;x", "Bad", "10", tostring(now), tostring(now + 86400), "", ""),
+    from("Eve", "Player-1-0E0E", "+", "Other Guild", "Player-1-0C01", "Bad", "10", tostring(now), tostring(now + 86400), "", ""),
+    from("Eve", "Player-1-0E0E", "+", "Spice Guild", "Player-1-0C01", "Bad", "10", tostring(now), tostring(now + 99 * 86400), "", ""),
+    from("Eve", "Player-1-0E0E", "+", "Spice Guild", "Player-1-0C01", "Bad"),
+  }) do fire("CHAT_MSG_ADDON", "SpicyKS", m, "GUILD", "Eve") end
+  fire("CHAT_MSG_ADDON", "SpicyKS", from("Eve", "Player-1-0E0E", "+", "Spice Guild", "Player-1-0C01", "Bad", "10", tostring(now), tostring(now + 86400), "", ""), "WHISPER", "Eve")
+  assert(B.forTarget("Player-1-0C01") == nil, "a bad bounty got in")
+  -- the radar tags them, shows the gold, and offers to raise ours
+  ns.radar.seen[T] = { guid = T, name = "Grim Reaper", last = GetTime(), first = GetTime() }
+  ns.radar.retag()
+  assert(ns.radar.seen[T].tag == "WANTED", "radar tag " .. tostring(ns.radar.seen[T].tag))
+  assert(ns.radar.bountyText(ns.radar.seen[T]):find("250g", 1, true), ns.radar.bountyText(ns.radar.seen[T]))
+  local raise = false
+  for _, it in ipairs(ns.radar.menuItems(ns.radar.seen[T])) do if it.text == "Raise my bounty" then raise = true end end
+  assert(raise, "no Raise my bounty on the radar's menu")
+  ns.radar.seen[T] = nil
+  -- a sighting: once, then quiet for a while
+  local shown = {}
+  core.showText = function(t) shown[#shown + 1] = t end
+  B.forgetSightings()
+  fire("PLAYER_TARGET_CHANGED"); fire("PLAYER_TARGET_CHANGED")
+  local n = 0
+  for _, t in ipairs(shown) do if t:find("^WANTED: Grim Reaper %(60%) nearby! 250g bounty") then n = n + 1 end end
+  assert(n == 1, "sightings: " .. n .. " " .. table.concat(shown, " / "))
+  UnitExists, UnitIsPlayer, UnitCanAttack, UnitGUID, GetUnitName, UnitClass, C_ChatInfo.SendAddonMessage, core.showText = unpack(saved, 1, 8)
+end)
+
+step("bounties: the killing blow claims a guildmate's (the poster stamped), and a stale post gets the claim back", function()
+  local B, core = ns.bounty, ns.core
+  local T, bob = "Player-1-0B01", "Player-1-0B0B"
+  local saved = C_ChatInfo.SendAddonMessage
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel .. ":" .. m return 0 end
+  local before = B.stats().claimed or 0
+  local P = core.db().profile
+  local savedGank = P.dogank
+  P.dogank = false
+  core.special.lastVictimGUID = T
+  core.registerKill("Grim Reaper")
+  core.special.lastVictimGUID = nil
+  P.dogank = savedGank
+  local claim
+  for _, m in ipairs(sent) do if m:find("^GUILD:H\t[^\t]+\tC\tSpice Guild\tPlayer%-1%-0B01\tGrim Reaper\t100\t") then claim = m end end
+  assert(claim, "no claim sent: " .. table.concat(sent, " / "))
+  -- Bob's is claimed, ours stays up
+  local total, list = B.forTarget(T)
+  assert(total == 150 and #list == 1 and list[1].own, "after the claim: " .. tostring(total))
+  local owed = B.ledger().owed[1]
+  assert(owed and owed.from == "Bob" and owed.gold == 100 and owed.target == "Grim Reaper", "not owed by Bob")
+  assert(B.stats().claimed == before + 1 and B.stats().best >= 100, "stats")
+  runTimers()
+  local toast = rawget(_G, "SpicyKillStreaksBounty")
+  assert(toast.kind == "claimed" and toast:IsShown(), "no claimed poster")
+  -- the stamp comes down, then coins, and the poster goes after a while
+  for _ = 1, 20 do B.step(toast, 0.05) end
+  assert(toast.slammed and toast.poster.stamp:IsShown(), "the stamp didn't come down")
+  for _ = 1, 200 do B.step(toast, 0.05) end
+  assert(not toast:IsShown(), "the poster stayed up")
+  -- Bob comes back online with his old bounty: ignored, and we tell him it was claimed
+  sent = {}
+  local claimT = B.store().claims[T].t
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "+", "Spice Guild", T, "Grim Reaper", "100", tostring(claimT - 60),
+    tostring(claimT + 86400), "", "", bob }, "\t"), "GUILD", "Bob")
+  runTimers()
+  assert(B.forTarget(T) == 150, "a stale bounty came back")
+  assert(#sent == 1 and sent[1]:find("\tC\t", 1, true), "the claim wasn't sent again: " .. table.concat(sent, " / "))
+  C_ChatInfo.SendAddonMessage = saved
+end)
+
+step("bounties: a guildmate claims ours (we owe them), the mailbox fills it in, taking one down", function()
+  local B, core = ns.bounty, ns.core
+  local T, alice = "Player-1-0B01", "Player-1-0A0A"
+  local saved = { C_ChatInfo.SendAddonMessage, MoneyInputFrame_SetCopper, MailFrameTab_OnClick }
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(_, m, channel) sent[#sent + 1] = channel .. ":" .. m return 0 end
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "C", "Spice Guild", T, "Grim Reaper", "150", tostring(time()), alice }, "\t"), "GUILD", "Alice")
+  assert(B.forTarget(T) == nil, "our bounty is still up after Alice's claim")
+  local owe = B.unpaid()
+  assert(owe and owe.to == "Alice" and owe.gold == 150, "not owed to Alice")
+  -- the same claim again changes nothing
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "C", "Spice Guild", T, "Grim Reaper", "150", tostring(B.store().claims[T].t), alice }, "\t"), "GUILD", "Alice")
+  local count = 0
+  for _, e in ipairs(B.ledger().owe) do if e.to == "Alice" and not e.paid then count = count + 1 end end
+  assert(count == 1, "owed twice")
+  -- the page: posters, what's owed, the hunting tiles
+  ns.ui.open(); ns.ui.show("bounty", true)
+  -- at a mailbox: Pay bounty fills it in; Send marks it paid
+  local mail = CreateFrame("Frame", "MailFrame")
+  mail:Show()
+  local copper
+  MoneyInputFrame_SetCopper = function(_, v) copper = v end
+  MailFrameTab_OnClick = function() end
+  fire("MAIL_SHOW")
+  local pay
+  for _, f in ipairs(ALLFRAMES) do if f.__parent == mail and f.__scripts.OnClick and f:IsShown() then pay = f end end
+  assert(pay, "no Pay bounty button at the mailbox")
+  pay.__scripts.OnClick(pay)
+  assert(SendMailNameEditBox:GetText() == "Alice" and SendMailSubjectEditBox:GetText() == "Bounty: Grim Reaper" and copper == 1500000,
+    "the mail: " .. tostring(SendMailNameEditBox:GetText()) .. " " .. tostring(copper))
+  fire("MAIL_SEND_SUCCESS")
+  assert(owe.paid and not B.unpaid(), "not marked paid")
+  fire("MAIL_CLOSED")
+  -- take one down: a "-" to the guild
+  assert(B.post(T, "Grim Reaper", 0, nil, 1))
+  assert(B.forTarget(T) == 0, "a bounty for glory")
+  sent = {}
+  assert(B.withdraw(T) and B.forTarget(T) == nil, "not taken down")
+  assert(sent[1] and sent[1]:find("\t%-\tSpice Guild\tPlayer%-1%-0B01\tPlayer%-1%-0001$"), tostring(sent[1]))
+  -- Bob takes his down too
+  local now = time()
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "+", "Spice Guild", "Player-1-0C02", "Other", "20", tostring(now), tostring(now + 86400), "", "", "Player-1-0B0B" }, "\t"), "GUILD", "Bob")
+  assert(B.forTarget("Player-1-0C02") == 20)
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "-", "Spice Guild", "Player-1-0C02", "Player-1-0B0B" }, "\t"), "GUILD", "Bob")
+  assert(B.forTarget("Player-1-0C02") == nil, "Bob's still up")
+  -- at login: we ask, guildmates answer with theirs; and theirs end on time
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "+", "Spice Guild", "Player-1-0C03", "Ends", "20", tostring(now), tostring(now + 5), "", "", "Player-1-0B0B" }, "\t"), "GUILD", "Bob")
+  B.prune(now + 10)
+  assert(B.forTarget("Player-1-0C03") == nil, "didn't end")
+  assert(B.post("Player-1-0C04", "Answer", 5))
+  sent = {}
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "L", "Spice Guild", "Player-1-0B0B" }, "\t"), "GUILD", "Bob")
+  runTimers(); runTimers()
+  local answers = {}
+  for _, m in ipairs(sent) do if m:find("^GUILD:H\t") then answers[#answers + 1] = m end end
+  assert(#answers == 1 and answers[1]:find("\t%+\tSpice Guild\tPlayer%-1%-0C04\t"), "no answer: " .. table.concat(sent, " / "))
+  B.withdraw("Player-1-0C04")
+  -- a gank still claims it (the GUID waits with the gank's honor check)
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "H", "2.14.0", "+", "Spice Guild", "Player-1-0C05", "Lowbie", "30", tostring(now + 1), tostring(now + 86400), "", "", "Player-1-0B0B" }, "\t"), "GUILD", "Bob")
+  local P, sp = ns.core.db().profile, ns.core.special
+  local savedGank, savedCand = P.dogank, sp.gankCandidate
+  P.dogank, sp.gankCandidate = true, function() return true end
+  sent = {}
+  sp.lastVictimGUID = "Player-1-0C05"
+  ns.core.registerKill("Lowbie")
+  sp.lastVictimGUID = nil
+  runTimers()
+  P.dogank, sp.gankCandidate = savedGank, savedCand
+  local gankClaim = false
+  for _, m in ipairs(sent) do if m:find("\tC\tSpice Guild\tPlayer%-1%-0C05\t") then gankClaim = true end end
+  assert(gankClaim and B.forTarget("Player-1-0C05") == nil, "a gank didn't claim it: " .. table.concat(sent, " / "))
+  runTimers()
+  -- switched off: nothing shows
+  ns.core.db().profile.bounty.enabled = false
+  assert(not B.on() and B.forTarget("Player-1-0B01") == nil)
+  ns.core.db().profile.bounty.enabled = true
+  -- samples, moving the poster
+  B.sample("claimed"); B.sample("guildclaim"); B.sample("new"); B.sampleSighting()
+  B.unlock(true); B.unlock(false); B.resetPlace()
+  mail:Hide()
+  C_ChatInfo.SendAddonMessage, MoneyInputFrame_SetCopper, MailFrameTab_OnClick = unpack(saved, 1, 3)
+  ns.kos.remove("Player-1-0B01"); ns.kos.remove("Player-1-0C04")
+end)
+step("bounties: the claim history, who's paid, the hunters leaderboard, and claims heard again at login", function()
+  local B, core = ns.bounty, ns.core
+  local P = core.db().profile
+  P.sync.shareguild, P.bounty.enabled = true, true
+  B.loginAt = -100
+  local s = B.store()
+  s.history, s.list, s.claims = {}, {}, {}
+  local ledger = B.ledger()
+  ledger.owe, ledger.owed = {}, {}
+  local saved = C_ChatInfo.SendAddonMessage
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(_, m) sent[#sent + 1] = m return 0 end
+  local now = time()
+  local function msg(guid, ...) return table.concat({ "H", "2.14.0", ... }, "\t") .. "\t" .. guid end
+  local bob, ann, T, U = "Player-1-0B0B", "Player-1-0A77", "Player-1-0D01", "Player-1-0D02"
+  -- Bob and we put bounties on T; Ann claims them: the history has both posters, unpaid
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(bob, "+", "Spice Guild", T, "Vex", "80", tostring(now - 60), tostring(now + 86400), "", ""), "GUILD", "Bob")
+  assert(B.post(T, "Vex", 40))
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(ann, "C", "Spice Guild", T, "Vex", "120", tostring(now)), "GUILD", "Ann")
+  local h = B.findClaim(T, now)
+  assert(h and h.hunter == "Ann" and h.gold == 120, "no history entry")
+  local state, posters = B.claimState(h)
+  assert(state == "unpaid" and #posters == 2 and posters[1].by == "Bob", "state " .. tostring(state) .. " posters " .. #posters)
+  -- Bob pays Ann: part paid
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(bob, "P", "Spice Guild", T, tostring(now), "80", "Ann"), "GUILD", "Bob")
+  assert(B.claimState(h) == "part", "after Bob paid: " .. B.claimState(h))
+  -- we pay ours (marked paid): a "P" to the guild, and the claim is paid
+  local owe = B.unpaid()
+  assert(owe and owe.to == "Ann" and owe.guid == T, "we don't owe Ann")
+  sent = {}
+  B.markPaid(owe)
+  assert(sent[1] and sent[1]:find("^H\t[^\t]+\tP\tSpice Guild\tPlayer%-1%-0D01\t" .. now .. "\t40\tAnn\t"), tostring(sent[1]))
+  assert(B.claimState(h) == "paid", "after we paid: " .. B.claimState(h))
+  -- our own claim on U, Bob's bounty: Bob's payment clears what he owes us
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(bob, "+", "Spice Guild", U, "Kor", "300", tostring(now - 30), tostring(now + 86400), "", ""), "GUILD", "Bob")
+  assert(B.forTarget(U) == 300, "Bob's bounty on Kor: " .. tostring(B.forTarget(U)))
+  local savedGank = P.dogank
+  P.dogank = false
+  core.special.lastVictimGUID = U
+  core.registerKill("Kor")
+  core.special.lastVictimGUID = nil
+  P.dogank = savedGank
+  runTimers()
+  local mine
+  for _, e in ipairs(s.history) do if e.target == U then mine = e end end
+  assert(mine and mine.mine and mine.hunter == B.myName() and mine.gold == 300, "our claim isn't in the history")
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(bob, "P", "Spice Guild", U, tostring(mine.t), "300", B.myName()), "GUILD", "Bob")
+  assert(ledger.owed[1].paid, "Bob's payment didn't clear what he owes us")
+  -- the leaderboard: us first (300g), then Ann (120g)
+  local top = B.leaders()
+  assert(#top == 2 and top[1].who == B.myName() and top[1].gold == 300 and top[2].who == "Ann", "leaders")
+  assert(B.leadersLine():find("1. " .. B.myName(), 1, true), B.leadersLine())
+  -- a guildmate logs in: we answer with our recent claim and our payment
+  sent = {}
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg("Player-1-0E0E", "L", "Spice Guild"), "GUILD", "Eve")
+  for _ = 1, 6 do runTimers() end
+  local c, p = false, false
+  for _, m in ipairs(sent) do
+    if m:find("\tC\tSpice Guild\tPlayer%-1%-0D02\t") then c = true end
+    if m:find("\tP\tSpice Guild\tPlayer%-1%-0D01\t") then p = true end
+  end
+  assert(c and p, "login answer: " .. table.concat(sent, " / "))
+  -- an old claim heard at login comes in quietly (no poster), but goes in the history
+  local toast = rawget(_G, "SpicyKillStreaksBounty")
+  if toast then toast:Hide() end
+  fire("CHAT_MSG_ADDON", "SpicyKS", msg(ann, "C", "Spice Guild", "Player-1-0D03", "Old", "10", tostring(now - 5 * 86400)), "GUILD", "Ann")
+  assert(B.findClaim("Player-1-0D03", now - 5 * 86400), "an old claim wasn't kept")
+  assert(not (toast and toast:IsShown()), "a poster for an old claim")
+  -- the page shows it all
+  ns.ui.open(); ns.ui.show("bounty", true)
+  C_ChatInfo.SendAddonMessage = saved
+  ns.kos.remove(T); ns.kos.remove(U)
 end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end

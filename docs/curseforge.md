@@ -72,6 +72,7 @@ Pick how you want to play in the quick setup, and switch any time.
 * **Guild board**: this month's top kill streaks (and most deaths) in your guild.
 
 ### PvP
+* **Bounties**: put a price on an enemy player's head. Guildmates see WANTED on their tooltip and the radar; the killing blow gets BOUNTY CLAIMED!, with the poster stamped and a shower of coins. Paid by mail, honour system.
 * **KOS list**: players who keep killing you, nemeses, and payback when you get them back. Plus a Do not kill list for your friends.
 * **At War**: guild officers declare war on another guild, and every kill on them counts.
 
@@ -96,6 +97,7 @@ Pick how you want to play in the quick setup, and switch any time.
 | `/sks snooze` | Mute the sounds for 30 minutes (`/sks snooze off` to undo) |
 | `/sks who` | See who in your group and guild runs it |
 | `/sks kos <name>` | Add a player to your KOS list |
+| `/sks bounty <gold> [why]` | Put a bounty on the enemy you've targeted (`/sks bounties`: the page) |
 | `/sks news` | What changed in each version |
 | `/sks minimap` | Show or hide the minimap button |
 | `/sks debug` | Open the debug log (handy for bug reports) |
