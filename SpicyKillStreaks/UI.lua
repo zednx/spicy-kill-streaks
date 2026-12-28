@@ -19,25 +19,25 @@ local NATIVE_TEXT, NATIVE_MUTED = { 1, 1, 1 }, { 0.62, 0.62, 0.62 }
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local COLORS = {
-	bg = { 0.052, 0.044, 0.044 },
-	panel = { 0.098, 0.082, 0.078 },
-	field = { 0.038, 0.032, 0.032 },
-	border = { 0.23, 0.185, 0.17 },
-	accent = { 1, 0.36, 0.14 },
-	gold = { 1, 0.79, 0.32 },
-	text = { 0.96, 0.93, 0.90 },
-	muted = { 0.63, 0.58, 0.55 },
+	bg = { 0.086, 0.071, 0.059 },
+	panel = { 0.125, 0.10, 0.085 },
+	field = { 0.07, 0.06, 0.05 },
+	border = { 0.29, 0.24, 0.20 },
+	accent = { 0.91, 0.33, 0.16 },
+	gold = { 0.95, 0.76, 0.31 },
+	text = { 0.93, 0.90, 0.87 },
+	muted = { 0.66, 0.61, 0.56 },
 	on = { 0.35, 1, 0.48 },
-	-- the Ember glass look (Modern): the hot end of the chilli gradient, the violet of the dusk behind it
-	hot = { 1, 0.20, 0.42 },
-	violet = { 0.58, 0.30, 0.98 },
+	-- (the styles' own: a second and third accent for gradients, a deep red, the menu's ground, a
+	-- picked tile, the header band)
+	hot = { 0.91, 0.33, 0.16 },
+	violet = { 0.69, 0.32, 0.87 },
 	deep = { 0.66, 0.13, 0.08 },
-	-- (the style's own: the menu's ground, a picked tile, the header band)
-	nav = { 0.034, 0.029, 0.03 },
-	sel = { 0.17, 0.07, 0.06 },
-	chrome = { 0.23, 0.065, 0.04 },
+	nav = { 0.07, 0.058, 0.048 },
+	sel = { 0.17, 0.11, 0.09 },
+	chrome = { 0.20, 0.07, 0.05 },
 }
--- The Modern theme's styles (profile.style; nil is Ember glass). Each has its colours (copied into
+-- The Modern theme's styles (profile.style; nil is the Original, the Modern look from before styles). Each has its colours (copied into
 -- COLORS when picked, so every COLORS user follows) and how its pieces are drawn: band (the header),
 -- nav (the picked page in the menu), card (the cards' look), button (primary buttons), glow (how much
 -- of the soft glows shows, 0 none), depth ("glass", "carved" or none), edge (border width), shadow (a
@@ -47,46 +47,40 @@ local COLORS = {
 local ST = {} -- (the styles' tables and helpers: one local, as the main chunk is near Lua's 200)
 ST.FONTS = "Interface\\AddOns\\SpicyKillStreaks\\Media\\Fonts\\"
 ST.STYLES = {
-	ember = {
-		label = "Ember glass", blurb = "Warm glass: ember and violet glows, a molten header edge.",
-		band = "ember", nav = "wash", card = "ember", button = "molten", glow = 1, depth = "glass", edge = 1, headScale = 1,
-		head = "Bangers", title = "BebasNeue", titleSize = 21, labelFont = "BebasNeue", caps = false,
+	original = {
+		label = "Original", blurb = "Spicy Kill Streaks' own Modern look: flat and dark, Bangers headings.",
+		band = "original", nav = "original", card = "original", button = "original", glow = 0, edge = 1, headScale = 1,
+		head = "Bangers", labelFont = "BebasNeue", caps = false,
 		colors = {
-			bg = { 0.052, 0.044, 0.044 }, panel = { 0.098, 0.082, 0.078 }, field = { 0.038, 0.032, 0.032 },
-			border = { 0.23, 0.185, 0.17 }, accent = { 1, 0.36, 0.14 }, gold = { 1, 0.79, 0.32 },
-			text = { 0.96, 0.93, 0.90 }, muted = { 0.63, 0.58, 0.55 }, on = { 0.35, 1, 0.48 },
-			hot = { 1, 0.20, 0.42 }, violet = { 0.58, 0.30, 0.98 }, deep = { 0.66, 0.13, 0.08 },
-			nav = { 0.034, 0.029, 0.03 }, sel = { 0.17, 0.07, 0.06 }, chrome = { 0.23, 0.065, 0.04 },
+			bg = { 0.086, 0.071, 0.059 }, panel = { 0.125, 0.10, 0.085 }, field = { 0.07, 0.06, 0.05 },
+			border = { 0.29, 0.24, 0.20 }, accent = { 0.91, 0.33, 0.16 }, gold = { 0.95, 0.76, 0.31 },
+			text = { 0.93, 0.90, 0.87 }, muted = { 0.66, 0.61, 0.56 }, on = { 0.35, 1, 0.48 },
+			hot = { 0.91, 0.33, 0.16 }, violet = { 0.69, 0.32, 0.87 }, deep = { 0.66, 0.13, 0.08 },
+			nav = { 0.07, 0.058, 0.048 }, sel = { 0.17, 0.11, 0.09 }, chrome = { 0.20, 0.07, 0.05 },
 		},
 	},
 	sauce = {
-		label = "Hot sauce label", blurb = "A small-batch hot sauce label: cream, chilli red, slab type and stamps.",
-		band = "sauce", nav = "ink", card = "sauce", button = "stamp", glow = 0, edge = 2, shadow = true, light = true, headScale = 0.78,
+		label = "Hot sauce label", blurb = "A small-batch hot sauce label after dark: ink, cream, chilli red and slab type.",
+		band = "sauce", nav = "ink", card = "sauce", button = "stamp", glow = 0, edge = 2, shadow = true, headScale = 0.78,
 		head = "AlfaSlabOne", title = "AlfaSlabOne", titleSize = 17, labelFont = "BebasNeue", caps = true,
 		colors = {
-			bg = { 0.094, 0.067, 0.055 }, panel = { 0.945, 0.89, 0.77 }, field = { 0.985, 0.955, 0.87 },
-			border = { 0.10, 0.07, 0.06 }, accent = { 0.78, 0.16, 0.12 }, gold = { 0.60, 0.38, 0.03 },
-			text = { 0.10, 0.07, 0.06 }, muted = { 0.43, 0.32, 0.22 }, on = { 0.16, 0.52, 0.20 },
-			hot = { 0.88, 0.65, 0.15 }, violet = { 0.78, 0.16, 0.12 }, deep = { 0.55, 0.10, 0.07 },
-			nav = { 0.92, 0.855, 0.72 }, sel = { 0.97, 0.80, 0.55 }, chrome = { 0.945, 0.89, 0.77 },
-		},
-		-- (its popups: the black label, cream on ink)
-		popup = {
-			bg = { 0.094, 0.067, 0.055 }, panel = { 0.16, 0.115, 0.09 }, field = { 0.07, 0.05, 0.04 },
-			border = { 0.55, 0.45, 0.32 }, gold = { 0.88, 0.65, 0.15 }, text = { 0.945, 0.89, 0.77 },
-			muted = { 0.72, 0.64, 0.52 }, on = { 0.35, 0.85, 0.40 }, sel = { 0.42, 0.10, 0.07 },
+			bg = { 0.075, 0.055, 0.045 }, panel = { 0.13, 0.095, 0.075 }, field = { 0.06, 0.045, 0.035 },
+			border = { 0.80, 0.70, 0.52 }, accent = { 0.86, 0.20, 0.14 }, gold = { 0.93, 0.70, 0.20 },
+			text = { 0.95, 0.90, 0.79 }, muted = { 0.72, 0.62, 0.48 }, on = { 0.40, 0.85, 0.40 },
+			hot = { 0.93, 0.70, 0.20 }, violet = { 0.86, 0.20, 0.14 }, deep = { 0.55, 0.10, 0.07 },
+			nav = { 0.055, 0.04, 0.032 }, sel = { 0.30, 0.08, 0.06 }, chrome = { 0.945, 0.89, 0.77 },
 		},
 	},
 	arcade = {
-		label = "Arcade fighter", blurb = "A fighting game's select screen: neon magenta, yellow and hard shadows.",
-		band = "arcade", nav = "block", card = "arcade", button = "arcade", glow = 0, edge = 2, shadow = true, headScale = 0.74,
-		head = "Bungee", title = "Bungee", titleSize = 16, labelFont = "RussoOne", caps = true,
+		label = "Synthwave arcade", blurb = "A neon night drive: an indigo sky with stars, a striped sunset sun, orange and pink neon.",
+		band = "arcade", nav = "neon", card = "arcade", button = "arcade", glow = 0.8, edge = 1, headScale = 1.25,
+		head = "Teko", title = "Teko", titleSize = 24, labelFont = "Teko", caps = false, toggleTo = "hot",
 		colors = {
-			bg = { 0.07, 0.04, 0.165 }, panel = { 0.11, 0.07, 0.25 }, field = { 0.05, 0.03, 0.12 },
-			border = { 0.29, 0.24, 0.53 }, accent = { 1, 0.18, 0.53 }, gold = { 1, 0.83, 0 },
-			text = { 1, 1, 1 }, muted = { 0.74, 0.71, 0.96 }, on = { 0.18, 0.89, 0.90 },
-			hot = { 1, 0.83, 0 }, violet = { 0.18, 0.89, 0.90 }, deep = { 0.60, 0.08, 0.32 },
-			nav = { 0.04, 0.024, 0.094 }, sel = { 0.42, 0.06, 0.26 }, chrome = { 0.04, 0.024, 0.094 },
+			bg = { 0.055, 0.05, 0.13 }, panel = { 0.085, 0.075, 0.175 }, field = { 0.04, 0.035, 0.10 },
+			border = { 0.25, 0.23, 0.48 }, accent = { 1, 0.48, 0.10 }, gold = { 1, 0.62, 0.18 },
+			text = { 0.95, 0.94, 1 }, muted = { 0.68, 0.66, 0.86 }, on = { 0.30, 0.85, 1 },
+			hot = { 1, 0.27, 0.62 }, violet = { 0.32, 0.47, 1 }, deep = { 0.62, 0.14, 0.42 },
+			nav = { 0.035, 0.03, 0.085 }, sel = { 0.12, 0.11, 0.27 }, chrome = { 0.06, 0.05, 0.16 },
 		},
 	},
 	hud = {
@@ -115,7 +109,7 @@ ST.STYLES = {
 		},
 	},
 }
-ST.ORDER = { "ember", "sauce", "arcade", "hud", "forged" }
+ST.ORDER = { "original", "sauce", "arcade", "hud", "forged" }
 local SKIN = {}
 -- One of the style's fonts (by its key in STYLES: head, title, label, body), as a path, or nil
 local function sfont(key)
@@ -127,17 +121,17 @@ function ST.apply()
 	if ST.swapped then return end -- (a light style's popup is being built in its popup colours)
 	local ok, p = pcall(function() return ns.core.db().profile end)
 	local key = ok and p and p.style
-	local pick = ST.STYLES[key] or ST.STYLES.ember
+	local pick = ST.STYLES[key] or ST.STYLES.original
 	for k in pairs(SKIN) do SKIN[k] = nil end
 	for k, v in pairs(pick) do SKIN[k] = v end
-	SKIN.key = ST.STYLES[key] and key or "ember"
+	SKIN.key = ST.STYLES[key] and key or "original"
 	for k, c in pairs(SKIN.colors) do
 		local into = COLORS[k]
 		into[1], into[2], into[3] = c[1], c[2], c[3]
 	end
 end
-for k, v in pairs(ST.STYLES.ember) do SKIN[k] = v end
-SKIN.key = "ember"
+for k, v in pairs(ST.STYLES.original) do SKIN[k] = v end
+SKIN.key = "original"
 -- Each page's colour (its menu tile, and the strip and title icon on its cards)
 local NAV_TINT = {
 	home = { 0.95, 0.76, 0.31 }, announcer = { 0.91, 0.33, 0.16 }, sound = { 0.91, 0.33, 0.16 },
@@ -164,7 +158,7 @@ local TOOLTIP_BACKDROP = {
 }
 local CLASSIC_GOLD, CLASSIC_EDGE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }
 
--- Ember glass (the Modern look): soft gradients and glows over the flat colours.
+-- The styles' drawing pieces: soft gradients and glows over the flat colours.
 -- fade(tex, "VERTICAL" | "HORIZONTAL", from, to): from is the bottom (vertical) or left end, { r, g, b, a }
 local function fade(tex, orient, c1, c2)
 	tex:SetColorTexture(1, 1, 1, 1)
@@ -369,7 +363,7 @@ local function makeButton(parent, label, onClick, kind, width, height)
 	b.text = text(b, 13, kind == "ghost" and COLORS.gold or COLORS.text)
 	b.text:SetPoint("CENTER")
 	b.text:SetJustifyH("CENTER")
-	local styled = not skin.classic and SKIN.button ~= "molten" and kind ~= "ghost"
+	local styled = not skin.classic and SKIN.button ~= "original" and kind ~= "ghost"
 	if styled then
 		-- (the style's label font, in capitals where it has them)
 		font(b.text, SKIN.button == "forged" and 12 or (SKIN.button == "stamp" and 15 or 13), "", sfont("labelFont"))
@@ -383,11 +377,18 @@ local function makeButton(parent, label, onClick, kind, width, height)
 		b.noShadow = k == "terminal" or k == "forged"
 		paint(b, COLORS.accent, 1, k == "forged" and COLORS.gold or COLORS.border)
 		if k == "arcade" then
-			b:SetBackdropBorderColor(1, 1, 1, 1)
-			if b.hardShadow then for _, t in ipairs(b.hardShadow) do t:SetColorTexture(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 1) end end
+			-- (neon: pink into orange, with a glow round it)
+			b:SetBackdropBorderColor(1, 0.72, 0.40, 1)
+			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+			fill:SetPoint("TOPLEFT", 1, -1)
+			fill:SetPoint("BOTTOMRIGHT", -1, 1)
+			fade(fill, "HORIZONTAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1 })
+			local aura = glow(b, COLORS.hot, 0.45)
+			aura:SetPoint("TOPLEFT", -14, 12)
+			aura:SetPoint("BOTTOMRIGHT", 14, -12)
 		end
 		local raw = ST.raw
-		local on = ({ stamp = COLORS.panel, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
+		local on = ({ stamp = COLORS.text, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
 		raw(b.text, on[1], on[2], on[3])
 		if k == "forged" then
 			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -396,34 +397,18 @@ local function makeButton(parent, label, onClick, kind, width, height)
 			fade(fill, "VERTICAL", { 0.30, 0.05, 0.03, 1 }, { 0.62, 0.15, 0.09, 1 })
 		end
 	elseif kind == "secondary" and styled then
-		paint(b, SKIN.light and COLORS.field or COLORS.panel, 1, COLORS.border)
+		paint(b, SKIN.light and COLORS.field or COLORS.panel, 1, SKIN.button == "arcade" and COLORS.accent or COLORS.border)
+		if SKIN.button == "arcade" then b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1) end
 		if SKIN.button == "terminal" then b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1) end
 	elseif kind == "primary" then
 		paint(b, { 0.76, 0.27, 0.12 }, 1, COLORS.accent)
-		if not skin.classic then
-			-- Ember glass: molten from the top down, a hot edge, and a glow round it
-			b:SetBackdropBorderColor(1, 0.52, 0.28, 1)
-			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
-			fill:SetPoint("TOPLEFT", 1, -1)
-			fill:SetPoint("BOTTOMRIGHT", -1, 1)
-			fade(fill, "VERTICAL", { 0.70, 0.12, 0.10, 1 }, { 1, 0.45, 0.17, 1 })
-			local aura = glow(b, COLORS.accent, 0.50)
-			aura:SetPoint("TOPLEFT", -14, 12)
-			aura:SetPoint("BOTTOMRIGHT", 14, -12)
-			b.text:SetShadowOffset(0, -1)
-			if b.text.SetShadowColor then b.text:SetShadowColor(0.35, 0.05, 0, 0.9) end
-		end
 	elseif kind == "secondary" then
 		paint(b, { 0.17, 0.135, 0.115 }, 1, { 0.38, 0.31, 0.26 })
-		if not skin.classic then
-			b:SetBackdropColor(0.115, 0.098, 0.094, 1)
-			b:SetBackdropBorderColor(0.30, 0.25, 0.23, 1)
-		end
 	end
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetPoint("TOPLEFT", 1, -1)
 	hl:SetPoint("BOTTOMRIGHT", -1, 1)
-	if kind == "ghost" or skin.classic then
+	if not styled then
 		hl:SetColorTexture(1, 1, 1, kind == "ghost" and 0.04 or 0.08)
 	else
 		fade(hl, "VERTICAL", { 1, 1, 1, 0.02 }, { 1, 1, 1, kind == "primary" and 0.16 or 0.09 })
@@ -492,41 +477,37 @@ local function headFont(fs, size, path, color)
 	end
 end
 
--- The Ember glass header band (the window's and the popups'): dusk from ember red to violet, a glow
--- rising behind the left end, and a molten edge under it (orange, hot pink, violet) with light
--- spilling down from it. Returns the band.
+-- A round texture (a circle mask over a flat colour); square where the client has no masks
+local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local function circle(parent, size, layer)
+	local t = parent:CreateTexture(nil, layer or "ARTWORK")
+	t:SetSize(size, size)
+	t:SetColorTexture(1, 1, 1, 1)
+	if parent.CreateMaskTexture then
+		pcall(function()
+			local mask = parent:CreateMaskTexture()
+			mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			mask:SetAllPoints(t)
+			t:AddMaskTexture(mask)
+		end)
+	end
+	return t
+end
+
+-- The header band (the window's and the popups'): the Original's gradient from deep red to plum and
+-- its orange-to-violet line under it, or another style's (ST.band). Returns the band.
 local function emberBand(f, height)
-	if SKIN.band ~= "ember" then return ST.band(f, height) end
+	if SKIN.band ~= "original" then return ST.band(f, height) end
 	local band = f:CreateTexture(nil, "BORDER")
 	band:SetPoint("TOPLEFT", 1, -1)
 	band:SetPoint("TOPRIGHT", -1, -1)
 	band:SetHeight(height)
-	gradient(band, 0.23, 0.065, 0.04, 0.10, 0.045, 0.16)
-	local shade = f:CreateTexture(nil, "BORDER", nil, 1)
-	shade:SetPoint("TOPLEFT", band, "TOPLEFT")
-	shade:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT")
-	fade(shade, "VERTICAL", { 0, 0, 0, 0.35 }, { 1, 1, 1, 0.05 })
-	local ember = glow(f, COLORS.accent, 0.38, "BORDER", 2)
-	ember:SetPoint("CENTER", band, "LEFT", height * 2.6, 0)
-	ember:SetSize(height * 5.6, height * 1.9)
-	local dusk = glow(f, COLORS.violet, 0.24, "BORDER", 2)
-	dusk:SetPoint("CENTER", band, "RIGHT", -height * 2.6, 0)
-	dusk:SetSize(height * 5.6, height * 1.9)
-	local left = f:CreateTexture(nil, "ARTWORK")
-	left:SetPoint("TOPLEFT", band, "BOTTOMLEFT")
-	left:SetPoint("TOPRIGHT", band, "BOTTOM")
-	left:SetHeight(2)
-	gradient(left, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], COLORS.hot[1], COLORS.hot[2], COLORS.hot[3])
-	local right = f:CreateTexture(nil, "ARTWORK")
-	right:SetPoint("TOPLEFT", band, "BOTTOM")
-	right:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT")
-	right:SetHeight(2)
-	gradient(right, COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], COLORS.violet[1], COLORS.violet[2], COLORS.violet[3])
-	local spill = f:CreateTexture(nil, "BORDER", nil, 3)
-	spill:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, -2)
-	spill:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, -2)
-	spill:SetHeight(26)
-	fade(spill, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.22 })
+	gradient(band, 0.20, 0.07, 0.05, 0.13, 0.06, 0.16)
+	local line = f:CreateTexture(nil, "ARTWORK")
+	line:SetPoint("TOPLEFT", band, "BOTTOMLEFT")
+	line:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT")
+	line:SetHeight(2)
+	gradient(line, COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.69, 0.32, 0.87)
 	return band
 end
 
@@ -553,24 +534,70 @@ function ST.band(f, height)
 		line(5, 1, COLORS.border)
 		line(8, 1, COLORS.accent)
 	elseif kind == "arcade" then
-		-- a thick yellow edge, and a magenta slab behind the title, sheared by steps
-		line(0, 4, COLORS.gold)
-		local slab = f:CreateTexture(nil, "BORDER", nil, 1)
-		slab:SetPoint("TOPLEFT", band, "TOPLEFT", 0, 0)
-		slab:SetPoint("BOTTOMRIGHT", band, "BOTTOM", 40, 0)
-		slab:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.30)
-		-- (its end cut on a slant: thin steps of the same colour, then a yellow slash beside them)
-		local steps = 10
-		for i = 1, steps do
-			local step = f:CreateTexture(nil, "BORDER", nil, 1)
-			step:SetPoint("TOPLEFT", slab, "TOPRIGHT", (i - 1) * 2, 0)
-			step:SetSize(2, height * (1 - (i - 1) / steps))
-			step:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.30)
-			local slash = f:CreateTexture(nil, "BORDER", nil, 2)
-			slash:SetPoint("TOPLEFT", slab, "TOPRIGHT", (i - 1) * 2 + 12, -height * (i - 1) / steps)
-			slash:SetSize(6, height / steps + 1)
-			slash:SetColorTexture(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.8)
+		-- a night sky: indigo at the top warming to a purple dusk at the horizon, a few stars, a
+		-- striped sunset sun half under the horizon, its glow, and a neon edge (blue, pink, orange)
+		fade(band, "VERTICAL", { 0.26, 0.09, 0.30, 1 }, { c[1], c[2], c[3], 1 })
+		local stars = { { 0.08, 0.30 }, { 0.17, 0.72 }, { 0.29, 0.20 }, { 0.36, 0.55 }, { 0.47, 0.18 }, { 0.55, 0.62 },
+			{ 0.66, 0.28 }, { 0.74, 0.70 }, { 0.83, 0.16 }, { 0.92, 0.45 }, { 0.97, 0.78 }, { 0.42, 0.82 } }
+		for n, st in ipairs(stars) do
+			local d = f:CreateTexture(nil, "BORDER", nil, 1)
+			d:SetSize(n % 3 == 0 and 2 or 1, n % 3 == 0 and 2 or 1)
+			d:SetColorTexture(1, 1, 1, n % 2 == 0 and 0.7 or 0.45)
+			d:SetPoint("CENTER", band, "LEFT", 0, 0)
+			d.rel = st
+			band.stars = band.stars or {}
+			band.stars[#band.stars + 1] = d
 		end
+		-- (the stars spread across the band once it has a width)
+		local function spread()
+			local w = band:GetWidth() or 0
+			if w <= 0 then return end
+			for _, d in ipairs(band.stars) do
+				d:ClearAllPoints()
+				d:SetPoint("CENTER", band, "TOPLEFT", w * d.rel[1], -height * d.rel[2] * 0.8)
+			end
+		end
+		spread()
+		if C_Timer and C_Timer.After then C_Timer.After(0, spread) end
+		-- (in a frame over the band that clips to it, so only the sun's top half shows; between the
+		-- name and the buttons)
+		local sky = CreateFrame("Frame", nil, f)
+		sky:SetAllPoints(band)
+		if sky.SetClipsChildren then sky:SetClipsChildren(true) end
+		-- (the window: between its name and its buttons; a popup: at the right, clear of its title)
+		local main = f.GetName and f:GetName() == "SpicyKillStreaksWindow"
+		local sz = math.floor(math.min(height, 60) * 1.3)
+		local at, dx = main and "BOTTOM" or "BOTTOMRIGHT", main and 30 or -math.floor(sz * 1.1)
+		local sunGlow = glow(sky, COLORS.hot, 0.6, "BACKGROUND", 1)
+		sunGlow:SetPoint("CENTER", sky, at, dx, 0)
+		sunGlow:SetSize(sz * 2.8, sz * 1.4)
+		local sun = circle(sky, sz, "BORDER")
+		fade(sun, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 }, { 1, 0.72, 0.16, 1 })
+		sun:SetPoint("CENTER", sky, at, dx, 0)
+		for n = 1, 4 do
+			local stripe = sky:CreateTexture(nil, "ARTWORK")
+			stripe:SetPoint("LEFT", sun, "LEFT", 0, 0)
+			stripe:SetPoint("RIGHT", sun, "RIGHT", 0, 0)
+			stripe:SetPoint("BOTTOM", sky, "BOTTOM", 0, 1 + (n - 1) * (n + 3))
+			stripe:SetHeight(math.max(1, 5 - n))
+			stripe:SetColorTexture(0.17, 0.07, 0.24, 1)
+		end
+		local horizon = f:CreateTexture(nil, "BORDER", nil, 2)
+		horizon:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
+		horizon:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT")
+		horizon:SetHeight(math.floor(height * 0.45))
+		fade(horizon, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.22 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0 })
+		local left = line(0, 2, COLORS.violet)
+		left:SetPoint("TOPRIGHT", band, "BOTTOM", 0, 0)
+		gradient(left, COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], COLORS.hot[1], COLORS.hot[2], COLORS.hot[3])
+		local right = line(0, 2, COLORS.hot)
+		right:SetPoint("TOPLEFT", band, "BOTTOM", 0, 0)
+		gradient(right, COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
+		local spill = f:CreateTexture(nil, "BORDER", nil, 6)
+		spill:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, -2)
+		spill:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, -2)
+		spill:SetHeight(18)
+		fade(spill, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.14 })
 	elseif kind == "hud" then
 		-- a hairline of amber, and a faint second one under it
 		line(0, 1, COLORS.accent, 0.9)
@@ -588,18 +615,20 @@ function ST.band(f, height)
 	return band
 end
 
--- A big title in the style's way: its colour and shadow (Ember: the molten shadow under Bangers)
-function ST.title(fs)
+-- A big title in the style's way: its colour and shadow (the Original: as it was, white Bangers)
+-- (onBand: on the header band, which is cream on the label, so the title is ink there)
+function ST.title(fs, onBand)
 	local k = SKIN.band
 	if k == "sauce" then
 		local raw = rawget(fs, "SetRawTextColor") or fs.SetTextColor
-		raw(fs, 0.10, 0.07, 0.06)
+		local c = onBand and { 0.10, 0.07, 0.06 } or COLORS.text
+		raw(fs, c[1], c[2], c[3])
 		fs:SetShadowOffset(2, -2)
 		if fs.SetShadowColor then fs:SetShadowColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1) end
 	elseif k == "arcade" then
-		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
-		fs:SetShadowOffset(3, -3)
-		if fs.SetShadowColor then fs:SetShadowColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1) end
+		fs:SetTextColor(1, 1, 1)
+		fs:SetShadowOffset(0, -2)
+		if fs.SetShadowColor then fs:SetShadowColor(COLORS.hot[1] * 0.6, COLORS.hot[2] * 0.4, COLORS.hot[3] * 0.6, 0.9) end
 	elseif k == "hud" then
 		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 		fs:SetShadowOffset(0, 0)
@@ -607,9 +636,6 @@ function ST.title(fs)
 		fs:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 		fs:SetShadowOffset(0, -2)
 		if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
-	else
-		fs:SetShadowOffset(0, -2)
-		if fs.SetShadowColor then fs:SetShadowColor(0.45, 0.05, 0.02, 0.9) end
 	end
 end
 
@@ -638,15 +664,12 @@ local function popupBanner(f, o)
 		local banner = emberBand(f, o.height)
 		chilli:SetSize(o.chilli, o.chilli)
 		chilli:SetPoint("TOPLEFT", o.x, -math.floor((o.height - o.chilli) / 2))
-		local halo = glow(f, COLORS.accent, 0.55, "BORDER", 2)
-		halo:SetPoint("CENTER", chilli, "CENTER")
-		halo:SetSize(o.chilli * 2.2, o.chilli * 2.2)
 		headFont(name, o.titleSize, core().fonts and core().fonts.bangers and core().fonts.bangers.path)
-		ST.title(name)
+		ST.title(name, true)
 		name:SetPoint("LEFT", chilli, "RIGHT", o.chilli > 90 and 24 or 18, o.chilli > 90 and 10 or 8)
 		name:SetText(SKIN.caps and ST.upper(o.title) or o.title)
 		tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", o.chilli > 90 and 4 or 2, o.chilli > 90 and -4 or -2)
-		local tc = SKIN.band == "sauce" and { 0.43, 0.32, 0.22 } or (SKIN.band == "ember" and { 0.85, 0.80, 0.75 } or COLORS.muted)
+		local tc = SKIN.band == "sauce" and { 0.43, 0.32, 0.22 } or (SKIN.band == "original" and { 0.85, 0.80, 0.75 } or COLORS.muted)
 		tagline:SetTextColor(tc[1], tc[2], tc[3])
 	end
 	tagline:SetText(o.tagline or "")
@@ -656,18 +679,18 @@ local function popupBanner(f, o)
 end
 
 -- For the debug log window in SpicyKillStreaks.lua
--- (and the Ember glass pieces, for the Modern look of the cards drawn in the other files)
+-- (and the styles' pieces, for the Modern look of the cards drawn in the other files)
 -- A card that shows in the world (Kudos, the radar, the heat gauge) in the Modern style picked: dark
 -- in every style (the label's is a black label in a cream edge, with a red shadow); the arcade's has
 -- a yellow shadow, the terminal's amber corners, the forged one a gold inner trim. Returns false for
--- Ember glass, which the cards draw themselves.
+-- the Original, which the cards draw themselves.
 function ST.worldCard(f)
 	ST.apply()
-	if SKIN.band == "ember" or not f.SetBackdrop then return false end
+	if SKIN.band == "original" or not f.SetBackdrop then return false end
 	local k = SKIN.band
 	local c = ({
 		sauce = { bg = { 0.094, 0.067, 0.055 }, edge = { 0.945, 0.89, 0.77 }, shadow = { 0.78, 0.16, 0.12 } },
-		arcade = { bg = COLORS.panel, edge = COLORS.accent, shadow = COLORS.gold },
+		arcade = { bg = COLORS.panel, edge = { 0.25, 0.23, 0.48 }, neon = true },
 		hud = { bg = { 0.03, 0.027, 0.018 }, edge = COLORS.border, corners = COLORS.accent },
 		forged = { bg = COLORS.panel, edge = { 0.43, 0.38, 0.32 }, trim = COLORS.gold },
 	})[k]
@@ -683,6 +706,13 @@ function ST.worldCard(f)
 		u:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 3, 0)
 		u:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, -3)
 		for _, t in ipairs({ r, u }) do t:SetColorTexture(c.shadow[1], c.shadow[2], c.shadow[3], 1) end
+	end
+	if c.neon then
+		local top = f:CreateTexture(nil, "ARTWORK", nil, 1)
+		top:SetPoint("TOPLEFT", 1, -1)
+		top:SetPoint("TOPRIGHT", -1, -1)
+		top:SetHeight(2)
+		fade(top, "HORIZONTAL", { COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 1 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 })
 	end
 	if c.corners then
 		local a = c.corners
@@ -714,7 +744,7 @@ function ST.worldCard(f)
 	return true, k
 end
 
-ui.kit = { paint = paint, makeButton = makeButton, makeClose = makeClose, COLORS = COLORS,
+ui.kit = { plain = function() ST.apply() return SKIN.band == "original" end, paint = paint, makeButton = makeButton, makeClose = makeClose, COLORS = COLORS,
 	fade = fade, glow = glow, hairline = hairline, depth = depth, worldCard = function(f) return ST.worldCard(f) end,
 	style = function() ST.apply() return SKIN.key end }
 
@@ -724,22 +754,6 @@ ui.kit = { paint = paint, makeButton = makeButton, makeClose = makeClose, COLORS
 -- ---------------------------------------------------------------------------------------------
 local changed = function() end
 
--- A round texture (a circle mask over a flat colour); square where the client has no masks
-local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
-local function circle(parent, size, layer)
-	local t = parent:CreateTexture(nil, layer or "ARTWORK")
-	t:SetSize(size, size)
-	t:SetColorTexture(1, 1, 1, 1)
-	if parent.CreateMaskTexture then
-		pcall(function()
-			local mask = parent:CreateMaskTexture()
-			mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			mask:SetAllPoints(t)
-			t:AddMaskTexture(mask)
-		end)
-	end
-	return t
-end
 
 -- A pill-shaped track: two round ends and a bar between them, all one colour
 local function pill(parent, width, height)
@@ -758,7 +772,7 @@ local function pill(parent, width, height)
 		self.right:SetColorTexture(r, g, b, 1)
 		ST.flat(self.mid, r, g, b, 1)
 	end
-	-- (Ember glass: from one colour at the left end to another at the right)
+	-- (from one colour at the left end to another at the right)
 	function p:SetFade(c1, c2)
 		self.left:SetColorTexture(c1[1], c1[2], c1[3], 1)
 		self.right:SetColorTexture(c2[1], c2[2], c2[3], 1)
@@ -825,12 +839,18 @@ local function toggle(label, desc, get, set)
 	end
 	local function refresh()
 		local on = get() and true or false
-		if on then
-			track:SetFade(COLORS.accent, SKIN.band == "ember" and COLORS.hot or COLORS.accent)
+		if on and SKIN.band == "original" then
+			track:SetColor(0.76, 0.27, 0.12)
 			knob:SetColorTexture(1, 1, 1, 1)
+		elseif on then
+			track:SetFade(COLORS.accent, SKIN.toggleTo and COLORS[SKIN.toggleTo] or COLORS.accent)
+			knob:SetColorTexture(1, 1, 1, 1)
+		elseif SKIN.band == "original" then
+			track:SetColor(0.23, 0.19, 0.16)
+			knob:SetColorTexture(0.75, 0.70, 0.65, 1)
 		else
-			track:SetColor(0.17, 0.145, 0.14)
-			knob:SetColorTexture(0.62, 0.58, 0.55, 1)
+			track:SetColor(COLORS.field[1] + 0.10, COLORS.field[2] + 0.09, COLORS.field[3] + 0.09)
+			knob:SetColorTexture(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
 		end
 		aura:SetShown(on)
 		knob:ClearAllPoints()
@@ -882,7 +902,11 @@ local function openPopup(anchor, list, order, current, onPick)
 			row.text:SetPoint("LEFT", 10, 0)
 			row.mark = row:CreateTexture(nil, "BACKGROUND")
 			row.mark:SetAllPoints()
-			fade(row.mark, "HORIZONTAL", { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.38 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.04 })
+			if SKIN.band == "original" then
+				row.mark:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.25)
+			else
+				fade(row.mark, "HORIZONTAL", { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.38 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.04 })
+			end
 			local hl = row:CreateTexture(nil, "HIGHLIGHT")
 			hl:SetAllPoints()
 			fade(hl, "HORIZONTAL", { 1, 1, 1, 0.09 }, { 1, 1, 1, 0.01 })
@@ -1004,9 +1028,18 @@ local function slider(label, min, max, step, get, set, isPercent)
 		knob:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
 		knob:SetSize(32, 32)
 		s:SetThumbTexture(knob)
+	elseif SKIN.band == "original" then
+		s:SetHeight(8)
+		paint(s, COLORS.field, 1)
+		s:SetThumbTexture(WHITE)
+		local thumb = s:GetThumbTexture()
+		if thumb then
+			thumb:SetSize(10, 18)
+			thumb:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		end
 	else
-		-- Ember glass: a sunk track, filled from the left in the chilli gradient up to a round
-		-- white knob with a glow (the slider's own thumb is an invisible handle under the knob)
+		-- the other styles: a sunk track, filled from the left up to a round white knob (the
+		-- slider's own thumb is an invisible handle under the knob)
 		s:SetHeight(8)
 		s.flat = true
 		paint(s, COLORS.field, 1)
@@ -1166,8 +1199,15 @@ local function layoutCard(frame, card, width, look)
 	local y = pad
 	if card.title and not (native and look.pageLabel == card.title) then
 		local x = pad
-		if look and look.icon and not native then
-			-- (Ember glass: the page's icon on a small tile of its colour; the label: an ink stamp)
+		if look and look.icon and not native and SKIN.card == "original" then
+			local icon = frame:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(15, 15)
+			icon:SetPoint("TOPLEFT", pad, -pad + 1)
+			icon:SetTexture(look.icon)
+			icon:SetVertexColor(look.tint[1], look.tint[2], look.tint[3])
+			x = x + 22
+		elseif look and look.icon and not native then
+			-- (the page's icon on a small tile of its colour; the label: an ink stamp)
 			local tile = frame:CreateTexture(nil, "ARTWORK")
 			tile:SetSize(22, 22)
 			tile:SetPoint("TOPLEFT", pad, -pad + 4)
@@ -1187,18 +1227,20 @@ local function layoutCard(frame, card, width, look)
 		if native then
 			t = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			t:SetPoint("TOPLEFT", x, -pad + 2)
+		elseif SKIN.card == "original" then
+			t = text(frame, 15, COLORS.gold)
+			t:SetPoint("TOPLEFT", x, -pad + 2)
 		else
-			-- the title in the style's font: Bebas Neue, tall and bright (Ember), slab ink (label),
-			-- yellow Bungee (arcade), amber mono (terminal), gold Cinzel (forged)
+			-- the title in the style's font: slab (label), Bungee (arcade), amber mono (terminal), gold Cinzel (forged)
 			t = frame:CreateFontString(nil, "OVERLAY")
 			font(t, SKIN.titleSize or 21, "", sfont("title"))
-			local tc = ({ sauce = COLORS.text, arcade = COLORS.gold, hud = COLORS.gold, forged = COLORS.gold })[SKIN.card]
+			local tc = ({ sauce = COLORS.text, arcade = COLORS.accent, hud = COLORS.gold, forged = COLORS.gold })[SKIN.card]
 				or { 1, 0.96, 0.92 }
 			t:SetTextColor(tc[1], tc[2], tc[3])
 			t:SetJustifyH("LEFT")
 			t:SetShadowOffset(0, SKIN.light and 0 or -1)
 			if t.SetShadowColor then t:SetShadowColor(0, 0, 0, SKIN.light and 0 or 0.8) end
-			t:SetPoint("TOPLEFT", x, -pad + (SKIN.card == "ember" and 5 or 7))
+			t:SetPoint("TOPLEFT", x, -pad + 7)
 		end
 		t:SetText(SKIN.caps and not native and ST.upper(card.title) or card.title)
 		if card.note then
@@ -1215,8 +1257,10 @@ local function layoutCard(frame, card, width, look)
 				-- (a dotted leader, as on a label)
 				line = frame:CreateTexture(nil, "ARTWORK")
 				line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.8)
-			elseif SKIN.card == "ember" then line = hairline(frame, look.tint, 0.45)
-			else line = hairline(frame, SKIN.card == "arcade" and look.tint or COLORS.gold, SKIN.card == "forged" and 0.5 or 0.7) end
+			elseif SKIN.card == "original" then
+				line = frame:CreateTexture(nil, "ARTWORK")
+				line:SetColorTexture(COLORS.border[1], COLORS.border[2], COLORS.border[3], 0.6)
+			else line = hairline(frame, SKIN.card == "arcade" and COLORS.violet or COLORS.gold, SKIN.card == "forged" and 0.5 or 0.7) end
 			line:SetHeight(1)
 			line:SetPoint("TOPLEFT", pad, -(pad + 23))
 			line:SetPoint("TOPRIGHT", -pad, -(pad + 23))
@@ -1318,16 +1362,15 @@ local function voicePicker(onPick)
 				b.play:SetVertexColor(on and 1 or 0.6, on and 0.82 or 0.6, on and 0 or 0.6)
 			elseif on then
 				b:SetBackdropColor(COLORS.sel[1], COLORS.sel[2], COLORS.sel[3], 1)
-				local e = SKIN.band == "ember" and { 1, 0.45, 0.22 } or COLORS.accent
-				b:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+				b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b.play:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3])
 			else
 				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				b.play:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 			end
-			-- (Ember glass: the picked pack glows from below)
-			if b.lit then b.lit:SetShown(on and SKIN.band == "ember") b.aura:SetShown(on) end
+			-- (the picked pack glows, in the styles that glow)
+			if b.lit then b.lit:SetShown(false) b.aura:SetShown(on) end
 		end
 	end
 	for i, key in ipairs(PACK_ORDER) do
@@ -1498,7 +1541,7 @@ local function segmented(label, options, get, set, note, onHover)
 		local picked = get()
 		for _, b in ipairs(buttons) do
 			local on = b.key == picked
-			if on and SKIN.band ~= "ember" then
+			if on and SKIN.band ~= "original" then
 				-- (the other styles: the picked one solid in the accent)
 				b:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
@@ -1506,16 +1549,16 @@ local function segmented(label, options, get, set, note, onHover)
 				local c = SKIN.band == "hud" and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
 				raw(b.text, c[1], c[2], c[3])
 			elseif on then
-				b:SetBackdropColor(0.25, 0.08, 0.06, 1)
-				b:SetBackdropBorderColor(0.62, 0.22, 0.14, 1)
+				b:SetBackdropColor(0.23, 0.10, 0.06, 1)
+				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				b.text:SetTextColor(1, 1, 1)
 			else
 				b:SetBackdropColor(COLORS.field[1], COLORS.field[2], COLORS.field[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				b.text:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 			end
-			b.under:SetShown(on and SKIN.band == "ember")
-			b.lit:SetShown(on and SKIN.band == "ember")
+			b.under:SetShown(on and SKIN.band == "original")
+			b.lit:SetShown(false)
 		end
 		if line then line:SetText(note(picked)) end
 	end
@@ -1529,11 +1572,10 @@ local function segmented(label, options, get, set, note, onHover)
 		b.text:SetJustifyH("CENTER")
 		b.text:SetText(o[2])
 		b.under = b:CreateTexture(nil, "OVERLAY")
-		fade(b.under, "HORIZONTAL", { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 })
+		b.under:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 		b.under:SetPoint("BOTTOMLEFT", 1, 1)
 		b.under:SetPoint("BOTTOMRIGHT", -1, 1)
 		b.under:SetHeight(2)
-		-- (the picked one: lit from below, molten)
 		b.lit = b:CreateTexture(nil, "BORDER")
 		b.lit:SetPoint("TOPLEFT", 1, -1)
 		b.lit:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -1582,13 +1624,13 @@ function ui.lookKey()
 	ST.apply()
 	return ui.theme() == "classic" and "classic" or ("spicy:" .. SKIN.key)
 end
--- The Modern theme's style (profile.style, nil for Ember glass), and picking one: whatever is open
+-- The Modern theme's style (profile.style, nil for the Original), and picking one: whatever is open
 -- is built again in it
-function ui.style() return ST.STYLES[P().style] and P().style or "ember" end
+function ui.style() return ST.STYLES[P().style] and P().style or "original" end
 ui.styles = ST.STYLES -- (for the smoke test)
 function ui.setStyle(key)
 	if not ST.STYLES[key] or key == ui.style() then return end
-	P().style = key ~= "ember" and key or nil
+	P().style = key ~= "original" and key or nil
 	ST.apply()
 	C_Timer.After(0, function()
 		if win then
@@ -2068,8 +2110,7 @@ local function buildPreview(parent, left, top, right)
 	box.keepDark, box.noShadow = true, true
 	paint(box, { 0.05, 0.065, 0.06 }, 1)
 	if not skin.native then
-		local e = SKIN.band == "ember" and { 0.36, 0.22, 0.18 } or COLORS.border
-		box:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+		box:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 	end
 	-- (the animated stage, Preview.lua; if it fails the window still opens, without it)
 	if ns.preview then ns.preview.attach(box) end
@@ -2078,24 +2119,31 @@ local function buildPreview(parent, left, top, right)
 	local over = CreateFrame("Frame", nil, box)
 	over:SetAllPoints()
 	over:SetFrameLevel((box:GetFrameLevel() or 1) + 9)
-	-- Ember glass: a vignette round the stage, and a broadcast-style LIVE tag with a red dot
-	local vig = over:CreateTexture(nil, "BACKGROUND")
-	vig:SetPoint("TOPLEFT", 1, -1)
-	vig:SetPoint("BOTTOMRIGHT", -1, 1)
-	fade(vig, "VERTICAL", { 0, 0, 0, 0.45 }, { 0, 0, 0, 0 })
-	local dot = circle(over, 7, "OVERLAY")
-	dot:SetColorTexture(1, 0.22, 0.25, 1)
-	dot:SetPoint("TOPLEFT", 10, -10)
-	local dotGlow = glow(over, { 1, 0.2, 0.25 }, 0.8, "ARTWORK")
-	dotGlow:SetPoint("CENTER", dot, "CENTER")
-	dotGlow:SetSize(26, 26)
-	local tag = over:CreateFontString(nil, "OVERLAY")
-	ST.ink.off = true -- (over the dark stage, on every style)
-	font(tag, 14, "", core().fonts.bebas and core().fonts.bebas.path)
-	ST.ink.off = false
-	tag:SetTextColor(1, 0.9, 0.86)
-	tag:SetPoint("LEFT", dot, "RIGHT", 6, 0)
-	tag:SetText("LIVE PREVIEW")
+	local tag
+	if SKIN.band == "original" or skin.native then
+		tag = text(over, 11, COLORS.muted)
+		tag:SetPoint("TOPLEFT", 10, -8)
+		tag:SetText("LIVE PREVIEW")
+	else
+		-- the styles: a vignette round the stage, and a broadcast-style LIVE tag with a red dot
+		local vig = over:CreateTexture(nil, "BACKGROUND")
+		vig:SetPoint("TOPLEFT", 1, -1)
+		vig:SetPoint("BOTTOMRIGHT", -1, 1)
+		fade(vig, "VERTICAL", { 0, 0, 0, 0.45 }, { 0, 0, 0, 0 })
+		local dot = circle(over, 7, "OVERLAY")
+		dot:SetColorTexture(1, 0.22, 0.25, 1)
+		dot:SetPoint("TOPLEFT", 10, -10)
+		local dotGlow = glow(over, { 1, 0.2, 0.25 }, 0.8, "ARTWORK")
+		dotGlow:SetPoint("CENTER", dot, "CENTER")
+		dotGlow:SetSize(26, 26)
+		tag = over:CreateFontString(nil, "OVERLAY")
+		ST.ink.off = true -- (over the dark stage, on every style)
+		font(tag, 14, "", core().fonts.bebas and core().fonts.bebas.path)
+		ST.ink.off = false
+		tag:SetTextColor(1, 0.9, 0.86)
+		tag:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+		tag:SetText("LIVE PREVIEW")
+	end
 
 	-- Sample buttons (the page's set): show that moment, and play its sound
 	preview.box, preview.tag = box, tag
@@ -2150,11 +2198,11 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Home: the page the window opens on. The voice, snooze and the main features in one place,
 -- with shortcuts to the pages that have the rest.
--- Home's welcome (Ember glass): a small WELCOME BACK over the player's name in Bangers
+-- Home's welcome (the styles): a small WELCOME BACK over the player's name in Bangers
 function ST.heroLine(who)
 	local f = CreateFrame("Frame", nil, UIParent)
 	local over = f:CreateFontString(nil, "OVERLAY")
-	font(over, 14, "", SKIN.band == "ember" and core().fonts.bebas and core().fonts.bebas.path or sfont("labelFont"))
+	font(over, 14, "", sfont("labelFont"))
 	local oc = SKIN.band == "forged" and COLORS.muted or COLORS.accent
 	over:SetTextColor(oc[1], oc[2], oc[3])
 	over:SetPoint("TOPLEFT", 0, 0)
@@ -2162,7 +2210,7 @@ function ST.heroLine(who)
 	local name = f:CreateFontString(nil, "OVERLAY")
 	headFont(name, 32, core().fonts.bangers and core().fonts.bangers.path)
 	name:SetTextColor(1, 0.86, 0.42)
-	if SKIN.band ~= "ember" then ST.title(name) end
+	ST.title(name)
 	name:SetShadowOffset(0, -2)
 	if name.SetShadowColor then name:SetShadowColor(0.45, 0.08, 0.02, 0.9) end
 	name:SetPoint("TOPLEFT", over, "BOTTOMLEFT", 0, -2)
@@ -2185,7 +2233,7 @@ function ST.statTile(value, label, color)
 	local v = f:CreateFontString(nil, "OVERLAY")
 	headFont(v, 26, core().fonts.bangers and core().fonts.bangers.path)
 	v:SetTextColor(math.min(1, color[1] * 0.5 + 0.55), math.min(1, color[2] * 0.5 + 0.5), math.min(1, color[3] * 0.5 + 0.5))
-	if SKIN.band ~= "ember" then local g = SKIN.light and COLORS.text or COLORS.gold v:SetTextColor(g[1], g[2], g[3]) end
+	do local g = SKIN.light and COLORS.text or COLORS.gold v:SetTextColor(g[1], g[2], g[3]) end
 	v:SetPoint("TOPLEFT", 12, -8)
 	v:SetText(tostring(value))
 	local l = text(f, 11, COLORS.muted)
@@ -2203,14 +2251,14 @@ sections[#sections + 1] = { id = "home", label = "Home", hint = "Quick settings"
 	local c = newCard(nil)
 	local C = ns.challenges
 	local st = C and C.enabled() and ui.mode() ~= "classic" and C.state()
-	if skin.native then
+	if skin.native or SKIN.band == "original" then
 		c:add(para("|cffffd100Hey, " .. tostring(who) .. "!|r", 20), 0.7)
 		c:add(button("What's new", function() ui.openWhatsNew() end), 0.3)
 		c:add(para("Best streak this month |cffff8a4a" .. (char.monthBest or 0) .. "|r   ·   Kills this month |cffff8a4a"
 			.. (char.monthKills or 0) .. "|r   ·   Kudos received |cffff8a4a" .. (tonumber(P().kudos.got) or 0)
 			.. "|r   ·   Version " .. core().VERSION, 12, COLORS.muted), 1)
 	else
-		-- Ember glass: a welcome in Bangers, then this month at a glance on four glowing tiles
+		-- the styles: a welcome in the style's heading, then this month at a glance on four tiles
 		c:add(ST.heroLine(tostring(who)), 0.7)
 		c:add(button("What's new", function() ui.openWhatsNew() end), 0.3)
 		c:add(ST.statTile(char.monthBest or 0, "Best streak this month", COLORS.accent), 0.25)
@@ -3450,8 +3498,8 @@ local function recordTile(value, label, sub, color, fresh)
 		top = 30
 	end
 	local c = color or { 1, 1, 1 }
-	if not skin.native then
-		-- Ember glass: sunk in, lit from the left in the record's colour, a glowing line under it
+	if not skin.native and SKIN.band ~= "original" then
+		-- the styles: sunk in, lit from the left in the record's colour, a line under it
 		depth(f, true)
 		local tint = fresh and COLORS.gold or c
 		local aura = glow(f, tint, fresh and 0.4 or 0.22, "BORDER")
@@ -4305,9 +4353,41 @@ local function styleNav(b, selected)
 		local ok, note = pcall(b.section.badge)
 		b.badge:SetText(ok and note or "")
 	end
-	-- (Ember glass: the picked page's row is washed in its colour, fading to the right)
 	local kind = SKIN.nav
 	local raw = ST.raw
+	if kind == "original" then
+		-- (as it was: the picked row on a warm dark ground)
+		if selected then
+			ST.flat(b.bg, 0.17, 0.11, 0.09, 1)
+			b.name:SetTextColor(1, 1, 1)
+			b.tile:SetColorTexture(t[1], t[2], t[3], 0.22)
+		else
+			ST.flat(b.bg, 0, 0, 0, 0)
+			b.name:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+			b.tile:SetColorTexture(0.14, 0.11, 0.09, 1)
+		end
+		if b.bar then b.bar:SetShown(false) b.aura:SetShown(false) end
+		return
+	end
+	if kind == "neon" then
+		-- (Synthwave: the picked row lit in indigo, a neon bar blue into pink down its left edge)
+		if selected then
+			fade(b.bg, "HORIZONTAL", { COLORS.sel[1], COLORS.sel[2], COLORS.sel[3], 1 }, { COLORS.sel[1], COLORS.sel[2], COLORS.sel[3], 0.25 })
+			b.name:SetTextColor(1, 1, 1)
+			b.tile:SetColorTexture(t[1], t[2], t[3], 0.20)
+		else
+			ST.flat(b.bg, 0, 0, 0, 0)
+			b.name:SetTextColor(COLORS.text[1] * 0.88, COLORS.text[2] * 0.88, COLORS.text[3] * 0.92)
+			b.tile:SetColorTexture(0, 0, 0, 0)
+		end
+		if b.bar then
+			b.bar:SetShown(selected)
+			fade(b.bar, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 }, { COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 1 })
+			b.aura:SetShown(selected)
+			b.aura:SetVertexColor(COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 0.5)
+		end
+		return
+	end
 	if kind ~= "wash" then
 		-- the other styles: ink block (label), yellow block (arcade), amber bar with a prompt
 		-- (terminal), a blood-red banner with gold edges (forged)
@@ -4352,12 +4432,18 @@ function ST.card(f, card, tint)
 	if kind == "sauce" then
 		f:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 	elseif kind == "arcade" then
-		local bar = f:CreateTexture(nil, "ARTWORK")
-		bar:SetColorTexture(tint[1], tint[2], tint[3], 1)
-		bar:SetPoint("TOPLEFT", 2, -2)
-		bar:SetPoint("BOTTOMLEFT", 2, 2)
-		bar:SetWidth(6)
-		f:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
+		-- (a neon edge along the top, blue into pink, and a faint dusk from it)
+		f:SetBackdropBorderColor(0.16, 0.15, 0.32, 1)
+		local top = f:CreateTexture(nil, "ARTWORK")
+		top:SetPoint("TOPLEFT", 1, -1)
+		top:SetPoint("TOPRIGHT", -1, -1)
+		top:SetHeight(2)
+		fade(top, "HORIZONTAL", { COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 1 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 1 })
+		local dusk = f:CreateTexture(nil, "BORDER")
+		dusk:SetPoint("TOPLEFT", 1, -3)
+		dusk:SetPoint("TOPRIGHT", -1, -3)
+		dusk:SetHeight(46)
+		fade(dusk, "VERTICAL", { COLORS.violet[1], COLORS.violet[2], COLORS.violet[3], 0 }, { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.08 })
 	elseif kind == "hud" then
 		f:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 		local a = COLORS.accent
@@ -4438,28 +4524,23 @@ local function buildPage(section)
 		end
 		local f = CreateFrame("Frame", nil, content, "BackdropTemplate")
 		f:SetPoint("TOPLEFT", x, -y)
-		if not native and SKIN.card ~= "ember" then
+		if not native and SKIN.card ~= "original" then
 			ST.card(f, card, tint)
 		elseif not native then
-			-- Ember glass: a lifted pane, washed in the page's colour from its left edge, where a
-			-- bright strip of that colour glows (stronger on the intro card, which has no title)
-			paint(f, COLORS.panel, 0.94)
-			local intro = not card.title
-			local wash = f:CreateTexture(nil, "BORDER")
-			wash:SetPoint("TOPLEFT", 1, -1)
-			wash:SetPoint("BOTTOMRIGHT", -1, 1)
-			fade(wash, "HORIZONTAL", { tint[1], tint[2], tint[3], intro and 0.16 or 0.075 }, { tint[1], tint[2], tint[3], intro and 0.02 or 0 })
+			-- the Original: the panel, a strip of the page's colour down its left edge, and a faint
+			-- wash of it over the intro card (the one with no title)
+			paint(f, COLORS.panel, 1)
 			local strip = f:CreateTexture(nil, "ARTWORK")
-			fade(strip, "VERTICAL", { tint[1] * 0.6, tint[2] * 0.6, tint[3] * 0.6, 0.9 }, { tint[1], tint[2], tint[3], 1 })
+			strip:SetColorTexture(tint[1], tint[2], tint[3], 0.85)
 			strip:SetPoint("TOPLEFT", 1, -1)
 			strip:SetPoint("BOTTOMLEFT", 1, 1)
 			strip:SetWidth(3)
-			local spill = f:CreateTexture(nil, "BORDER", nil, 1)
-			spill:SetPoint("TOPLEFT", 4, -1)
-			spill:SetPoint("BOTTOMLEFT", 4, 1)
-			spill:SetWidth(22)
-			fade(spill, "HORIZONTAL", { tint[1], tint[2], tint[3], 0.16 }, { tint[1], tint[2], tint[3], 0 })
-			f:SetBackdropBorderColor(tint[1] * 0.35 + 0.10, tint[2] * 0.35 + 0.08, tint[3] * 0.35 + 0.08, 1)
+			if not card.title then
+				local wash = f:CreateTexture(nil, "BORDER")
+				wash:SetPoint("TOPLEFT", 1, -1)
+				wash:SetPoint("BOTTOMRIGHT", -1, 1)
+				wash:SetColorTexture(tint[1], tint[2], tint[3], 0.07)
+			end
 		end
 		local h = layoutCard(f, card, w, look)
 		f:SetSize(w, h)
@@ -4562,12 +4643,13 @@ local function buildWindow()
 	paint(win, COLORS.bg, 0.98)
 	tinsert(UISpecialFrames, "SpicyKillStreaksWindow")
 
-	-- Ember glass: a soft shadow round the window, lifting it off the world
+	-- the styles: a soft shadow round the window, lifting it off the world
 	local shadow = win:CreateTexture(nil, "BACKGROUND", nil, -8)
 	shadow:SetTexture(core().MEDIA .. "Heat\\glow")
 	shadow:SetVertexColor(0, 0, 0, 0.7)
 	shadow:SetPoint("TOPLEFT", -60, 50)
 	shadow:SetPoint("BOTTOMRIGHT", 60, -70)
+	shadow:SetShown(SKIN.band ~= "original")
 	-- the dark glows warm from the top left, cooler violet from the far corner
 	local warm = glow(win, COLORS.accent, 0.20, "BACKGROUND", 1)
 	warm:SetPoint("CENTER", win, "TOPLEFT", 360, -230)
@@ -4586,16 +4668,17 @@ local function buildWindow()
 	halo:SetSize(96, 96)
 	local name = win:CreateFontString(nil, "OVERLAY")
 	headFont(name, 30, core().fonts.bangers and core().fonts.bangers.path)
+	if SKIN.band == "original" then font(name, 30, "OUTLINE", core().fonts.bangers and core().fonts.bangers.path) end
 	name:SetPoint("LEFT", icon, "RIGHT", 10, 0)
-	ST.title(name)
+	ST.title(name, true)
 	local a = COLORS.accent
 	local hex = string.format("%02x%02x%02x", math.floor(a[1] * 255), math.floor(a[2] * 255), math.floor(a[3] * 255))
 	local titles = {
-		ember = "SPICY |cffff6a33KILL STREAKS|r", sauce = "SPICY |cff" .. hex .. "KILL STREAKS|r",
-		arcade = "SPICY |cffffffffKILL STREAKS|r", hud = "SPICY KILL STREAKS |cffb07a00// WAR ROOM|r",
+		original = "SPICY |cffe8552aKILL STREAKS|r", sauce = "SPICY |cff" .. hex .. "KILL STREAKS|r",
+		arcade = "SPICY |cffff7a1aKILL STREAKS|r", hud = "SPICY KILL STREAKS |cffb07a00// WAR ROOM|r",
 		forged = "Spicy Kill Streaks",
 	}
-	name:SetText(titles[SKIN.band] or titles.ember)
+	name:SetText(titles[SKIN.band] or titles.original)
 	-- (a line over the name on the label and the terminal)
 	local over = ({ sauce = "EST. AZEROTH  ·  SMALL BATCH  ·  EXTRA HOT", hud = "SYS ONLINE  ·  LINK OK" })[SKIN.band]
 	if over then
@@ -4612,15 +4695,20 @@ local function buildWindow()
 	end
 	local chip = CreateFrame("Frame", nil, win, "BackdropTemplate")
 	chip.flat = true
-	local chipEdge = SKIN.band == "ember" and { 1, 0.42, 0.30 } or COLORS.border
-	paint(chip, SKIN.light and COLORS.field or { 0, 0, 0 }, SKIN.light and 1 or 0.35, chipEdge)
-	chip:SetBackdropBorderColor(chipEdge[1], chipEdge[2], chipEdge[3], SKIN.band == "ember" and 0.45 or 1)
-	local version = text(chip, 11, SKIN.band == "ember" and { 1, 0.78, 0.66 } or COLORS.muted)
-	version:SetPoint("CENTER", 0, 0)
-	version:SetJustifyH("CENTER")
+	local sauce = SKIN.band == "sauce" -- (an ink chip on the cream band)
+	paint(chip, sauce and COLORS.bg or { 0, 0, 0 }, sauce and 1 or 0.35, COLORS.border)
+	local version = text(SKIN.band == "original" and win or chip, SKIN.band == "original" and 12 or 11, sauce and COLORS.text or COLORS.muted)
 	version:SetText("v" .. core().VERSION)
-	chip:SetSize(math.max(44, (version:GetStringWidth() or 36) + 16), 18)
-	chip:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 10, 4)
+	if SKIN.band == "original" then
+		-- (the Original: the version as plain text after the name)
+		chip:Hide()
+		version:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 10, 4)
+	else
+		version:SetPoint("CENTER", 0, 0)
+		version:SetJustifyH("CENTER")
+		chip:SetSize(math.max(44, (version:GetStringWidth() or 36) + 16), 18)
+		chip:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 10, 4)
+	end
 	win.band = band
 
 	local close = makeClose(win, function() win:Hide() end)
@@ -4643,17 +4731,16 @@ local function buildWindow()
 	local navSheen = nav:CreateTexture(nil, "BACKGROUND", nil, 1)
 	navSheen:SetPoint("TOPLEFT")
 	navSheen:SetPoint("BOTTOMRIGHT", nav, "RIGHT")
-	if SKIN.band == "ember" then fade(navSheen, "VERTICAL", { 1, 1, 1, 0 }, { 1, 0.6, 0.4, 0.035 }) else navSheen:Hide() end
+	navSheen:Hide()
 	local navEdge = nav:CreateTexture(nil, "BORDER")
 	navEdge:SetPoint("TOPRIGHT")
 	navEdge:SetPoint("BOTTOMRIGHT")
-	if SKIN.band == "ember" then
-		navEdge:SetWidth(1)
-		fade(navEdge, "VERTICAL", { 1, 1, 1, 0 }, { 1, 0.55, 0.35, 0.16 })
+	if SKIN.band == "original" then
+		navEdge:Hide()
 	else
 		-- (the label's double rule, the arcade's yellow, the terminal's amber, the iron seam)
-		local e = ({ sauce = COLORS.border, arcade = COLORS.gold, hud = COLORS.border, forged = { 0.30, 0.26, 0.21 } })[SKIN.band] or COLORS.border
-		navEdge:SetWidth(SKIN.band == "hud" and 1 or (SKIN.band == "sauce" and 3 or 2))
+		local e = ({ sauce = COLORS.border, arcade = { 0.16, 0.15, 0.32 }, hud = COLORS.border, forged = { 0.30, 0.26, 0.21 } })[SKIN.band] or COLORS.border
+		navEdge:SetWidth((SKIN.band == "hud" or SKIN.band == "arcade") and 1 or (SKIN.band == "sauce" and 3 or 2))
 		navEdge:SetColorTexture(e[1], e[2], e[3], 1)
 	end
 	navButtons = {}
@@ -4664,7 +4751,8 @@ local function buildWindow()
 		b.bg:SetAllPoints()
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
-		fade(hl, "HORIZONTAL", { 1, 1, 1, 0.06 }, { 1, 1, 1, 0 })
+		if SKIN.nav == "original" then hl:SetColorTexture(1, 1, 1, 0.04)
+		else fade(hl, "HORIZONTAL", { 1, 1, 1, 0.06 }, { 1, 1, 1, 0 }) end
 		b.tint = NAV_TINT[s.id] or COLORS.muted
 		-- (the picked page: a bar of its colour on the left edge, glowing)
 		b.bar = b:CreateTexture(nil, "ARTWORK")
@@ -4683,11 +4771,11 @@ local function buildWindow()
 		b.icon:SetPoint("CENTER", b.tile, "CENTER")
 		b.icon:SetTexture(core().MEDIA .. "Icons\\" .. (s.icon or s.id))
 		b.icon:SetVertexColor(b.tint[1], b.tint[2], b.tint[3])
-		b.name = text(b, 13)
+		b.name = text(b, SKIN.nav == "original" and 14 or 13)
 		b.name:SetPoint("LEFT", b.tile, "RIGHT", 10, 0)
-		if SKIN.nav ~= "wash" then
+		if SKIN.nav ~= "original" then
 			-- (the style's label font, in capitals where it has them)
-			local size = ({ ink = 16, block = 12, terminal = 13, banner = 12 })[SKIN.nav] or 13
+			local size = ({ ink = 16, neon = 18, terminal = 13, banner = 12 })[SKIN.nav] or 13
 			font(b.name, size, "", sfont("labelFont"))
 			b.label = SKIN.caps and ST.upper(s.label) or s.label
 		end
@@ -4718,18 +4806,26 @@ local function buildWindow()
 		for _, group in ipairs(groups) do
 			if group[1] then
 				local header = menu:CreateFontString(nil, "OVERLAY")
-				if SKIN.nav == "wash" then
-					font(header, 13, "", core().fonts.bebas and core().fonts.bebas.path)
-					header:SetTextColor(0.56, 0.48, 0.44)
+				if SKIN.nav == "original" then
+					font(header, 10)
+					header:SetTextColor(0.49, 0.44, 0.40)
 				else
 					font(header, SKIN.nav == "terminal" and 11 or 10, "", sfont(SKIN.nav == "ink" and "label" or "body") or sfont("labelFont"))
 					header:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 				end
 				header:SetPoint("TOPLEFT", 14, -(y + 8))
-				header:SetText(SKIN.nav == "terminal" and ("-- " .. group[1]) or group[1])
-				local rule = hairline(menu, SKIN.nav == "wash" and { 1, 0.55, 0.35 } or COLORS.accent, SKIN.nav == "wash" and 0.22 or 0.5)
-				rule:SetPoint("LEFT", header, "RIGHT", 8, 0)
-				rule:SetPoint("RIGHT", menu, "RIGHT", -14, 0)
+				local label = group[1]
+				if SKIN.nav == "neon" then
+					-- (spaced capitals, as on a synth's panel)
+					font(header, 14, "", sfont("labelFont"))
+					label = ST.upper(label):gsub("(.)", "%1 "):gsub(" +$", "")
+				end
+				header:SetText(SKIN.nav == "terminal" and ("-- " .. label) or label)
+				if SKIN.nav ~= "original" then
+					local rule = hairline(menu, SKIN.nav == "neon" and COLORS.violet or COLORS.accent, SKIN.nav == "neon" and 0.35 or 0.5)
+					rule:SetPoint("LEFT", header, "RIGHT", 8, 0)
+					rule:SetPoint("RIGHT", menu, "RIGHT", -14, 0)
+				end
 				y = y + NAV_HEADER
 			end
 			for _, id in ipairs(group[2]) do if byId[id] then place(byId[id]) end end
@@ -4772,7 +4868,8 @@ local function buildWindow()
 	scroll:SetScript("OnScrollRangeChanged", updateScrollbar)
 	scroll.thumb = win:CreateTexture(nil, "OVERLAY")
 	scroll.thumb:SetWidth(4)
-	fade(scroll.thumb, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.75 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.9 })
+	if SKIN.band == "original" then scroll.thumb:SetColorTexture(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.7)
+	else fade(scroll.thumb, "VERTICAL", { COLORS.hot[1], COLORS.hot[2], COLORS.hot[3], 0.75 }, { COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.9 }) end
 
 	-- Resize handle: drag the bottom-right corner; the page is laid out again for the new width
 	local grip = CreateFrame("Button", nil, win)
@@ -5277,7 +5374,7 @@ local function makeCard(parent)
 	b.badge = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	b.badge:SetPoint("TOPRIGHT", -10, -10)
 	if not skin.classic then
-		-- (Ember glass: the picked card glows from below, molten)
+		-- (the picked card glows, in the styles that glow)
 		b.lit = b:CreateTexture(nil, "BORDER")
 		b.lit:SetPoint("TOPLEFT", 1, -1)
 		b.lit:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -5326,15 +5423,14 @@ local function setCard(b, info, selected)
 		b:SetBackdropBorderColor(c[1], c[2], c[3], 1)
 	elseif selected then
 		b:SetBackdropColor(COLORS.sel[1], COLORS.sel[2], COLORS.sel[3], 1)
-		local e = SKIN.band == "ember" and { 1, 0.45, 0.22 } or COLORS.accent
-		b:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+		b:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 	else
 		b:SetBackdropColor(COLORS.panel[1], COLORS.panel[2], COLORS.panel[3], 1)
 		b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 	end
 	if b.lit then
 		local on = selected and not b.classicLook and true or false
-		b.lit:SetShown(on and SKIN.band == "ember")
+		b.lit:SetShown(false)
 		b.aura:SetShown(on)
 	end
 end
@@ -5833,23 +5929,14 @@ local function buildSetup()
 		primary:SetPoint("BOTTOM", 0, 44)
 		primary:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
 		primary:SetBackdropColor(0.76, 0.27, 0.12, 1)
-		primary:SetBackdropBorderColor(1, 0.52, 0.28, 1)
-		-- (Ember glass: the molten Next, as the window's primary buttons; another style: its accent)
-		if SKIN.button ~= "molten" then
+		primary:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
+		-- (the Original: flat, as its primary buttons; another style: its accent)
+		if SKIN.button ~= "original" then
 			primary:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = SKIN.edge or 1 })
 			primary:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
-			local e = SKIN.button == "forged" and COLORS.gold or (SKIN.button == "arcade" and { 1, 1, 1 } or COLORS.border)
+			local e = SKIN.button == "forged" and COLORS.gold or (SKIN.button == "arcade" and { 1, 0.72, 0.40 } or COLORS.border)
 			primary:SetBackdropBorderColor(e[1], e[2], e[3], 1)
 			primary.styledText = SKIN.button
-		else
-			local fill = primary:CreateTexture(nil, "BACKGROUND", nil, 1)
-			fill:SetPoint("TOPLEFT", 1, -1)
-			fill:SetPoint("BOTTOMRIGHT", -1, 1)
-			fade(fill, "VERTICAL", { 0.70, 0.12, 0.10, 1 }, { 1, 0.45, 0.17, 1 })
-			depth(primary)
-			local aura = glow(primary, COLORS.accent, 0.5)
-			aura:SetPoint("TOPLEFT", -30, 22)
-			aura:SetPoint("BOTTOMRIGHT", 30, -22)
 		end
 		local phl = primary:CreateTexture(nil, "HIGHLIGHT")
 		phl:SetAllPoints()

@@ -345,9 +345,9 @@ local function setTone(row, tone)
 		return
 	end
 	local k = kit()
-	if k and k.fade then
-		-- (Ember glass: the stripe and timer in the tone's colour, burning brighter at one end, the
-		-- card washed in it from the left and lit by a glow behind the stripe)
+	if k and k.fade and not (k.plain and k.plain()) then
+		-- (the Modern styles: the stripe and timer in the tone's colour, burning brighter at one end,
+		-- the card lit by a glow behind the stripe)
 		k.fade(row.stripe, "VERTICAL", { c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1 }, { c[1], c[2], c[3], 1 })
 		k.fade(row.bar, "HORIZONTAL", { c[1], c[2], c[3], 0.95 }, { 1, 0.85, 0.7, 0.95 })
 		if row.wash then k.fade(row.wash, "HORIZONTAL", { c[1], c[2], c[3], 0.16 }, { c[1], c[2], c[3], 0 }) end
@@ -379,17 +379,6 @@ local function buildCard(parent, w, height, tone, classic)
 		row.aura = k.glow(row, { 1, 1, 1 }, 0.55, "BACKGROUND", 3)
 		row.aura:SetPoint("CENTER", row, "LEFT", 2, 0)
 		row.aura:SetSize(46, math.max(40, height * 1.4))
-	elseif k and k.depth then
-		-- Ember glass: lifted, washed in the tone from the left, a glow behind the stripe
-		row:SetBackdropColor(0.045, 0.038, 0.038, 0.93)
-		k.depth(row)
-		row.wash = row:CreateTexture(nil, "BORDER")
-		row.wash:SetPoint("TOPLEFT", 1, -1)
-		row.wash:SetPoint("BOTTOMLEFT", 1, 1)
-		row.wash:SetWidth(math.floor(w * 0.6))
-		row.aura = k.glow(row, { 1, 1, 1 }, 0.55, "BACKGROUND", 3)
-		row.aura:SetPoint("CENTER", row, "LEFT", 2, 0)
-		row.aura:SetSize(46, math.max(40, height * 1.4))
 	else
 		-- a soft lighter band at the top, for a little depth
 		local sheen = row:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -418,7 +407,7 @@ local function buildCard(parent, w, height, tone, classic)
 	row.badge:SetPoint("TOPRIGHT", -26, -7)
 	row.badge:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 	row.badge:SetBackdropColor(1, 0.80, 0.30, 0.95)
-	if k and k.fade then
+	if k and k.fade and not (k.plain and k.plain()) then
 		-- (a gold coin of a badge: bright at the top, deeper below, and glowing)
 		local shine = row.badge:CreateTexture(nil, "BACKGROUND", nil, 1)
 		shine:SetAllPoints()

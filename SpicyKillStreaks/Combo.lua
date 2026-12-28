@@ -567,8 +567,8 @@ function combo.draw(chain, final)
 	f.bar:SetVertexColor(c[1], c[2], c[3], 1)
 	f.barBg:SetShown(not final)
 	f.bar:SetShown(not final)
-	-- Modern (Ember glass): the tier's colour glows behind the title, and the bar gets a shine
-	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy"
+	-- Modern (a style other than the Original): the tier's colour glows behind the title, and the bar gets a shine
+	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy" and not (ns.ui.kit and ns.ui.kit.plain and ns.ui.kit.plain())
 	if modern and not f.aura then
 		f.aura = f:CreateTexture(nil, "BACKGROUND", nil, -2)
 		f.aura:SetTexture(combo.GLOW)
