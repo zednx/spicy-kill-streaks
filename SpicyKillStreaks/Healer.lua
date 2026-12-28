@@ -689,6 +689,20 @@ function healer.lifelineCallout(text, n, run, preview, still, small, big)
 	f.title:ClearAllPoints()
 	f.title:SetPoint(point, f, point, 0, 0)
 	f.title:SetText(text)
+	-- Modern (Ember glass): a soft blue glow behind the title
+	local modern = ns.ui and ns.ui.theme and ns.ui.theme() == "spicy"
+	if modern and not f.aura then
+		f.aura = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+		f.aura:SetTexture("Interface\\AddOns\\SpicyKillStreaks\\Media\\Heat\\glow")
+		f.aura:SetBlendMode("ADD")
+	end
+	if f.aura then
+		f.aura:SetShown(modern and true or false)
+		f.aura:ClearAllPoints()
+		f.aura:SetPoint("CENTER", f.title, right and "RIGHT" or "LEFT", right and -90 or 90, -2)
+		f.aura:SetSize(320, 110)
+		f.aura:SetVertexColor(c[1], c[2], c[3], 0.4)
+	end
 	local plus = string.format("|cff%02x%02x%02x+|r ", c[1] * 255, c[2] * 255, c[3] * 255)
 	local lines, prev = small or healer.runLines(n, run), f.title
 	for i, fs in ipairs(f.lines) do

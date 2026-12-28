@@ -468,7 +468,7 @@ end
 local W, H = 214, 50
 local TRACK_X, TRACK_Y, TRACK_H = 48, -31, 9
 local FLAMES, EMBERS = 7, 8
-local MODERN = { panel = { 0.125, 0.10, 0.085 }, border = { 0.29, 0.24, 0.20 }, muted = { 0.66, 0.61, 0.56 } }
+local MODERN = { panel = { 0.07, 0.06, 0.06 }, border = { 0.30, 0.21, 0.18 }, muted = { 0.63, 0.58, 0.55 } }
 local TOOLTIP_BACKDROP = {
 	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 	edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
@@ -513,8 +513,18 @@ function heat.buildGauge(parent, look, name)
 			f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
 		else
 			f:SetBackdrop(FLAT_BACKDROP)
-			f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.9)
+			f:SetBackdropColor(MODERN.panel[1], MODERN.panel[2], MODERN.panel[3], 0.92)
 			f:SetBackdropBorderColor(MODERN.border[1], MODERN.border[2], MODERN.border[3], 1)
+			-- (Ember glass: lifted like the window's cards, warm from the chilli's end)
+			local kit = ns.ui and ns.ui.kit
+			if kit and kit.depth then
+				kit.depth(f)
+				local wash = f:CreateTexture(nil, "BORDER")
+				wash:SetPoint("TOPLEFT", 1, -1)
+				wash:SetPoint("BOTTOMLEFT", 1, 1)
+				wash:SetWidth(math.floor(W * 0.55))
+				kit.fade(wash, "HORIZONTAL", { 1, 0.36, 0.14, 0.16 }, { 1, 0.36, 0.14, 0 })
+			end
 		end
 	end
 	-- the glow behind it, which wakes up as it gets hot (a child drawn under its parent)

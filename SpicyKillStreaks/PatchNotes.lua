@@ -8,6 +8,7 @@ ns.patchNotes = {
 		version = "2.15.0", date = "2026-12-28",
 		summary = "Team combos with your party, and a heat meter that catches fire.",
 		new = {
+			{ "Look", "Ember glass: the Modern theme's window, setup and cards glow, with a new menu, switches and sliders" },
 			{ "Party", "TEAM COMBO: your party's kills a few seconds apart chain into one callout on everyone's screen, with the MVP at the end" },
 			{ "Records", "Your biggest team combo, and a weekly challenge for a TEAM COMBO x4" },
 			{ "Heat", "A chilli gauge that fills with every kill and cools when you stop: five quick kills and you're ON FIRE!" },
