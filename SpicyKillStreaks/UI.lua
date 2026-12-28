@@ -2272,7 +2272,7 @@ local DEMO_FOR = {
 		["Got ganked"] = { text = "You got ganked by Orcbro (60).", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Pancake"] = { text = "You just PANCAKED from falling or drowning.", kind = "death", color = { 1, 0.3, 0.3 }, small = "" },
 		["Flag captures"] = { text = "FLAG CAPTURED!", level = 5, small = "Warsong Gulch" },
-		["In battlegrounds and arenas"] = { text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
+		["In battlegrounds"] = { text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
 		["In world PvP"] = { text = "ASSIST!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Mage died to a teammate" },
 		["Assist sound"] = { text = "ASSIST x2!", kind = "assist", color = { 0.55, 0.8, 1 }, small = "Rogue died to a teammate" },
 		["Kill sounds"] = SAMPLES[2],
@@ -2615,7 +2615,7 @@ sections[#sections + 1] = { id = "announcer", label = "Callouts", hint = "Callou
 	c:more(ptoggle("doflagsounds", "Flag sounds", "Taken, dropped, returned and captured"), 0.5)
 	c:more(button("Preview the summary", function() SlashCmdList.SPICYKILLSTREAKS("summary") end), 0.5)
 	c:more(para("|cffffd100ASSISTS|r", 11), 1)
-	c:more(ptoggle("doassist", "In battlegrounds and arenas",
+	c:more(ptoggle("doassist", "In battlegrounds",
 		"\"ASSIST!\" when an enemy you fought dies to a teammate or your pet, or a teammate you're healing gets a kill"), 0.5)
 	c:more(ptoggle("doassistworld", "In world PvP", "The same outside instances"), 0.5)
 	do
@@ -2696,7 +2696,7 @@ sections[#sections + 1] = { id = "sound", label = "Voice", hint = "Voice, muting
 
 	c = newCard("Quiet time")
 	c:add(para("Mute sounds in", 12, COLORS.muted), 1)
-	c:add(ptoggle("mutebg", "Battlegrounds & arenas", nil), 0.34)
+	c:add(ptoggle("mutebg", "Battlegrounds", nil), 0.34)
 	c:add(ptoggle("mutedungeon", "Dungeons", nil), 0.33)
 	c:add(ptoggle("muteraid", "Raids", nil), 0.33)
 	local t = S().snoozedUntil()
@@ -4319,7 +4319,7 @@ sections[#sections + 1] = { id = "extras", label = "Extras", hint = "Emotes, due
 		.. "To emote in combat, pin the bar, or bind keys: Options > Keybindings > AddOns > Spicy Kill Streaks (Emote button 1-8).", 12, COLORS.muted), 1)
 	c:add(toggle("Show emote buttons after a kill", nil, function() return EB().enabled end,
 		function(v) EB().enabled = v refresh() end), 0.5)
-	c:add(toggle("In battlegrounds and arenas", nil, function() return EB().inpvp end,
+	c:add(toggle("In battlegrounds", nil, function() return EB().inpvp end,
 		function(v) EB().inpvp = v end), 0.5)
 	for i = 1, (ns.emotebar and ns.emotebar.SLOTS or 8) do
 		c:add(dropdown("Button " .. i, emotes, emoteOrder, function() return EB().emotes[i] or "none" end,
@@ -5786,7 +5786,7 @@ STEPS[1] = {
 }
 
 local VOICE_INFO = {
-	{ key = "male", title = "Male", desc = "The classic arena announcer", sample = "KILLING SPREE!" },
+	{ key = "male", title = "Male", desc = "The classic announcer", sample = "KILLING SPREE!" },
 	{ key = "female", title = "Female", desc = "Cool and sharp", sample = "KILLING SPREE!" },
 	{ key = "sexy", title = "Sexy", desc = "Breathy and sultry", sample = "KILLING SPREE!" },
 	{ key = "baby", title = "Baby", desc = "Silly", sample = "KILLING SPREE!" },
@@ -6734,7 +6734,7 @@ local function buildAssistsNews()
 	local wcw, wch = 300, 76
 	local wtotal = wcw * 2 + gap
 	local whereInfo = {
-		{ key = "bg", title = "Battlegrounds and arenas", desc = "Where most assists happen" },
+		{ key = "bg", title = "Battlegrounds", desc = "Where most assists happen" },
 		{ key = "world", title = "World PvP", desc = "Outside instances too" },
 	}
 	local whereCards = {}
