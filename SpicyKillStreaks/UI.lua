@@ -431,7 +431,7 @@ local function text(parent, size, color, layer)
 end
 -- The NEW pill, drawn in the style's look: an orange tab (Original), a cream label tab with ink
 -- letters (Hot sauce), a pink neon tab (Synthwave), a red [NEW] readout (War room), gold on a
--- blood-red plate with a gold edge (Forged). In WoW's settings it's just the word, in orange.
+-- blood-red plate with a gold edge (Forged), a gold hairline box (Veil). In WoW's settings it's just the word, in orange.
 ST.NEW_TEXT = "|cffff8a4aNEW|r"
 function ST.newPill(parent)
 	local p = CreateFrame("Frame", nil, parent)
@@ -450,6 +450,8 @@ function ST.newPill(parent)
 		bg, fg, label, size = nil, COLORS.hot, "[NEW]", 11
 	elseif kind == "banner" then
 		bg, fg, size, label = COLORS.deep, COLORS.gold, 9, "New"
+	elseif kind == "veil" then
+		bg, fg, size, label = nil, COLORS.gold, 10, "NEW"
 	else
 		bg, fg, size = COLORS.accent, { 1, 1, 1 }, 12
 	end
@@ -457,9 +459,9 @@ function ST.newPill(parent)
 	ST.raw(p.text, fg[1], fg[2], fg[3])
 	p.text:SetText(label)
 	if bg then p.bg:SetColorTexture(bg[1], bg[2], bg[3], 1) else p.bg:SetColorTexture(0, 0, 0, 0) end
-	if kind == "banner" or kind == "ink" then
-		-- (a thin edge: gold trim on the plate, chilli red round the label)
-		local c = kind == "banner" and COLORS.gold or COLORS.accent
+	if kind == "banner" or kind == "ink" or kind == "veil" then
+		-- (a thin edge: gold trim on the plate, chilli red round the label, a gold hairline box for Veil)
+		local c = (kind == "banner" or kind == "veil") and COLORS.gold or COLORS.accent
 		for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
 			{ "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
 			local e = p:CreateTexture(nil, "OVERLAY")
@@ -469,7 +471,7 @@ function ST.newPill(parent)
 			if side[3] then e:SetHeight(1) else e:SetWidth(1) end
 		end
 	end
-	local w = math.floor((p.text:GetStringWidth() or 20) + (bg and 10 or 0) + 0.5)
+	local w = math.floor((p.text:GetStringWidth() or 20) + ((bg or kind == "veil") and 10 or 0) + 0.5)
 	p:SetSize(math.max(w, bg and 26 or 20), kind == "neon" and 16 or 15)
 	return p
 end
@@ -1085,7 +1087,7 @@ local function toggle(label, desc, get, set)
 	end)
 	refresh()
 	return {
-		frame = f, refresh = refresh, label = label, desc = desc,
+		frame = f, refresh = refresh, label = label, desc = desc, title = title,
 		fit = function(width)
 			title:SetWidth(width - 50)
 			if sub then sub:SetWidth(width - 50) end
@@ -2111,8 +2113,15 @@ local function fxtoggle(key, label, desc)
 end
 -- Callouts in the Modern style's look (on, the default), or as set below whatever the style
 function ST.matchToggle()
-	return toggle("Callouts match my style", "Off: the font below and the fire colours, whatever the style",
+	local new = ST.newOn() -- (new in 3.0: NEW after its name, until 3.2)
+	local item = toggle("Callouts match my style" .. (new and skin.native and ("  " .. ST.NEW_TEXT) or ""),
+		"Off: the font below and the fire colours, whatever the style",
 		function() return not P().fx.keepCallouts end, function(v) P().fx.keepCallouts = not v or nil end)
+	if new and not skin.native and item.title and item.frame then
+		local tag = ST.newPill(item.frame)
+		tag:SetPoint("LEFT", item.title, "LEFT", math.floor((item.title:GetStringWidth() or 150) + 8), 0)
+	end
+	return item
 end
 -- path: { "shareparty" } or { "party", "feed" } inside profile.sync
 local function synctoggle(path, label, desc)
@@ -6405,8 +6414,8 @@ local function buildAssistsNews()
 			desc = "Put a price on an enemy's head. The killing blow gets a WANTED poster stamped CLAIMED, "
 				.. "and the bounty board keeps who's paid." },
 		{ id = "home", icon = "home", title = "New looks", where = "Home > Theme",
-			desc = styleCount .. " new styles for the Modern theme, from a hot sauce label to iron and gold. "
-				.. "Pick one under Theme on the Home page." },
+			desc = styleCount .. " new styles for the Modern theme, from a hot sauce label to see-through Veil, "
+				.. "and kill callouts that match. Pick one under Theme on Home." },
 	}
 	local fcw, fch, fgap = 404, 112, 14
 	local featureCards = {}

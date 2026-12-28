@@ -5,7 +5,7 @@
 The biggest update yet: a heat meter, team combos with your party, guild bounties and new styles for the Modern theme.
 
 - **What's new, for 3.0.** After updating, What's new opens on a 3.0 page: the heat gauge running, and a card for each new feature (click one to open its page). `/sks new` and Home's What's new button open it again.
-- **NEW tags in the menu.** Heat, Sharing (team combos) and Bounties are marked NEW in the menu until you open them, and the Theme and Team combos cards say NEW too. In WoW's Options > AddOns list the tag goes at the next `/reload`. New installs don't get them, and they're gone from 3.2.
+- **NEW tags in the menu.** Heat, Sharing (team combos) and Bounties are marked NEW in the menu until you open them, and the Theme and Team combos cards and the Callouts match my style switch say NEW too. In WoW's Options > AddOns list the tag goes at the next `/reload`. New installs don't get them, and they're gone from 3.2.
 - **Six styles for the Modern theme.** Pick one under **Theme** on the Home page; everything open switches at once:
   - **Original** (the default): the Modern look you know, unchanged.
   - **Hot sauce label:** a small-batch hot sauce label after dark. Ink-black panels with cream edges and chilli-red hard shadows, a cream label across the top with "Est. Azeroth, small batch, extra hot" over the name, slab headings in Alfa Slab One, and the page you're on in a cream block.
