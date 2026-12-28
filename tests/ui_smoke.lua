@@ -1270,16 +1270,27 @@ step("the setup: mode, theme, voice, flair, sharing, kudos, done; who sees my ki
   end
   ns.ui.setMode("modern")
   ns.ui.openSetup()
-  -- step 2: the theme, each card with a Kudos card in its look
+  -- step 2: the look, Classic WoW and every Modern style as one choice; a click switches at once and
+  -- the setup stays on the step
   ns.ui.setupStep(2)
   assert(shown("Pick a look"), "step 2 isn't Pick a look")
-  local classicCard = shown("CLASSIC WOW")
-  assert(classicCard and classicCard.__parent.__scripts.OnClick, "no Classic WoW card")
-  classicCard.__parent.__scripts.OnClick(classicCard.__parent)
+  local function lookCard(key)
+    local page = rawget(_G, "SpicyKillStreaksSetup").pages[9]
+    for _, b in ipairs(page.lookCards) do if b.key == key then return b end end
+  end
+  assert(#rawget(_G, "SpicyKillStreaksSetup").pages[9].lookCards == #ns.ui.styleOrder() + 1, "Classic WoW and every style")
+  local classicCard = lookCard("classic")
+  classicCard.__scripts.OnClick(classicCard); runTimers()
   assert(ns.ui.theme() == "classic", "Classic WoW didn't set the theme")
-  local spicyCard = shown("MODERN")
-  spicyCard.__parent.__scripts.OnClick(spicyCard.__parent)
-  assert(ns.ui.theme() == "spicy" and P.theme == "spicy", "Modern didn't set the theme back")
+  local arcade = lookCard("arcade")
+  arcade.__scripts.OnClick(arcade); runTimers()
+  assert(ns.ui.theme() == "spicy" and P.theme == "spicy" and ns.ui.style() == "arcade", "Synthwave didn't set Modern and its style")
+  local rebuilt = rawget(_G, "SpicyKillStreaksSetup")
+  assert(rebuilt.__shown and rebuilt.title:GetText() == "Pick a look", "the setup didn't stay on the look step")
+  assert(lookCard("arcade").check.__shown and not lookCard("classic").check.__shown, "the picked look isn't ticked")
+  local original = lookCard("original")
+  original.__scripts.OnClick(original); runTimers()
+  assert(ns.ui.theme() == "spicy" and ns.ui.style() == "original", "the Original didn't set back")
   ns.ui.setupStep(5)
   assert(shown("Who sees your kills?"), "step 5 isn't Who sees your kills")
   local party = shown("Party")
