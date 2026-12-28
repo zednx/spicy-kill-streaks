@@ -28,6 +28,7 @@ The biggest update yet: a heat meter, team combos with your party, guild bountie
 - **The gold is a promise.** Addons can't move gold, so a bounty is honour system: the Bounties page keeps what you owe and what you're owed. At a mailbox, **Pay bounty** fills in the hunter's name, a subject and the gold, and you press Send (it's marked paid when the mail goes).
 - **The bounty board.** The Bounties page lists every open bounty (who's paying what, and for how long), every claimed one with who paid and who hasn't (Paid, Part paid, Unpaid), and a **Top hunters** leaderboard by gold claimed, with a button to post the top 3 to guild chat. Paying a bounty (at the mailbox, or marking it paid) tells the guild, so the hunter's "owed" clears by itself. Guildmates who were offline catch up at login.
 - Bounties last 1 to 14 days (7 by default), up to 5 of your own at once, and need guild sharing on. Posting a bounty puts them on your KOS list. Everyone in the guild needs this version to see them.
+- **Battleground awards.** BG shares and the match card name your awards: Top healer, Top damage, Most killing blows and more.
 
 ## v2.14.0
 

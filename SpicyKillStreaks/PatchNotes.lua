@@ -19,6 +19,7 @@ ns.patchNotes = {
 			{ "Bounties", "BOUNTY CLAIMED! for the killing blow: the poster stamped, a shower of coins and a ka-ching" },
 			{ "Bounties", "What you owe and are owed, and a Pay bounty button at the mailbox that fills the mail in" },
 			{ "Bounties", "The bounty board: open bounties, claimed ones with who's paid, and a Top hunters leaderboard" },
+			{ "Battlegrounds", "BG shares and the match card name your awards: Top healer, Top damage, Most killing blows and more" },
 			{ "Menu", "NEW beside the new pages (Heat, Sharing, Bounties) until you open them" },
 			{ "What's new", "A 3.0 page: the heat gauge running and a card for each new feature" },
 		},
