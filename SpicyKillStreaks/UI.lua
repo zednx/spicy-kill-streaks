@@ -388,8 +388,9 @@ local function makeButton(parent, label, onClick, kind, width, height)
 			aura:SetPoint("BOTTOMRIGHT", 14, -12)
 		end
 		local raw = ST.raw
-		local on = ({ stamp = COLORS.text, arcade = { 1, 1, 1 }, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
+		local on = ({ stamp = COLORS.text, arcade = COLORS.bg, terminal = COLORS.bg, forged = { 1, 0.92, 0.75 } })[k] or { 1, 1, 1 }
 		raw(b.text, on[1], on[2], on[3])
+		if k == "arcade" then b.text:SetShadowOffset(0, 0) end
 		if k == "forged" then
 			local fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
 			fill:SetPoint("TOPLEFT", 2, -2)
@@ -1513,7 +1514,7 @@ local function segmented(label, options, get, set, note, onHover)
 				b:SetBackdropColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1)
 				b:SetBackdropBorderColor(COLORS.border[1], COLORS.border[2], COLORS.border[3], 1)
 				local raw = ST.raw
-				local c = SKIN.band == "hud" and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
+				local c = (SKIN.band == "hud" or SKIN.band == "arcade") and COLORS.bg or (SKIN.light and COLORS.panel or { 1, 1, 1 })
 				raw(b.text, c[1], c[2], c[3])
 			elseif on then
 				b:SetBackdropColor(0.23, 0.10, 0.06, 1)
@@ -5879,7 +5880,8 @@ local function buildSetup()
 		fade(phl, "VERTICAL", { 1, 1, 1, 0.02 }, { 1, 1, 1, 0.16 })
 		primary.text = primary:CreateFontString(nil, "OVERLAY")
 		font(primary.text, 18, "", primary.styledText and sfont("labelFont") or nil)
-		if primary.styledText == "terminal" then primary.text:SetTextColor(COLORS.bg[1], COLORS.bg[2], COLORS.bg[3]) end
+		-- (dark text on the bright fills: white on Synthwave's orange and pink reads at under 3:1)
+		if primary.styledText == "terminal" or primary.styledText == "arcade" then primary.text:SetTextColor(COLORS.bg[1], COLORS.bg[2], COLORS.bg[3]) end
 		primary.text:SetPoint("CENTER")
 		primary:SetScript("OnClick", goNext)
 	end

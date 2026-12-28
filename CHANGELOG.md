@@ -5,7 +5,7 @@
 - **Five styles for the Modern theme.** Pick one under **Theme** on the Home page; everything open switches at once:
   - **Original** (the default): the Modern look you know, unchanged.
   - **Hot sauce label:** a small-batch hot sauce label after dark. Ink-black panels with cream edges and chilli-red hard shadows, a cream label across the top with "Est. Azeroth, small batch, extra hot" over the name, slab headings in Alfa Slab One, and the page you're on in a cream block.
-  - **Synthwave arcade:** a neon night drive. A deep indigo night sky with stars in the header, a blue-to-pink-to-orange neon edge, cards with a neon line along the top, orange titles in Teko, and pink-to-orange glowing buttons.
+  - **Synthwave arcade:** a neon night drive. A deep indigo night sky with stars in the header, a blue-to-pink-to-orange neon edge, cards with a neon line along the top, orange titles in Teko, and pink-to-orange glowing buttons with dark text, so their labels stay easy to read.
   - **War room HUD:** an amber war-room terminal. Monospaced Share Tech Mono throughout, amber corner brackets on every card, a red status light and a "> " prompt on the page you're on.
   - **Forged in Azeroth:** iron and carved stone. Cinzel Decorative in gold, iron edges with a thin gold trim, carved shadows, and a blood-red banner for the page you're on.
   - Kudos cards, the radar alert and Nearby list and the heat gauge follow the style too, with no glows spilling past their edges. The Classic WoW theme stays as it was. New fonts: restart the game once after updating.
