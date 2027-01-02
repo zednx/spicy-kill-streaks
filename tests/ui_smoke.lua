@@ -5021,6 +5021,66 @@ step("bounties: the claim history, who's paid, the hunters leaderboard, and clai
   C_ChatInfo.SendAddonMessage = saved
   ns.kos.remove(T); ns.kos.remove(U)
 end)
+step("deaths: the zone or dungeon at the end of the chat line, and the sender can turn it off", function()
+  local P = ns.core.db().profile
+  local saved = { IsInInstance, GetInstanceInfo, GetRealZoneText, UnitIsDeadOrGhost, C_ChatInfo.SendAddonMessage, IsInGuild }
+  assert(ns.core.defaults.profile.sync.sharezone == true, "saying where we die should be on by default")
+  -- (the click-everything step above flips every switch, this one too)
+  P.sync.shareguild, P.sync.guild.feed, P.sync.guild.deaths, P.sync.sharezone = true, true, true, true
+  IsInGuild = function() return true end
+  local bob = "Player-1-0Z02"
+  local function lastLine(pattern)
+    for i = #printed, 1, -1 do if printed[i]:find(pattern, 1, true) then return printed[i] end end
+  end
+  -- a friend on 3.1.0: the place before their GUID
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "D", "3.1.0", "Zonebro", "0", "60", "60", "-", ":", "The Deadmines", bob }, "\t"), "GUILD", "Bob-Realm")
+  local line = lastLine("Zonebro")
+  assert(line and line:find(" in |cffffd100The Deadmines|r.", 1, true), tostring(line))
+  -- an older version (no place), and one who turned it off (empty): the line as before
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "D", "3.0.0", "Oldbro", "0", "60", "60", "-", ":", bob }, "\t"), "GUILD", "Bob-Realm")
+  line = lastLine("Oldbro")
+  assert(line and not line:find(" in ", 1, true) and line:find("|r.$"), tostring(line))
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "D", "3.1.0", "Offbro", "0", "60", "60", "-", ":", "", bob }, "\t"), "GUILD", "Bob-Realm")
+  line = lastLine("Offbro")
+  assert(line and not line:find(" in ", 1, true), tostring(line))
+  -- a pancake and a gank end with it too
+  fire("CHAT_MSG_ADDON", "SpicyKS", table.concat({ "D", "3.1.0", ns.core.special.UNKNOWN_KILLER, "0", "60", "0", "-", ":", "Thousand Needles", bob }, "\t"), "GUILD", "Cat-Realm")
+  line = lastLine("PANCAKED")
+  assert(line and line:find("drowning in |cffffd100Thousand Needles|r.", 1, true), tostring(line))
+  -- what we send: the dungeon's own name inside one, the zone outside, nothing when it's off
+  local sent = {}
+  C_ChatInfo.SendAddonMessage = function(_, m) sent[#sent + 1] = m return 0 end
+  local dead = true
+  UnitIsDeadOrGhost = function() return dead end
+  local function die()
+    dead = true
+    fire("PLAYER_DEAD")
+    for _ = 1, 6 do runTimers() end
+    dead = false
+    fire("PLAYER_ALIVE")
+    for i = #sent, 1, -1 do if sent[i]:find("^D\t") then return sent[i] end end
+  end
+  local function fields(m) local t = {} for v in (m .. "\t"):gmatch("([^\t]*)\t") do t[#t + 1] = v end return t end
+  IsInInstance = function() return true, "party" end
+  GetInstanceInfo = function() return "The Deadmines", "party" end
+  GetRealZoneText = function() return "Westfall" end
+  local m = die()
+  assert(m, "no D message sent: " .. table.concat(sent, " / "))
+  local f = fields(m)
+  assert(#f == 10 and f[9] == "The Deadmines" and f[10] == "Player-1-0001", m)
+  sent = {}
+  IsInInstance = function() return false, "none" end
+  m = die()
+  f = fields(assert(m, "no second D message"))
+  assert(f[9] == "Westfall", m)
+  sent = {}
+  P.sync.sharezone = false
+  m = die()
+  f = fields(assert(m, "no third D message"))
+  assert(#f == 10 and f[9] == "", m)
+  P.sync.sharezone = true
+  IsInInstance, GetInstanceInfo, GetRealZoneText, UnitIsDeadOrGhost, C_ChatInfo.SendAddonMessage, IsInGuild = unpack(saved)
+end)
 for _, e in ipairs(errors) do io.write("handler error: " .. e, "\n"); failed = true end
 for _, l in ipairs(printed) do if l:find("failed") or l:find("Could not") then io.write("chat: ", l, "\n") end end
 os.exit(failed and 1 or 0)

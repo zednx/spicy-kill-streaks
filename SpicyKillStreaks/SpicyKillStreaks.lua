@@ -14,7 +14,7 @@
 
 local ADDON = "SpicyKillStreaks"
 local TITLE = "Spicy Kill Streaks"
-local VERSION = "3.0.0"
+local VERSION = "3.1.0"
 
 local SOUND_ROOT = "Interface\\AddOns\\" .. ADDON .. "\\sounds\\"
 -- Voice pack -> folder under sounds\ ("" = sounds\ itself)
@@ -173,6 +173,8 @@ local defaults = {
 			sharefriends = false,
 			-- after 3 ganks in 2 minutes, share ganks as one bundle every 5 minutes (SPECIAL.shareGank)
 			limitganks = true,
+			-- our deaths name the zone or dungeon we died in (SPECIAL.deathPlace); off: they don't
+			sharezone = true,
 			friends = { feed = true, sound = true, text = false, deaths = true },
 		},
 		-- Request aid (Aid.lua)
@@ -2517,11 +2519,34 @@ function SPECIAL.sendChallenge(id)
 	broadcast(table.concat({ "C", VERSION, cleanField(id), playerGUID or "" }, "\t"))
 end
 
+-- Where we died, for the D message: the dungeon or raid's own name inside one, else the zone.
+-- "" when the player turned it off (Sharing: "Say where I die") or the game won't say.
+function SPECIAL.deathPlace()
+	if syncConfig().sharezone == false then return "" end
+	local place
+	local okIn, inside = pcall(IsInInstance)
+	if okIn and inside == true then
+		local ok, name = pcall(GetInstanceInfo)
+		if ok and usableString(name) then place = name end
+	end
+	if not place and type(GetRealZoneText) == "function" then
+		local ok, zone = pcall(GetRealZoneText)
+		if ok and usableString(zone) then place = zone end
+	end
+	if not place then return "" end
+	place = cleanField(place)
+	-- (long names are cut at 48 bytes, never in the middle of a letter)
+	if #place > 48 then place = (strsub(place, 1, 48):gsub("[\192-\255][\128-\191]*$", "")) end
+	return place
+end
+
+-- D: killer, duel, our level, theirs, ganked, classes, then (from 3.1.0) where we died, and our
+-- GUID last (older readers take fixed fields and the last one, so the place goes before it)
 syncSendDeath = function(killer, isDuel, ganked, killerGUID)
 	SPECIAL.ownEvent("D")
 	broadcast(table.concat({ "D", VERSION, cleanField(killer), isDuel and "1" or "0",
 		tostring(Levels.player() or 0), tostring(Levels.of(killer) or 0), ganked and "G" or "-",
-		SPECIAL.classField(killerGUID), playerGUID or "" }, "\t"))
+		SPECIAL.classField(killerGUID), SPECIAL.deathPlace(), playerGUID or "" }, "\t"))
 end
 
 -- Lowbie spam limit (Sharing: "Limit lowbie kill spam"): after GANK_SPAM_COUNT ganks shared in
@@ -2757,6 +2782,7 @@ end
 -- Feed lines: a chilli and a skull in front, the killer in an accent colour
 Levels.FEED_ICONS = "|T" .. MEDIA .. "Chilli:14:14|t|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:14:14|t "
 Levels.KILLER_COLOR = "|cffff7733"
+Levels.PLACE_COLOR = "|cffffd100" -- where a friend died
 
 function Levels.max()
 	for _, getter in ipairs({ GetMaxLevelForPlayerExpansion, GetMaxPlayerLevel }) do
@@ -2843,26 +2869,31 @@ local function onFeedMessage(kind, sender, channel, fields)
 
 	if kind == "D" then
 		if seenRecently(sender .. "|D|" .. name) then return end
+		-- Where they died (3.1.0 and later send it, unless they turned it off): " in Ashenvale"
+		local place = #fields >= 10 and safeText(fields[9]) or nil
+		local where = place and (" in " .. Levels.PLACE_COLOR .. place .. "|r") or ""
 		if not quietHere then SPECIAL.allyEvent({ kind = "D", sender = sender, channel = channel, who = who, other = name,
 			duel = fields[4] == "1", pancake = name == SPECIAL.UNKNOWN_KILLER, ganked = fields[7] == "G" and #fields >= 8,
 			guid = fields[#fields], class = senderClass }) end
 		if not source.deaths then return end
 		if name == SPECIAL.UNKNOWN_KILLER and fields[4] ~= "1" and db.profile.dopancake then
-			local line = whoShown .. " just PANCAKED from falling or drowning."
-			if source.feed then chat(FEED_ICONS .. line) end
+			local line = whoShown .. " just PANCAKED from falling or drowning"
+			if source.feed then chat(FEED_ICONS .. line .. where .. ".") end
+			line = line .. "."
 			if source.text then showText(line, "death") end
 			if source.sound then playSound(SPECIAL.pancake) end
 			return
 		end
 		if fields[7] == "G" and fields[4] ~= "1" and db.profile.doganked and #fields >= 8 then
-			local line = whoShown .. " got ganked by " .. nameShown .. "."
-			if source.feed then chat(FEED_ICONS .. line) end
+			local line = whoShown .. " got ganked by " .. nameShown
+			if source.feed then chat(FEED_ICONS .. line .. where .. ".") end
+			line = line .. "."
 			if source.text then showText(line, "death") end
 			if source.sound and not playSound(SPECIAL.ganked) then playHumiliation() end
 			return
 		end
 		local verb = " was " .. (fields[4] == "1" and "defeated" or "killed") .. " by "
-		if source.feed then chat(FEED_ICONS .. whoShown .. verb .. KILLER_COLOR .. nameShown .. "|r.") end
+		if source.feed then chat(FEED_ICONS .. whoShown .. verb .. KILLER_COLOR .. nameShown .. "|r" .. where .. ".") end
 		if source.text then showText(whoShown .. verb .. nameShown .. ".", "death") end
 		if source.sound and fields[4] ~= "1" then playHumiliation() end
 		return

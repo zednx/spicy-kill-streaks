@@ -5,6 +5,13 @@ local _, ns = ...
 
 ns.patchNotes = {
 	{
+		version = "3.1.0", date = "2027-01-02",
+		summary = "Friends' deaths in chat say where they died.",
+		new = {
+			{ "Sharing", "Friends' deaths in chat end with the zone or dungeon they died in. Keep yours to yourself with Say where I die (Sharing)" },
+		},
+	},
+	{
 		version = "3.0.0", date = "2026-12-28",
 		summary = "The biggest update yet: a heat meter, team combos, guild bounties and new looks.",
 		new = {
