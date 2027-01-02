@@ -2849,6 +2849,7 @@ sections[#sections + 1] = { id = "friends", label = "Sharing", hint = "Party, gu
 		end), 1)
 	c:add(para("Only players running Spicy Kill Streaks see anything.", 12, COLORS.muted), 1)
 	c:add(synctoggle({ "limitganks" }, "Limit lowbie kill spam", "After 3 ganks in 2 minutes, share them in one bundle every 5 minutes"), 1)
+	c:add(synctoggle({ "sharezone" }, "Say where I die", "Your deaths in their chat end with the zone or dungeon"), 1)
 	c:more(para("|cffffd100SHARE WITH|r", 11), 1)
 	c:more(synctoggle({ "shareparty" }, "My party", "Also raids"), 0.34)
 	c:more(synctoggle({ "shareguild" }, "My guild", "And the guild board"), 0.33)

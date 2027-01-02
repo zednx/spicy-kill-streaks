@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.1.0
+
+- **Where they died.** When a party member, guildmate or friend dies, their line in chat ends with the zone or dungeon they died in: *Grug (60) was killed by Orcbro in Ashenvale.* Inside a dungeon or raid it's the dungeon's own name. Pancakes and ganks get it too. On by default; to keep yours to yourself, switch off **Say where I die** on the Sharing page. Friends on older versions send no place, so their lines stay as before, and older versions read the new deaths as before.
+
 ## v3.0.0
 
 The biggest update yet: a heat meter, team combos with your party, guild bounties and new styles for the Modern theme.
